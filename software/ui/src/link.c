@@ -115,7 +115,7 @@ static void handle_message(char **f, int n)
             changed = true;
         }
     } else if (strcmp(cmd, "OUT") == 0 && n >= 2) {
-        /* キーの送り先（PC：キーボードモード、CM0：サイバーデックモード）。決めるのは RP2040 */
+        /* キーの送り先（PC：キーボードモード、CM0：サイバーデッキモード）。決めるのは RP2040 */
         state.out = strcmp(f[1], "PC") == 0    ? LINK_OUT_PC
                   : strcmp(f[1], "CM0") == 0   ? LINK_OUT_CM0
                   : strcmp(f[1], "NONE") == 0  ? LINK_OUT_NONE

@@ -10,8 +10,8 @@
  *                  [--touch <path>] [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <skm>]
  *                  [--start boot|manual] [--no-poweroff]
  *
- * キーボードモードとサイバーデックモード：このタッチ UI を出している間がキーボードモード（物理キーは PC へ）。
- * System タブの Console で UI を閉じるとサイバーデックモード（コンソール。物理キーは CM0 へ）。コンソールで
+ * キーボードモードとサイバーデッキモード：このタッチ UI を出している間がキーボードモード（物理キーは PC へ）。
+ * System タブの Console で UI を閉じるとサイバーデッキモード（コンソール。物理キーは CM0 へ）。コンソールで
  * skjar と打つと UI が立ち上がり、キーボードモードに戻る。どちらのモードかは RP2040 に OUT で知らせ、
  * RP2040 はモードごとのキーマップに切り替える。
  *   --start boot   ：電源を入れたとき。PC につながっていなければ、UI を出さずにコンソールへ
@@ -130,12 +130,12 @@ static int parse_args(int argc, char **argv)
 
 /* ---- 電源を切る ---- */
 
-/* サイバーデックモードへ：RP2040 に知らせて（物理キーを CM0 へ、サイバーデックのキーマップへ）、UI を閉じる。
+/* サイバーデッキモードへ：RP2040 に知らせて（物理キーを CM0 へ、サイバーデッキのキーマップへ）、UI を閉じる。
  * UI が終わると、systemd が tty1 のログイン（コンソール）を立ち上げる（skjar-ui@.service） */
 static void open_console(void)
 {
     fprintf(stderr, "switching to the console (cyberdeck mode)\n");
-    /* RP2040 は、UI がいなくなる（BYE か ALIVE の途切れ）と、キーを CM0 に送る（サイバーデックモード）。
+    /* RP2040 は、UI がいなくなる（BYE か ALIVE の途切れ）と、キーを CM0 に送る（サイバーデッキモード）。
      * BYE は、途切れを待たずにすぐ切り替えてもらうため */
     link_send_bye();
     to_console = true;

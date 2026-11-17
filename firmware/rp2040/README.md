@@ -5,7 +5,7 @@ RP2040 のファームウェア。[RMK](https://github.com/rmk-rs/rmk)（Rust、
 - キーマトリクス（7 行 × 6 列、42 キー）の読み取り
 - PC への USB HID（物理キー、タッチキー、Consumer Control、マウス）
 - CM0 への HID over I²C（物理キーを CM0 の Linux に普通のキーボードとして渡す。仕様は [docs/protocol.md](../../docs/protocol.md) の 2 章）
-- キーボードモード（物理キーは PC へ）とサイバーデックモード（CM0 へ）の切り替えと、モードごとのキーマップ
+- キーボードモード（物理キーは PC へ）とサイバーデッキモード（CM0 へ）の切り替えと、モードごとのキーマップ
 - キーの RGB（SK6812MINI-E ×42。GPIO14 から PIO で出す。GPIO15 で LED の電源を入れ切りする）
 - CC の電圧による電流宣言の判定と、電源の動作の決定（CM0 の GLOBAL_EN、LCD の負荷スイッチ、キーの RGB の明るさの上限）
 - CM0 の USB ブート（rpiboot）の要求。キーの組み合わせで受ける（専用のスイッチはない）
@@ -27,12 +27,23 @@ HID over I²C を確かめるための試作。基板ができる前に、Raspbe
 | トラックパッド（UART の `PTR` / `WHEEL`） | 実装した。HID over I²C にマウスのレポート（ID 3）を足し、RMK のマウスキーと合わせて送る（ボタンは OR、動きはそのまま） |
 | 画面のタッチキー（Keys タブの 2 段 × 12 キー） | 実装した。キーマップを 11 行にして、7〜10 行目をタッチキーにした（[src/keymap.rs](src/keymap.rs)）。UART の `TK` を RMK にキーの出来事として渡すので、レイヤーと Vial が効く。割り当てを `TKL` で CM0 に送る |
 | タブを開くキーと、元のタブに戻すきっかけ | 実装した。RMK の `ActionEvent` を受け、USER キー（Vial の USER0〜3）で `USER`、文字や機能のキーで `ACT` を送る。受け取り口の数は [keyboard.toml](keyboard.toml) で増やしてある |
-| モードの切り替え（[docs/protocol.md](../../docs/protocol.md) の 2.6） | 実装した。UART の `OUT,PC` / `OUT,CM0` で、RMK の既定のレイヤーを 0 / 3 にする（キーマップの 11 行目の `DF(0)` / `DF(3)` を押したことにする）。キーマップは 6 レイヤー：0〜2 がキーボードモード、3〜5 がサイバーデックモード（いまは 0〜2 の物理キーの写しで、タッチキーはなし）。CM0 が 3 秒黙ったらキーボードモードに戻す |
+| モードの切り替え（[docs/protocol.md](../../docs/protocol.md) の 2.6） | 実装した。UART の `OUT,PC` / `OUT,CM0` で、RMK の既定のレイヤーを 0 / 3 にする（キーマップの 11 行目の `DF(0)` / `DF(3)` を押したことにする）。キーマップは 6 レイヤー：0〜2 がキーボードモード、3〜5 がサイバーデッキモード（いまは 0〜2 の物理キーの写しで、タッチキーはなし）。CM0 が 3 秒黙ったらキーボードモードに戻す |
 | USB（[src/usb_hid.rs](src/usb_hid.rs)） | キーボード（ブート対応）、マウス・メディアキー（RMK と同じディスクリプタ）、ログ用の仮想シリアルの複合機器（VID / PID は pid.codes の試験用 1209:0001）。USB の状態（認識された・スリープした・リセット）を見て、PC がつながっているかを `USB` で CM0 に送る。PC からの LED の状態はログに出すだけ |
 | 送り先の切り替え（[src/cm0_link.rs](src/cm0_link.rs)、[src/reports.rs](src/reports.rs)） | 実装した（[docs/protocol.md](../../docs/protocol.md) の 2.6）。RP2040 が決める：UI が出ている（`HELLO` / `ALIVE`）なら PC があれば USB、UI がいない（`BYE`、`ALIVE` が 3 秒途切れた）なら CM0 のカーネルが I²C を読みに来るかで I²C か USB。切り替わるときに、元の送り先で全部離す。I²C は `RESET` を待たずに送る。CM0 が固まったと分かっても、電源を入れ直す線は試作にないのでログに出すだけ |
-| Vial、電源、普段の RGB、CC | まだ |
+| Vial（[src/vial.rs](src/vial.rs)） | 実装した（2026-11-17）。USB に Vial の口（raw HID）を足し、RMK の `VialService` につないだ。変えたキーマップはフラッシュの最後の 2 セクタに残る。下の「Vial」。実機では未確認 |
+| 電源、普段の RGB、CC | まだ |
 
-RMK は、USB がつながっているときだけ USB 用のチャンネル（`USB_REPORT_CHANNEL`）にレポートを出す。試作では USB の HID を使わないので、つながったことにして（`set_usb_state(Configured)`）、そのチャンネルを横取りして I²C に流している。USB の HID と並べるときは、レポートの行き先を切り替える仕組みが別に要る（RMK の改造か、上流への提案）。
+RMK は、USB がつながっているときだけ USB 用のチャンネル（`USB_REPORT_CHANNEL`）にレポートを出す。SKJÁR は RMK の USB を使わず、つながったことにして（`set_usb_state(Configured)`）そのチャンネルを横取りし、PC（[src/usb_hid.rs](src/usb_hid.rs)）か CM0（I²C）に送り分ける（[src/reports.rs](src/reports.rs)）。
+
+### Vial
+
+PC で [Vial](https://get.vial.today/) を開くと、SKJAR が出る（USB のシリアル番号の `vial:f64c2b3c` で見つける）。キーの並びは [vial.json](vial.json)（build.rs が圧縮して埋め込む）で、物理キー 42 個と、その下に画面のタッチキー 24 個（2 段 × 12）を並べた。モードを切り替える 11 行目（[src/keymap.rs](src/keymap.rs)）は、消されるとモードが切り替わらなくなるので載せていない。
+
+- **鍵：** マトリクスのテストなど一部の操作は、Esc と Bksp（上の段の両端）を同時に押して鍵を開けてから。キーの割り当ての変更には鍵は要らない。
+- **保存：** 変えたキーマップはフラッシュの最後の 2 セクタ（8 KB）に残り、書き換え（UF2）をしても消えない。
+- **keymap.rs の初期値：** フラッシュに保存がある間は、keymap.rs を変えて書き込んでも反映されない。RMK がビルドし直されたとき（RMK のビルドのたびに変わる番号が保存と合わなくなったとき）だけ、保存を消して初期値に戻る。初期値に戻すときは `cargo clean -p rmk` してからビルドする（Vial で変えた分は消える）。
+- **タッチキーの表示：** Vial でタッチキーを変えると、0.3 秒後に RP2040 が `TKL` を送り直し、画面のキーの文字も変わる（[src/vial.rs](src/vial.rs) が Vial の要求を見て、[src/cm0_link.rs](src/cm0_link.rs) が送る）。
+- **XIAO RP2040 で試すとき：** マトリクスは 3 × 3 だけだが、Vial にはすべてのキーが出る。変えたキーのうち、XIAO で押せるのは 9 キー（上の「XIAO RP2040 で試すとき」の表）。
 
 ### ビルドと書き込み
 

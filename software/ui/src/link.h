@@ -32,7 +32,7 @@ typedef struct {
     char port;              /* 'A' か 'B'。わからないときは 0 */
     link_current_t current;
     int bl_max;             /* バックライトの上限（0〜255）。初期値は 255（上限なし） */
-    link_out_t out;         /* キーの送り先（RP2040 が決める。PC：キーボードモード、CM0：サイバーデックモード） */
+    link_out_t out;         /* キーの送り先（RP2040 が決める。PC：キーボードモード、CM0：サイバーデッキモード） */
     int layer;              /* わからないときは -1 */
     int pc_connected;       /* PC の USB につながっているか（1 / 0）。わからないときは -1 */
 } link_state_t;

@@ -7,7 +7,7 @@
 //! - RMK が USB 用に出すレポートを受け取り、タッチキーと合わせて HID over I²C に流す（[`reports`]、[`hid_i2c`]）
 //! - CM0 との UART（タッチキー、状態のやり取り。[`cm0_link`]）
 //! - PC への USB（[`usb_hid`]）：キーボード、マウス・メディアキー、ログ用のシリアル（CDC-ACM）。
-//!   キーボードモードでは、キーとトラックパッドを PC に、サイバーデックモードでは CM0 に出す（[`reports`]）
+//!   キーボードモードでは、キーとトラックパッドを PC に、サイバーデッキモードでは CM0 に出す（[`reports`]）
 //!
 //! 基板は cargo の feature で選ぶ：`pico`（Raspberry Pi Pico で試す。初期値）、`xiao`（Seeed Studio
 //! XIAO RP2040 で試す）、`skjar` のどれか 1 つ。
@@ -21,12 +21,14 @@ mod keymap;
 mod reports;
 mod rgb;
 mod usb_hid;
+mod vial;
 
 use embassy_executor::Spawner;
-use embassy_futures::join::join;
+use embassy_futures::join::join3;
 use embassy_rp::gpio::{Flex, Input, Level, Output, Pull};
 use embassy_rp::i2c_slave::{self, I2cSlave};
-use embassy_rp::peripherals::{DMA_CH0, PIO0, UART0, USB};
+use embassy_rp::flash::{Async, Flash};
+use embassy_rp::peripherals::{DMA_CH0, DMA_CH1, FLASH, PIO0, UART0, USB};
 use embassy_rp::pio::Pio;
 use embassy_rp::pio_programs::ws2812::{Grb, PioWs2812, PioWs2812Program};
 use embassy_rp::uart::{self, BufferedUart};
@@ -41,10 +43,13 @@ use rmk::hid::Report;
 use rmk::keyboard::Keyboard;
 use rmk::matrix::Matrix;
 use rmk::types::connection::UsbState;
-use rmk::{KeymapData, initialize_keymap, run_all};
+use rmk::{KeymapData, initialize_keymap_and_storage, run_all};
 use static_cell::StaticCell;
 
 use crate::keymap::{COL, MATRIX_ROW, NUM_LAYER, ROW};
+
+/// フラッシュの大きさ（memory.x と同じ）
+const FLASH_SIZE: usize = 2 * 1024 * 1024;
 
 #[cfg(any(
     all(feature = "pico", feature = "skjar"),
@@ -66,7 +71,7 @@ bind_interrupts!(struct Irqs {
     I2C0_IRQ => embassy_rp::i2c::InterruptHandler<KbI2c>;
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
-    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
 #[cfg(not(feature = "skjar"))]
 bind_interrupts!(struct Irqs {
@@ -74,7 +79,7 @@ bind_interrupts!(struct Irqs {
     I2C1_IRQ => embassy_rp::i2c::InterruptHandler<KbI2c>;
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
-    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
 
 /// PC への USB（キーボード、マウス・メディアキー、ログ）。usb_hid.rs
@@ -221,9 +226,14 @@ async fn main(spawner: Spawner) {
     let keymap_data = KEYMAP_DATA.init(KeymapData::new(keymap::get_default_keymap()));
     let behavior = BEHAVIOR.init(BehaviorConfig::default());
     let positional = POSITIONAL.init(PositionalConfig::default());
-    let keymap = initialize_keymap(keymap_data, behavior, positional).await;
+    // Vial で変えたキーマップは、フラッシュの最後の 2 セクタに残す（RMK の Storage）。
+    // フラッシュは 2 MB（Pico、XIAO RP2040、SKJÁR とも。memory.x）。DMA_CH0 はキーの RGB が使う
+    let rmk_config = vial::rmk_config();
+    let flash = Flash::<FLASH, Async, FLASH_SIZE>::new(p.FLASH, p.DMA_CH1, Irqs);
+    let (keymap, mut storage) =
+        initialize_keymap_and_storage(keymap_data, flash, &rmk_config.storage_config, behavior, positional).await;
     let mut keyboard = Keyboard::new(&keymap);
 
     info!("SKJÁR RP2040 started");
-    join(run_all!(matrix, keyboard), cm0_link::run(uart, &keymap)).await;
+    join3(run_all!(matrix, keyboard, storage), cm0_link::run(uart, &keymap), vial::run(&keymap, &rmk_config)).await;
 }

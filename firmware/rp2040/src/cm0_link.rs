@@ -18,7 +18,7 @@
 //! - UI がいない（`BYE` を受けた、`ALIVE` が [`UI_TIMEOUT`] 途切れた）：CM0 のカーネルが生きていれば
 //!   I²C（コンソール）。生きていなければ（電源 OFF・起動中・止まる途中・固まった）、PC があれば USB
 //! - カーネルが生きているかは、UI がいない間だけ、I²C に今と同じ内容のレポートを置いて、読みに来るかで見る
-//! - キーマップの既定のレイヤーは、送り先に合わせる（USB ならキーボードモードの 0、I²C ならサイバーデックの 3）
+//! - キーマップの既定のレイヤーは、送り先に合わせる（USB ならキーボードモードの 0、I²C ならサイバーデッキの 3）
 
 use core::cell::Cell;
 use core::fmt::Write as _;
@@ -144,7 +144,7 @@ fn update_output() {
         return;
     }
     info!("cm0_link: output to {}", if to_pc { "the PC (USB, keyboard mode)" } else { "CM0 (I2C, cyberdeck mode)" });
-    // キーマップの「既定のレイヤー」を、キーボードモードは 0、サイバーデックモードは 3 にする。
+    // キーマップの「既定のレイヤー」を、キーボードモードは 0、サイバーデッキモードは 3 にする。
     // キーマップの 11 行目にある df!(0) / df!(3) のキーを押したことにする（keymap.rs）
     let col = if to_pc { MODE_KEYBOARD_COL } else { MODE_CYBERDECK_COL };
     publish_event(KeyboardEvent::key(MODE_ROW, col, true));
@@ -481,6 +481,15 @@ fn handle_line(line: &[u8]) {
 
 // ---- 送信 ----
 
+/// Vial でタッチキーが変わった時刻。変わり終わってから（[`TOUCH_MAP_SETTLE`] たってから）
+/// `TKL` を送り直し、画面のキーの文字を追いつかせる（vial.rs が [`touch_map_edited`] を呼ぶ）
+static TOUCH_MAP_EDITED: Mutex<CriticalSectionRawMutex, Cell<Option<Instant>>> = Mutex::new(Cell::new(None));
+const TOUCH_MAP_SETTLE: Duration = Duration::from_millis(300);
+
+pub fn touch_map_edited() {
+    TOUCH_MAP_EDITED.lock(|t| t.set(Some(Instant::now())));
+}
+
 async fn write_body(tx: &mut BufferedUartTx, body: &str) {
     let mut line: String<{ LINE_MAX + 1 }> = String::new();
     let payload_len = 3 + body.len();
@@ -530,7 +539,7 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
     write_body(tx, &body).await;
 }
 
-/// 今の送り先（PC：キーボードモード、CM0：サイバーデックモード）。`HELLO` への返事でもあり、
+/// 今の送り先（PC：キーボードモード、CM0：サイバーデッキモード）。`HELLO` への返事でもあり、
 /// UI は `CM0` なら（PC がないので）閉じるか、「PC につないで」を出す
 async fn write_msg_out(tx: &mut BufferedUartTx) {
     write_body(tx, if output_to_pc() { "OUT,PC" } else { "OUT,CM0" }).await;
@@ -609,6 +618,16 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
         match select(ticker.next(), TX_QUEUE.receive()).await {
             Either::First(()) => {
                 supervise();
+                let resend = TOUCH_MAP_EDITED.lock(|t| match t.get() {
+                    Some(at) if at.elapsed() >= TOUCH_MAP_SETTLE => {
+                        t.set(None);
+                        true
+                    }
+                    _ => false,
+                });
+                if resend {
+                    write_touch_map(&mut tx, keymap).await;
+                }
                 tick += 1;
                 if tick >= ticks_per_alive {
                     tick = 0;
