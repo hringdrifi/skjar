@@ -4774,7 +4774,7 @@
 	)
 	(global_label "BOOT_EN"
 		(shape output)
-		(at 231.14 116.84 0)
+		(at 231.14 119.38 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4784,7 +4784,7 @@
 		)
 		(uuid "88c953f6-f925-4dac-b97b-0113b798c164")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 242.4709 116.84 0)
+			(at 242.4709 119.38 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4798,7 +4798,7 @@
 	)
 	(global_label "CM0_PWROFF"
 		(shape output)
-		(at 231.14 114.3 0)
+		(at 231.14 116.84 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4808,7 +4808,7 @@
 		)
 		(uuid "8fc3b808-e493-487f-ac74-c66f830ae85c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 246.5228 114.3 0)
+			(at 246.5228 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4893,7 +4893,7 @@
 	)
 	(global_label "KB_SDA"
 		(shape bidirectional)
-		(at 231.14 111.76 0)
+		(at 231.14 121.92 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4903,7 +4903,7 @@
 		)
 		(uuid "b5d1a95b-348d-410a-8f5d-d070e68ab53c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 242.3122 111.76 0)
+			(at 242.3122 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4941,7 +4941,7 @@
 	)
 	(global_label "CM0_HALT"
 		(shape input)
-		(at 231.14 119.38 0)
+		(at 231.14 111.76 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4951,7 +4951,7 @@
 		)
 		(uuid "c2e704be-2b7a-4f78-94fc-d6dc5364ec8a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 243.4385 119.38 0)
+			(at 243.4385 111.76 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5132,7 +5132,7 @@
 	)
 	(global_label "CM0_RUN_PG"
 		(shape input)
-		(at 231.14 121.92 0)
+		(at 231.14 114.3 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5142,7 +5142,7 @@
 		)
 		(uuid "e78cfb0c-329d-41b5-bec6-c5d690c47948")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 246.4623 121.92 0)
+			(at 246.4623 114.3 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
