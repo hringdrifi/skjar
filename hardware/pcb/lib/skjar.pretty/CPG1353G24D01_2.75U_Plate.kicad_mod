@@ -157,7 +157,7 @@
 		(uuid "c56bfd22-ceb9-4101-872a-afe90f704bf0")
 	)
 	(fp_line
-		(start 9 3.75)
+		(start 9 3.65)
 		(end 9 -6.9)
 		(stroke
 			(width 0.05)
