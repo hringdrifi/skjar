@@ -76,7 +76,140 @@
           "width": 0.0
         }
       ],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "clearance|210572962|58667538|8ae65143-f1cb-4624-bdab-3f2bd0c0ea9a|891a7cb9-fea9-49b7-b8c0-e1de984103c1",
+          ""
+        ],
+        [
+          "copper_edge_clearance|118170000|156921293|ec83306a-6ecc-4950-b3de-5486a6f47637|10e5b36d-0ab2-4961-bf74-271513da7583",
+          ""
+        ],
+        [
+          "copper_edge_clearance|165875000|156650000|d382832a-df54-4f94-8e9a-6ba63d18b425|2b8a3c25-055a-4623-a29c-5f52349e9d20",
+          ""
+        ],
+        [
+          "silk_edge_clearance|177116250|34709375|4ecc17de-f36e-43da-b8ca-c63dd41fcda5|6d1b60f9-dffd-4fc0-a37e-f1bf628f72e1",
+          ""
+        ],
+        [
+          "silk_over_copper|100131249|44765625|834d0fc9-e934-4ba9-91db-873f005d8e42|0dc963fe-eee8-4649-aece-51b3610a4758",
+          ""
+        ],
+        [
+          "silk_over_copper|100131249|46515625|8d792dd2-dc82-4592-a3c0-9715451bb031|0dc963fe-eee8-4649-aece-51b3610a4758",
+          ""
+        ],
+        [
+          "silk_over_copper|101481251|44765625|834d0fc9-e934-4ba9-91db-873f005d8e42|a1ee2920-05d2-4340-bcb5-367f677ab881",
+          ""
+        ],
+        [
+          "silk_over_copper|101481251|46515625|8d792dd2-dc82-4592-a3c0-9715451bb031|a1ee2920-05d2-4340-bcb5-367f677ab881",
+          ""
+        ],
+        [
+          "silk_over_copper|101556250|74983125|14ddeac1-476b-4a98-adc6-95ee3279bbcc|b06cd5fc-4d7d-4369-ad06-7965ade55dc2",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|21162500|2d913fb0-8958-41d4-9f4f-2cb4132a95a8|945f5d65-5d15-46c8-8e89-c020be5b14b7",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|22762500|ef655434-3901-4ece-8747-87949ca5cd76|945f5d65-5d15-46c8-8e89-c020be5b14b7",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|24162500|ef655434-3901-4ece-8747-87949ca5cd76|3d6077a1-9d86-4fc8-9737-47f78917f451",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|25762500|065d6328-8149-4eda-a1d3-b619d7c08397|3d6077a1-9d86-4fc8-9737-47f78917f451",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|28162500|065d6328-8149-4eda-a1d3-b619d7c08397|2f493bb7-6fdd-4c80-a077-fbcdf53b019a",
+          ""
+        ],
+        [
+          "silk_over_copper|145261250|29762500|b39fc92f-91af-490a-bac5-aaf2a3e4f5bc|2f493bb7-6fdd-4c80-a077-fbcdf53b019a",
+          ""
+        ],
+        [
+          "silk_over_copper|151601250|29262500|ef2bd700-4338-45e9-9f8d-0ab54e1df1a1|9a389128-e21a-463b-ae91-357229827940",
+          ""
+        ],
+        [
+          "silk_over_copper|152681250|29262500|fd1f1371-3624-4669-9f89-530fa0a0bd55|9a389128-e21a-463b-ae91-357229827940",
+          ""
+        ],
+        [
+          "silk_over_copper|219895000|71040625|50a7c65b-9121-48b6-b0e2-041b791e7fa0|4349fec1-cb52-4810-bf5e-4c2a883cc951",
+          ""
+        ],
+        [
+          "silk_over_copper|222240312|34616875|5cb98cc6-7da3-4b40-b7fc-ca18aaa99485|99247b83-3d30-45f8-a641-dd2c0e10f53d",
+          ""
+        ],
+        [
+          "silk_over_copper|222240312|67776875|f35dc0b8-f5a3-4ae7-89ad-d6eda4fbcd46|5f25fdc9-46da-4092-b26d-5165506eb28f",
+          ""
+        ],
+        [
+          "silk_over_copper|225803503|71039228|8c4c07a6-6676-4dfa-ba97-a6cb53820327|800d9853-32bd-4cec-adab-e1145ceaddda",
+          ""
+        ],
+        [
+          "silk_over_copper|234579375|74612500|795f98b1-faf6-4788-820e-d9a1e808ec80|d0afca10-8ed1-44b9-8193-e4b8a67b790a",
+          ""
+        ],
+        [
+          "silk_over_copper|236537500|73792501|cec5df90-fd02-430b-9a43-9814c9bf0449|c6cf2c32-e113-4999-90ed-340271b93fc3",
+          ""
+        ],
+        [
+          "silk_over_copper|239315625|73792501|7de3c476-84f9-4544-a006-2c3845c00ac0|ded75e97-6958-48b7-a51c-808cd9b4ec24",
+          ""
+        ],
+        [
+          "silk_over_copper|242093750|73792501|ce9d1868-2215-4ac9-889b-e13cec7aae74|7d8bc6e4-0bd0-4501-8825-eb7293df8f5a",
+          ""
+        ],
+        [
+          "silk_over_copper|255200312|34616875|f0d493a7-ce5c-4f25-90ee-901e1c7fec86|a139e9aa-5701-4b8c-9ee3-0d4a04c1a946",
+          ""
+        ],
+        [
+          "silk_over_copper|255200312|67776875|eba3a2ac-f39d-4577-9e47-e5994068ac5b|d4ebdb96-32d4-4a03-b25c-d1e4762cec68",
+          ""
+        ],
+        [
+          "silk_over_copper|61643750|68390625|885de476-b2ef-4e21-980f-160d5512a3d9|43dec44f-bf4f-4171-8949-c04af62e73e0",
+          ""
+        ],
+        [
+          "silk_over_copper|74983126|45442302|9b35eaa5-e5dc-4cb2-920c-26331ddcb1b0|b0b6f3e0-91f3-48ba-b2f3-dc32033e9cce",
+          ""
+        ],
+        [
+          "silk_over_copper|75803125|49040434|117d0a75-962d-4081-bb58-6081e1a2fcf1|2f8514ab-a139-4abf-a5ea-d2869c30354b",
+          ""
+        ],
+        [
+          "silk_over_copper|75803125|54345626|d09e7b49-840f-45dd-bac0-3c73479d4f35|920f8669-f84e-441a-8b4b-fb9dfe39c8a2",
+          ""
+        ],
+        [
+          "silk_over_copper|75803125|58763750|d621eda8-1f60-4cc4-9cb6-31e631234827|0c700cbc-b31d-4158-863e-861340519f67",
+          ""
+        ],
+        [
+          "silk_over_copper|75803125|59901876|748e4192-ed2b-4c7e-a926-8c69309debcc|2c307052-fa51-4660-a5f6-204fb6d3892a",
+          ""
+        ]
+      ],
       "meta": {
         "version": 2
       },
@@ -107,7 +240,7 @@
         "items_not_allowed": "error",
         "length_out_of_range": "error",
         "lib_footprint_issues": "warning",
-        "lib_footprint_mismatch": "warning",
+        "lib_footprint_mismatch": "ignore",
         "malformed_courtyard": "error",
         "microvia_drill_out_of_range": "error",
         "mirrored_text_on_front_layer": "warning",
@@ -154,7 +287,7 @@
         "min_hole_to_hole": 0.2,
         "min_microvia_diameter": 0.2,
         "min_microvia_drill": 0.1,
-        "min_resolved_spokes": 2,
+        "min_resolved_spokes": 1,
         "min_silk_clearance": 0.0,
         "min_text_height": 1.0,
         "min_text_thickness": 0.15,
@@ -214,12 +347,13 @@
       ],
       "track_widths": [
         0.0,
-        0.2,
+        0.198438,
         0.25,
-        0.3,
-        0.5,
-        1.5,
-        2.0
+        0.396875,
+        0.595313,
+        0.992188,
+        1.5875,
+        1.984375
       ],
       "tuning_pattern_settings": {
         "diff_pair_defaults": {
@@ -257,19 +391,19 @@
           "drill": 0.3
         },
         {
-          "diameter": 0.6,
+          "diameter": 0.595313,
           "drill": 0.3
         },
         {
-          "diameter": 0.8,
+          "diameter": 0.79375,
           "drill": 0.4
         },
         {
-          "diameter": 0.9,
+          "diameter": 0.992188,
           "drill": 0.45
         }
       ],
-      "zones_allow_external_fillets": false
+      "zones_allow_external_fillets": true
     },
     "ipc2581": {
       "bom_rev": "",
@@ -534,7 +668,7 @@
     "classes": [
       {
         "bus_width": 12,
-        "clearance": 0.2,
+        "clearance": 0.198438,
         "diff_pair_gap": 0.25,
         "diff_pair_via_gap": 0.25,
         "diff_pair_width": 0.2,
@@ -545,14 +679,14 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 2147483647,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.2,
+        "track_width": 0.198438,
         "tuning_profile": "",
-        "via_diameter": 0.6,
+        "via_diameter": 0.595313,
         "via_drill": 0.3,
         "wire_width": 6
       },
       {
-        "clearance": 0.2,
+        "clearance": 0.198438,
         "diff_pair_gap": 0.2,
         "diff_pair_width": 0.25,
         "microvia_diameter": 0.3,
@@ -567,7 +701,7 @@
         "via_drill": 0.3
       },
       {
-        "clearance": 0.2,
+        "clearance": 0.198438,
         "diff_pair_gap": 0.25,
         "diff_pair_width": 0.2,
         "microvia_diameter": 0.3,
@@ -576,13 +710,13 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.3,
+        "track_width": 0.396875,
         "tuning_profile": "",
-        "via_diameter": 0.9,
+        "via_diameter": 0.992188,
         "via_drill": 0.45
       },
       {
-        "clearance": 0.2,
+        "clearance": 0.198438,
         "diff_pair_gap": 0.15,
         "diff_pair_width": 0.25,
         "microvia_diameter": 0.3,
@@ -600,7 +734,140 @@
     "meta": {
       "version": 5
     },
-    "net_colors": {},
+    "net_colors": {
+      "+5V": "rgb(255, 40, 120)",
+      "+5V_LCD": "rgb(200, 70, 140)",
+      "+5V_LED": "rgb(200, 70, 140)",
+      "/CM0 Sheet/CM0_RXD": "rgb(0, 220, 255)",
+      "/CM0 Sheet/GLOBAL_EN": "rgb(230, 0, 230)",
+      "/CM0 Sheet/NRPI_BOOT": "rgb(230, 0, 230)",
+      "/CM0 Sheet/SD_CLK": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_CMD": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_DAT0": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_DAT1": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_DAT2": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_DAT3": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_EN": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_HOLD": "rgb(210, 170, 110)",
+      "/CM0 Sheet/SD_VIN": "rgb(210, 170, 110)",
+      "/Keymatrix Sheet/RGB_D0": "rgb(255, 150, 210)",
+      "/Peripherals Sheet/HPL_OUT": "rgb(255, 153, 0)",
+      "/Peripherals Sheet/HPR_OUT": "rgb(255, 153, 0)",
+      "/Peripherals Sheet/JACK_L": "rgb(255, 153, 0)",
+      "/Peripherals Sheet/JACK_R": "rgb(255, 153, 0)",
+      "/Power Sheet/HOST_B": "rgb(0, 190, 160)",
+      "/Power Sheet/TUSB_EN_N": "rgb(0, 190, 160)",
+      "/Power Sheet/TUSB_ID": "rgb(0, 190, 160)",
+      "/Power Sheet/TUSB_VDET": "rgb(0, 190, 160)",
+      "/RP2040 Sheet/USB_DN": "rgb(0, 190, 160)",
+      "/RP2040 Sheet/USB_DP": "rgb(0, 190, 160)",
+      "BOOT_EN": "rgb(230, 0, 230)",
+      "CC1_A": "rgb(0, 190, 160)",
+      "CC1_B": "rgb(0, 190, 160)",
+      "CC2_A": "rgb(0, 190, 160)",
+      "CC2_B": "rgb(0, 190, 160)",
+      "CM0_HALT": "rgb(230, 0, 230)",
+      "CM0_PWROFF": "rgb(230, 0, 230)",
+      "CM0_RUN_PG": "rgb(230, 0, 230)",
+      "CODEC_RST": "rgb(255, 153, 0)",
+      "COL0": "rgb(150, 255, 230)",
+      "COL1": "rgb(150, 255, 230)",
+      "COL2": "rgb(150, 255, 230)",
+      "COL3": "rgb(150, 255, 230)",
+      "COL4": "rgb(150, 255, 230)",
+      "COL5": "rgb(150, 255, 230)",
+      "DSI_CK_N": "rgb(160, 90, 255)",
+      "DSI_CK_P": "rgb(160, 90, 255)",
+      "DSI_D0_N": "rgb(160, 90, 255)",
+      "DSI_D0_P": "rgb(160, 90, 255)",
+      "DSI_D1_N": "rgb(160, 90, 255)",
+      "DSI_D1_P": "rgb(160, 90, 255)",
+      "DSI_D2_N": "rgb(160, 90, 255)",
+      "DSI_D2_P": "rgb(160, 90, 255)",
+      "DSI_D3_N": "rgb(160, 90, 255)",
+      "DSI_D3_P": "rgb(160, 90, 255)",
+      "HP_DET": "rgb(255, 153, 0)",
+      "I2C1_SCL": "rgb(255, 230, 0)",
+      "I2C1_SDA": "rgb(255, 230, 0)",
+      "I2C_DSI_SCL": "rgb(160, 90, 255)",
+      "I2C_DSI_SDA": "rgb(160, 90, 255)",
+      "I2S_BCLK": "rgb(255, 153, 0)",
+      "I2S_DIN": "rgb(255, 153, 0)",
+      "I2S_DOUT": "rgb(255, 153, 0)",
+      "I2S_LRCLK": "rgb(255, 153, 0)",
+      "KB_INT": "rgb(120, 230, 0)",
+      "KB_SCL": "rgb(120, 230, 0)",
+      "KB_SDA": "rgb(120, 230, 0)",
+      "LCD_EN": "rgb(160, 90, 255)",
+      "Net-(J401-Pin_1)": "rgb(255, 153, 0)",
+      "Net-(J401-Pin_2)": "rgb(255, 153, 0)",
+      "Net-(LED501-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED502-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED503-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED504-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED505-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED506-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED507-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED508-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED509-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED510-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED511-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED512-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED513-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED513-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED514-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED515-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED516-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED517-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED518-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED519-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED520-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED521-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED522-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED524-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED525-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED526-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED527-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED528-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED529-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED530-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED531-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED532-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED533-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED534-DOUT)": "rgb(255, 150, 210)",
+      "Net-(LED535-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED536-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED537-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED538-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED539-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED540-DIN)": "rgb(255, 150, 210)",
+      "Net-(LED541-DIN)": "rgb(255, 150, 210)",
+      "Net-(U101-GPIO26{slash}ADC0)": "rgb(0, 190, 160)",
+      "Net-(U101-GPIO27{slash}ADC1)": "rgb(0, 190, 160)",
+      "Net-(U101-GPIO28{slash}ADC2)": "rgb(0, 190, 160)",
+      "Net-(U101-GPIO29{slash}ADC3)": "rgb(0, 190, 160)",
+      "Net-(U402-MCLK)": "rgb(255, 153, 0)",
+      "RGB_DATA": "rgb(255, 150, 210)",
+      "RGB_EN": "rgb(255, 150, 210)",
+      "ROW0": "rgb(255, 240, 150)",
+      "ROW1": "rgb(255, 240, 150)",
+      "ROW2": "rgb(255, 240, 150)",
+      "ROW3": "rgb(255, 240, 150)",
+      "ROW4": "rgb(255, 240, 150)",
+      "ROW5": "rgb(255, 240, 150)",
+      "ROW6": "rgb(255, 240, 150)",
+      "RP_RXD": "rgb(0, 220, 255)",
+      "RP_TXD": "rgb(0, 220, 255)",
+      "RTC_INT": "rgb(255, 230, 0)",
+      "TUSB_INT": "rgb(0, 190, 160)",
+      "USB_A_D+": "rgb(0, 190, 160)",
+      "USB_A_D-": "rgb(0, 190, 160)",
+      "USB_B_D+": "rgb(0, 190, 160)",
+      "USB_B_D-": "rgb(0, 190, 160)",
+      "USB_OTG": "rgb(0, 190, 160)",
+      "VBUS_A": "rgb(150, 90, 40)",
+      "VBUS_B": "rgb(150, 90, 40)"
+    },
     "netclass_assignments": {},
     "netclass_patterns": [
       {

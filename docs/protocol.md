@@ -4,7 +4,7 @@ RP2040 と CM0 の間のやり取りを、ここに1か所だけ定義する。R
 
 | 経路 | 線 | 使い道 |
 |---|---|---|
-| UART | `RP_TXD` / `CM0_TXD`（CM0 の GPIO15 / 14） | 状態のやり取り、タッチキー、コンソール（1 章） |
+| UART | `RP_TXD` / `RP_RXD`（CM0 の GPIO15 / 14） | 状態のやり取り、タッチキー、コンソール（1 章） |
 | HID over I²C | `KB_SDA` / `KB_SCL` / `KB_INT`（CM0 の GPIO23 / 24 / 25） | 物理キーを CM0 の Linux に渡す（2 章） |
 
 詳しい背景は [design-decisions.md](design-decisions.md) の「3. RP2040 ↔ CM0 の接続」を参照。
@@ -107,8 +107,8 @@ RP2040 が I²C の HID デバイス（ターゲット）になり、CM0 の Lin
 | 項目 | 内容 |
 |---|---|
 | CM0 側 | `i2c-gpio`（ソフトウェアの I²C）。SDA = GPIO23、SCL = GPIO24（標準のオーバーレイの初期値）。速度は約 100 kHz |
-| RP2040 側 | I2C0 のターゲット。SDA = GPIO24、SCL = GPIO25 |
-| 割り込み | `KB_INT`：RP2040 の GPIO13 → CM0 の GPIO25。**Low で通知**（レベル） |
+| RP2040 側 | I2C0 のターゲット。SDA = GPIO8、SCL = GPIO9 |
+| 割り込み | `KB_INT`：RP2040 の GPIO10 → CM0 の GPIO25。**Low で通知**（レベル） |
 | プルアップ | `KB_SDA` / `KB_SCL` は 4.7 kΩ、`KB_INT` は 10 kΩ。どれも `+3V3_CM0` へ |
 | I²C のアドレス | **0x2C**（試作の値）。このバスには RP2040 しかいないので、自由に決めてよい |
 

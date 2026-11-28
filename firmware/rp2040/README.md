@@ -6,7 +6,7 @@ RP2040 のファームウェア。[RMK](https://github.com/rmk-rs/rmk)（Rust、
 - PC への USB HID（物理キー、タッチキー、Consumer Control、マウス）
 - CM0 への HID over I²C（物理キーを CM0 の Linux に普通のキーボードとして渡す。仕様は [docs/protocol.md](../../docs/protocol.md) の 2 章）
 - キーボードモード（物理キーは PC へ）とサイバーデックモード（CM0 へ）の切り替えと、モードごとのキーマップ
-- キーの RGB（SK6812MINI-E ×42。GPIO14 から PIO で出す。GPIO15 で LED の電源を入れ切りする）
+- キーの RGB（SK6812MINI-E ×42。GPIO17 から PIO で出す。GPIO16 で LED の電源を入れ切りする）
 - CC の電圧による電流宣言の判定と、電源の動作の決定（CM0 の GLOBAL_EN、LCD の負荷スイッチ、キーの RGB の明るさの上限）
 - CM0 の USB ブート（rpiboot）の要求。キーの組み合わせで受ける（専用のスイッチはない）
 - CM0 との UART 通信（[docs/protocol.md](../../docs/protocol.md) の 1 章）
@@ -57,7 +57,7 @@ BOOTSEL を押しながら USB につなぎ、`cargo run --release` で書き込
 | `KB_SCL` | GP27（32 番ピン） | GPIO24（18 番ピン） | 4.7 kΩ で Pi の 3.3V へ |
 | `KB_INT` | GP13（17 番ピン） | GPIO25（22 番ピン） | 10 kΩ で Pi の 3.3V へ |
 | `RP_TXD` | GP16（21 番ピン） | GPIO15 / RXD（10 番ピン） | 1 kΩ を直列に入れる（下記） |
-| `CM0_TXD` | GP17（22 番ピン） | GPIO14 / TXD（8 番ピン） | |
+| `RP_RXD` | GP17（22 番ピン） | GPIO14 / TXD（8 番ピン） | |
 | GND | GND | GND | |
 
 - プルアップは Pi の 3.3V（1 番ピン）へつなぐ。SKJÁR と同じく、Pico 側の内部プルアップは使わない。
@@ -76,7 +76,7 @@ Seeed Studio XIAO RP2040 は外に出ているピンが 11 本（D0〜D10）だ�
 | `KB_SCL` | D1（GPIO27） | GPIO24（18 番ピン） | 4.7 kΩ で Pi の 3.3V へ |
 | `KB_INT` | D2（GPIO28） | GPIO25（22 番ピン） | 10 kΩ で Pi の 3.3V へ |
 | `RP_TXD` | D6（GPIO0、TX） | GPIO15 / RXD（10 番ピン） | 1 kΩ を直列に入れる |
-| `CM0_TXD` | D7（GPIO1、RX） | GPIO14 / TXD（8 番ピン） | |
+| `RP_RXD` | D7（GPIO1、RX） | GPIO14 / TXD（8 番ピン） | |
 | GND | GND | GND | |
 
 キー（列と行をジャンパー線でつなぐと押したことになる。ダイオードを入れるなら、アノードを列、カソードを行に向ける）：
@@ -95,11 +95,11 @@ Seeed Studio XIAO RP2040 は外に出ているピンが 11 本（D0〜D10）だ�
 
 CM0 は OFF になることがあるが、RP2040 は常に電源が入っている。CM0 につながるピンでは次を守る（理由は [docs/design-decisions.md](../../docs/design-decisions.md) の 3 章）。
 
-- `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO24 / 25 / 13）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
+- `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO8 / 9 / 10）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
   - 試作のコードでは、`i2c_slave::Config` の `sda_pullup` / `scl_pullup` を false にし（embassy-rp の初期値は true）、`KB_INT` は `Flex` で出力値を Low にしたまま、出力と入力を切り替えている。
-- `CM0_TXD` / `CM0_RUN_PG`（GPIO17 / 21）：内部のプルを使わない。
-- `CM0_HALT`（GPIO22）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
-- キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO14）を Low にしておく。
+- `RP_RXD` / `CM0_RUN_PG`（GPIO1 / 7）：内部のプルを使わない。
+- `CM0_HALT`（GPIO6）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
+- キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO17）を Low にしておく。
 
 ## キーマトリクスの向き
 
