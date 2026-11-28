@@ -19,6 +19,10 @@
 //!   来ない」と知らせてきたとき、または電源を入れて [`BOOT_TIMEOUT`] たっても UI もカーネルも
 //!   一度も現れないとき。3 回まで（すぐ、1 分後、5 分後）。それでも戻らなければ、切ったままにして
 //!   HID キーボードとしてだけ動く（電源キーで、もう一度起動できる）。
+//! - **RP2040 の UF2（UART の `UF2`）：** RP2040 が起動し直す間は `CM0_PWROFF` が手放しになり、外のプルアップで
+//!   CM0 の電源が切れる。そのため、先に CM0 にシャットダウンを頼み、止まってから（`CM0_HALT`、または
+//!   [`STOP_TIMEOUT`]）UF2 の書き込みモードに入る。試作機は CM0 の電源を握っていないので、すぐ入る。
+//!   同じ理由で、ウォッチドッグは使わない（使うなら、リセットで CM0 が切れない回路にする）。
 //! - **USB ブート（2.4 の例外）：** Esc を押しながら USB を挿すと、`BOOT_EN` で nRPI_BOOT を引いて
 //!   から CM0 だけを入れる（電流宣言が Default でも。LCD は入れない）。RP2040 を起動し直すまで続く。
 //!
@@ -93,6 +97,7 @@ enum Event {
     PowerKey(bool),
     Lcd(bool),
     Unresponsive,
+    Uf2,
 }
 
 static EVENTS: Channel<CriticalSectionRawMutex, Event, 8> = Channel::new();
@@ -137,6 +142,11 @@ fn send(e: Event) {
 /// 電源キー（Vial の USER4）を押した・離した（cm0_link）
 pub fn power_key(pressed: bool) {
     send(Event::PowerKey(pressed));
+}
+
+/// UI からの、RP2040 を UF2 の書き込みモードにする依頼（UART の `UF2`）。CM0 を止めてから入る
+pub fn uf2_request() {
+    send(Event::Uf2);
 }
 
 /// UI からの LCD の入れ切りの依頼（UART の `LCD`）
@@ -241,6 +251,8 @@ struct Power {
     /// 入れ直した回数と、次に入れ直せる時刻
     retries: usize,
     power_key_down: Option<Instant>,
+    /// UF2 の書き込みモードに入る待ち（CM0 が止まったら入る）
+    uf2_pending: bool,
     cc_a: Debounce,
     cc_b: Debounce,
 }
@@ -313,6 +325,17 @@ impl Power {
             Event::PowerKey(false) => self.power_key_down = None,
             Event::Lcd(on) => self.lcd_wanted = on,
             Event::Unresponsive => self.unresponsive(now),
+            Event::Uf2 => {
+                info!("power: UF2 requested");
+                self.uf2_pending = true;
+                match self.cm0 {
+                    // 動いている・起動中：シャットダウンを頼み、止まるのを待つ（step）
+                    Cm0::On(_) | Cm0::Starting(_) if Board::CONTROLS_POWER => self.request_stop(now, OffReason::User),
+                    // 入れ直しの待ちは、切ったままにする
+                    Cm0::Cycling(_) => self.cm0_off(OffReason::User),
+                    _ => {}
+                }
+            }
         }
     }
 
@@ -352,6 +375,12 @@ impl Power {
     }
 
     fn step(&mut self, now: Instant) {
+        // UF2：CM0 が止まったら（試作機はすぐ）書き込みモードで起動し直す
+        if self.uf2_pending && (!Board::CONTROLS_POWER || matches!(self.cm0, Cm0::Off(_))) {
+            info!("power: rebooting into the UF2 bootloader");
+            embassy_rp::rom_data::reset_to_usb_boot(0, 0);
+        }
+
         let current = status().current;
         let enough = current >= Current::A1_5 || self.boot_mode;
 
@@ -425,6 +454,7 @@ pub async fn run(board: Board, boot_mode: bool) -> ! {
         settle_until: None,
         retries: 0,
         power_key_down: None,
+        uf2_pending: false,
         cc_a: Debounce::new(Current::None),
         cc_b: Debounce::new(Current::None),
     };

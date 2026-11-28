@@ -502,10 +502,8 @@ fn handle_line(line: &[u8]) {
             Some(on) => power::lcd_request(on),
             None => warn!("cm0_link: bad LCD {}", body),
         },
-        "UF2" => {
-            info!("cm0_link: rebooting into the UF2 bootloader");
-            embassy_rp::rom_data::reset_to_usb_boot(0, 0);
-        }
+        // CM0 を止めてから UF2 の書き込みモードに入る（power.rs）
+        "UF2" => power::uf2_request(),
         _ => debug!("cm0_link: ignoring {}", cmd),
     }
 }
