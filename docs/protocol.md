@@ -4,7 +4,7 @@ RP2040 と CM0 の間のやり取りを、ここに1か所だけ定義する。R
 
 | 経路 | 線 | 使い道 |
 |---|---|---|
-| UART | `RP_TXD` / `CM0_TXD`（CM0 の GPIO15 / 14） | 状態のやり取り、タッチキー、コンソール（1 章） |
+| UART | `RP_TXD` / `RP_RXD`（CM0 の GPIO15 / 14） | 状態のやり取り、タッチキー、コンソール（1 章） |
 | HID over I²C | `KB_SDA` / `KB_SCL` / `KB_INT`（CM0 の GPIO23 / 24 / 25） | 物理キーを CM0 の Linux に渡す（2 章） |
 
 詳しい背景は [design-decisions.md](design-decisions.md) の「3. RP2040 ↔ CM0 の接続」を参照。

@@ -18,6 +18,6 @@ QMK を使うか、pico-sdk と TinyUSB で自作するかは、まだ決めて�
 CM0 は OFF になることがあるが、RP2040 は常に電源が入っている。CM0 につながるピンでは次を守る（理由は [docs/design-decisions.md](../../docs/design-decisions.md) の 3 章）。
 
 - `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO8 / 9 / 10）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
-- `CM0_TXD` / `CM0_RUN_PG`（GPIO1 / 7）：内部のプルを使わない。
+- `RP_RXD` / `CM0_RUN_PG`（GPIO1 / 7）：内部のプルを使わない。
 - `CM0_HALT`（GPIO6）：内部のプルダウンを使う（CM0 が OFF の間に浮かないように。`CM0_RUN_PG` が High の間だけ見る）。
 - キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO17）を Low にしておく。

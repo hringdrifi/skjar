@@ -6463,15 +6463,29 @@
 		)
 		(uuid "fe1c8463-5b25-4b38-818b-30ce994c4889")
 	)
-	(label "CM0_RXD"
+	(global_label "RP_TXD"
+		(shape input)
 		(at 215.9 251.46 270)
+		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right bottom)
+			(justify right)
 		)
 		(uuid "0bd9ad7f-a4de-4467-9f99-c6850112870c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 215.9 261.3999 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
 	)
 	(label "SD_DAT2"
 		(at 320.04 157.48 0)
@@ -7009,7 +7023,7 @@
 			)
 		)
 	)
-	(global_label "CM0_TXD"
+	(global_label "RP_RXD"
 		(shape input)
 		(at 203.2 251.46 270)
 		(fields_autoplaced yes)
@@ -7151,7 +7165,7 @@
 			)
 		)
 	)
-	(global_label "CM0_TXD"
+	(global_label "RP_RXD"
 		(shape output)
 		(at 261.62 72.39 0)
 		(fields_autoplaced yes)
@@ -8877,7 +8891,7 @@
 				)
 			)
 		)
-		(property "Value" "NRPI_BOOT"
+		(property "Value" "CM0_BOOT"
 			(at 190.5 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10214,7 +10228,7 @@
 				)
 			)
 		)
-		(property "Value" "GLOBAL_EN"
+		(property "Value" "CM0_EN"
 			(at 177.8 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11142,7 +11156,7 @@
 				)
 			)
 		)
-		(property "Value" "CM0_RUN_PG"
+		(property "Value" "CM0_RUN"
 			(at 165.1 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12688,7 +12702,7 @@
 				)
 			)
 		)
-		(property "Value" "CM0_RXD"
+		(property "Value" "RP_TXD"
 			(at 215.9 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12917,7 +12931,7 @@
 				)
 			)
 		)
-		(property "Value" "CM0_TXD"
+		(property "Value" "RP_RXD"
 			(at 203.2 246.38 0)
 			(show_name no)
 			(do_not_autoplace no)

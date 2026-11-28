@@ -34,7 +34,7 @@
 | `CM0_PWROFF` | rp2040 → cm0 | GLOBAL_EN を Low に引く N-MOSFET のゲート。**High で CM0 が OFF**。プルアップして初期状態は OFF |
 | `BOOT_EN` | rp2040 → cm0 | CM0 の USB ブート要求。cm0 シートの N-MOSFET（Q202）で nRPI_BOOT を Low に引く。要求はキーの組み合わせで出す |
 | `RP_TXD` | rp2040 → cm0 | RP2040 の UART TX。cm0 シートのバッファ（SN74LVC1G125、+3V3_CM0 で動作）を通して CM0 の GPIO15 へ |
-| `CM0_TXD` | cm0 → rp2040 | CM0 の GPIO14 → RP2040 の UART RX |
+| `RP_RXD` | cm0 → rp2040 | CM0 の GPIO14 → RP2040 の UART RX |
 | `CM0_RUN_PG` | cm0 → rp2040 | CM0 の RUN_PG（電源正常、CPU 動作中） |
 | `CM0_HALT` | cm0 → rp2040 | シャットダウン完了の通知（CM0 の `gpio-poweroff`） |
 | `DSI_D0_P/N` 〜 `DSI_D3_P/N`、`DSI_CK_P/N` | cm0 → display | DSI（4レーン分を配線。100 Ω 差動） |
@@ -59,7 +59,7 @@
 | GPIO | 信号 | 方向 | 備考 |
 |---|---|---|---|
 | 0 | `RP_TXD` | 出力 | UART0 TX |
-| 1 | `CM0_TXD` | 入力（**プルなし**） | UART0 RX |
+| 1 | `RP_RXD` | 入力（**プルなし**） | UART0 RX |
 | 2 | `LCD_EN` | 出力 |  |
 | 3 | `PWR_ST` | 入力（割り込み） |  |
 | 4 | `CM0_PWROFF` | 出力 | High で CM0 が OFF |
@@ -102,7 +102,7 @@
 | GPIO（ピン番号） | 信号 | 備考 |
 |---|---|---|
 | GPIO2（114）/ GPIO3（113） | `I2C1_SDA` / `I2C1_SCL` | RTC。CM0 の内部で 1.8 kΩ のプルアップあり |
-| GPIO14（110） | `CM0_TXD` | UART の TX |
+| GPIO14（110） | `RP_RXD` | UART の TX |
 | GPIO15（108） | ← `RP_TXD` | UART の RX。バッファの出力を受ける |
 | GPIO18（105） | `I2S_BCLK` | PCM_CLK（入力。コーデックから受ける） |
 | GPIO19（79） | `I2S_LRCLK` | PCM_FS（入力。コーデックから受ける） |

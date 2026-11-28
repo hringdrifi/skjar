@@ -23,7 +23,7 @@
 |---|---|
 | Power | 5V（67, 68）→ `+5V`（10 µF ＋ 100 nF）。CM0_3.3V（41, 119）→ `+3V3_CM0`。GPIO_VREF（120）・SD_VREF（122）→ `+3V3_CM0`。CM0_1.8V（64, 65）→ `+1V8_CM0`（peripherals シートの U402 の DVDD へ）。GND（43本）→ GND |
 | Display/Camera | DSI の 4 レーンとクロック → `DSI_*`（display へ）。SDA0 / SCL0 → `I2C_DSI_SDA` / `I2C_DSI_SCL`。CSI、HDMI、CVBS、CAM_GPIO は未接続 |
-| GPIO | GPIO2 / 3 → `I2C1_SDA` / `I2C1_SCL`。GPIO14 → `CM0_TXD`。GPIO15 ← `CM0_RXD`（バッファの出力）。GPIO18 / 19 ← `I2S_BCLK` / `I2S_LRCLK`（コーデックがクロックを出す）。GPIO20 ← `I2S_DIN`（マイク）。GPIO21 → `I2S_DOUT`。GPIO17 ← `HP_DET`。GPIO22 → `CODEC_RST`。GPIO10 → `CM0_HALT`。GPIO27 ← `RTC_INT`。GPIO23 / 24 ↔ `KB_SDA` / `KB_SCL`（`i2c-gpio`。R208 / R209 で `+3V3_CM0` にプルアップ）。GPIO25 ← `KB_INT`（R210 で `+3V3_CM0` にプルアップ）。GPIO6 ← `TUSB_INT`（Port B の TUSB320 の割り込み。power シートの R18 でプルアップ）。ほかは未接続 |
+| GPIO | GPIO2 / 3 → `I2C1_SDA` / `I2C1_SCL`。GPIO14 → `RP_RXD`。GPIO15 ← `CM0_RXD`（バッファの出力）。GPIO18 / 19 ← `I2S_BCLK` / `I2S_LRCLK`（コーデックがクロックを出す）。GPIO20 ← `I2S_DIN`（マイク）。GPIO21 → `I2S_DOUT`。GPIO17 ← `HP_DET`。GPIO22 → `CODEC_RST`。GPIO10 → `CM0_HALT`。GPIO27 ← `RTC_INT`。GPIO23 / 24 ↔ `KB_SDA` / `KB_SCL`（`i2c-gpio`。R208 / R209 で `+3V3_CM0` にプルアップ）。GPIO25 ← `KB_INT`（R210 で `+3V3_CM0` にプルアップ）。GPIO6 ← `TUSB_INT`（Port B の TUSB320 の割り込み。power シートの R18 でプルアップ）。ほかは未接続 |
 | System | USB_P / USB_N ← `USB_B_D+` / `USB_B_D-`。GLOBAL_EN ← Q201。RUN_PG → `CM0_RUN_PG`。nRPI_BOOT ← Q202。WiFi_ON / BT_ON / LED_nACT → テストパッドのみ。SD_CLK / SD_CMD / SD_DAT0〜3 → microSD スロット（J201）。USB_OTG ← `USB_OTG`（power シートの Q3。Port B に機器が挿さると GND に引かれてホストになる）。NC は未接続 |
 
 ## 3. 電源の制御（GLOBAL_EN）
@@ -89,16 +89,20 @@
 
 ## 6. テストパッド
 
-| TP | 信号 |
-|---|---|
-| TP201 | `CM0_RUN_PG` |
-| TP202 | GLOBAL_EN |
-| TP203 | nRPI_BOOT |
-| TP204 | `CM0_TXD` |
-| TP205 | `CM0_RXD` |
-| TP206 | LED_nACT（`CM0_ACT`） |
-| TP207 | WiFi_ON |
-| TP208 | BT_ON |
+| TP | 信号 | 値 |
+|---|---|---|
+| TP201 | `CM0_RUN_PG` | `CM0_RUN` |
+| TP202 | GLOBAL_EN | `CM0_EN` |
+| TP203 | nRPI_BOOT | `CM0_BOOT` |
+| TP204 | `RP_RXD` | `RP_RXD` |
+| TP205 | `RP_TXD` | `RP_TXD` |
+| TP206 | LED_nACT（`CM0_ACT`） | `CM0_ACT` |
+| TP207 | WiFi_ON | `WIFI_ON` |
+| TP208 | BT_ON | `BT_ON` |
+
+「値」は回路図の Value で、何の点かが分かる短い名前にしてある（2026-11-25 に TP201〜TP205 を短くした）。ネット名は変えていない。TP204 と TP205 の値はネット名と同じ（2026-11-27）。
+
+- UART のパッドは RP2040 から見た RX と TX（2026-11-27）。それまで TP205 はバッファの出力の `CM0_RXD` に付けていて、ネットの `RP_RXD` は `CM0_TXD` という名前だった。`RP_TXD` はバッファの手前なので、CM0 が OFF でも RP2040 の送信が見える。RP2040 を RUN で止めれば、ここから U202 を通して CM0 に送れる。バッファの出力は U202 の 4 番ピンで見る。
 
 `+3V3_CM0` と `+1V8_CM0` のテストパッドは 2026-11-18 に外し、番号を振り直した（ほかの電源のテストパッドと同じ。[power.md の 9 章](power.md#9-テストパッド)）。`+3V3_CM0` は C411 / C410（U402 の IOVDD）か C414（Y402）、`+1V8_CM0` は C409 / C408（U402 の DVDD）で測る。CM0 が起動したかは `CM0_RUN_PG`（TP201）で見る。
 
@@ -107,7 +111,7 @@
 | ラベル | 向き |
 |---|---|
 | `USB_B_D+` / `USB_B_D-`、`CM0_PWROFF`、`BOOT_EN`、`RP_TXD`、`RTC_INT`、`KB_INT`、`I2S_BCLK` / `I2S_LRCLK`、`I2S_DIN` | 入力 |
-| `CM0_TXD`、`CM0_RUN_PG`、`CM0_HALT`、`DSI_*`（10 本）、`I2S_DOUT`、`CODEC_RST` | 出力 |
+| `RP_RXD`、`CM0_RUN_PG`、`CM0_HALT`、`DSI_*`（10 本）、`I2S_DOUT`、`CODEC_RST` | 出力 |
 | `HP_DET` | 入力 |
 | `I2C_DSI_SDA` / `I2C_DSI_SCL`、`I2C1_SDA` / `I2C1_SCL`、`KB_SDA` / `KB_SCL` | 双方向 |
 | `TUSB_INT`、`USB_OTG` | 入力（← power） |

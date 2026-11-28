@@ -7359,14 +7359,13 @@
 		(dnp no)
 		(uuid "0d3e5a63-7940-4684-9534-f7186c320da4")
 		(property "Reference" "U9"
-			(at 367.03 193.04 0)
+			(at 364.49 193.04 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
 			)
 		)
 		(property "Value" "SY6280AAC"

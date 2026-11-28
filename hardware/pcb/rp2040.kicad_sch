@@ -4748,7 +4748,7 @@
 			)
 		)
 	)
-	(global_label "CM0_TXD"
+	(global_label "RP_RXD"
 		(shape input)
 		(at 231.14 104.14 0)
 		(fields_autoplaced yes)
