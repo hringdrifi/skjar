@@ -15,9 +15,11 @@
 #![no_std]
 #![no_main]
 
+mod board;
 mod cm0_link;
 mod hid_i2c;
 mod keymap;
+mod power;
 mod reports;
 mod rgb;
 mod usb_hid;
@@ -69,6 +71,7 @@ type KbI2c = embassy_rp::peripherals::I2C1;
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => usb::InterruptHandler<USB>;
     I2C0_IRQ => embassy_rp::i2c::InterruptHandler<KbI2c>;
+    ADC_IRQ_FIFO => embassy_rp::adc::InterruptHandler;
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
     DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
@@ -81,6 +84,12 @@ bind_interrupts!(struct Irqs {
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
     DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
+
+/// 電源の判断（power.rs）。`boot_mode` は Esc を押しながら挿したか（USB ブート）
+#[embassy_executor::task]
+async fn power_task(board: board::Board, boot_mode: bool) {
+    power::run(board, boot_mode).await
+}
 
 /// PC への USB（キーボード、マウス・メディアキー、ログ）。usb_hid.rs
 #[embassy_executor::task]
@@ -113,7 +122,41 @@ async fn report_bridge_task() {
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
-    let p = embassy_rp::init(Default::default());
+    #[allow(unused_mut)]
+    let mut p = embassy_rp::init(Default::default());
+
+    // USB ブートの要求：Esc（ROW0 と COL0）を押しながら挿したか。キーマトリクスを作る前に、その 1 キーだけ読む
+    #[cfg(feature = "skjar")]
+    let boot_mode = {
+        let _col = Output::new(p.PIN_5.reborrow(), Level::High); // COL0
+        let row = Input::new(p.PIN_12.reborrow(), Pull::Down); // ROW0
+        embassy_time::block_for(embassy_time::Duration::from_micros(50));
+        row.is_high()
+    };
+    #[cfg(not(feature = "skjar"))]
+    let boot_mode = false;
+
+    // 電源の判断。SKJÁR では本物のピン、試作機では決まった値を返す代わり（board.rs）
+    #[cfg(feature = "skjar")]
+    let board = board::Board::new(
+        board::Pins {
+            adc: p.ADC,
+            lcd_en: p.PIN_18,
+            pwr_st: p.PIN_19,
+            cm0_pwroff: p.PIN_20,
+            run_pg: p.PIN_21,
+            halt: p.PIN_22,
+            boot_en: p.PIN_23,
+            cc1_a: p.PIN_26,
+            cc2_a: p.PIN_27,
+            cc1_b: p.PIN_28,
+            cc2_b: p.PIN_29,
+        },
+        Irqs,
+    );
+    #[cfg(not(feature = "skjar"))]
+    let board = board::Board::new();
+    spawner.spawn(power_task(board, boot_mode).unwrap());
 
     // ログ（USB の仮想シリアル）
     spawner.spawn(usb_task(Driver::new(p.USB, Irqs)).unwrap());

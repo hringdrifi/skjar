@@ -6,8 +6,8 @@
 //!
 //! - データ線：GPIO14（`RGB_DATA`。PIO0 の SM0 と DMA_CH0 で出す）。基板では SN74AHCT1G125 で 5 V にする
 //! - 電源：GPIO15（`RGB_EN`。High で ON）。電源を切っている間、データ線は Low のまま（PIO は送り終わると Low）
-//! - 明るさの上限：全点灯で約 1.5 A になるので、ここでは 1 色あたり [`MAX_LEVEL`] に抑える。
-//!   電流宣言ごとの上限（docs/design-decisions.md の 2.4）は、普段の光らせ方を作るときに決める
+//! - 明るさの上限：全点灯で約 1.5 A になるので、1 色あたりの上限を電流宣言ごとに決める（power.rs の
+//!   [`crate::power::rgb_max`]。docs/design-decisions.md の 2.4。値は仮で、実測後に決める）
 
 use embassy_rp::gpio::Output;
 use embassy_rp::peripherals::PIO0;
@@ -20,8 +20,6 @@ use smart_leds::RGB8;
 
 pub const LEDS: usize = 42;
 
-/// 1 色あたりの最大（0〜255）。42 個が白で最大のとき約 0.5 A
-const MAX_LEVEL: u32 = 48;
 /// 電源を入れてから光らせるまで待つ時間（ゲートのコンデンサでゆっくり ON にしているため）
 const POWER_UP: Duration = Duration::from_millis(20);
 /// コマが届かなくなって、これだけたったら消す
@@ -42,10 +40,10 @@ pub fn show_frame(levels: [u8; LEDS]) {
     FRAME.signal(levels);
 }
 
-/// 0〜15 を、見た目の明るさがそろうように 2 乗して 0〜MAX_LEVEL にする
-fn level_to_pwm(level: u8) -> u8 {
+/// 0〜15 を、見た目の明るさがそろうように 2 乗して 0〜`max` にする
+fn level_to_pwm(level: u8, max: u8) -> u8 {
     let l = level.min(15) as u32;
-    (l * l * MAX_LEVEL / (15 * 15)) as u8
+    (l * l * max as u32 / (15 * 15)) as u8
 }
 
 pub async fn run(mut leds: PioWs2812<'static, PIO0, 0, LEDS, Grb>, mut power: Output<'static>) -> ! {
@@ -60,9 +58,10 @@ pub async fn run(mut leds: PioWs2812<'static, PIO0, 0, LEDS, Grb>, mut power: Ou
                     Timer::after(POWER_UP).await;
                     on = true;
                 }
+                let max = crate::power::rgb_max();
                 let mut colors = [RGB8::default(); LEDS];
                 for (chain, &key) in LED_ORDER.iter().enumerate() {
-                    let v = level_to_pwm(levels[key as usize]);
+                    let v = level_to_pwm(levels[key as usize], max);
                     colors[chain] = RGB8::new(v, v, v);
                 }
                 leds.write(&colors).await;

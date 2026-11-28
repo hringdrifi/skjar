@@ -6,8 +6,8 @@
 
 #include "lvgl.h"   /* LV_SYMBOL_* だけを使う */
 
-/* タブを開く USER キー（keymap.rs と同じ） */
-static const char *const user_names[] = { "Keys", "Pad", "Media", "System" };
+/* タブを開く USER キー（keymap.rs と同じ）と、USER4 の電源キー（RP2040 の power.rs） */
+static const char *const user_names[] = { "Keys", "Pad", "Media", "System", "Power" };
 
 /* 数字と記号の段：Shift を押したときの記号（US 配列）を上に小さく添える */
 static const char *shifted(unsigned hid)

@@ -12,6 +12,7 @@
 //! - インターフェース 3・4：ログ用の仮想シリアル（CDC-ACM）
 
 use embassy_futures::join::join4;
+use embassy_futures::select::select;
 use embassy_rp::peripherals::USB;
 use embassy_rp::usb::Driver;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -29,7 +30,7 @@ use rmk::hid::{CompositeReport, KeyboardReport, ViaReport};
 use static_cell::StaticCell;
 use usbd_hid::descriptor::SerializedDescriptor;
 
-use crate::cm0_link;
+use crate::{cm0_link, power};
 
 /// PC に送るレポート
 #[derive(Clone, Copy)]
@@ -172,7 +173,19 @@ pub async fn run(driver: Driver<'static, USB>) {
         }
     };
 
-    join4(usb.run(), log, leds, writer).await;
+    // Port A に何もつながっていない間は、D+ のプルアップを出さない（RP2040 は自分の電源で動くデバイス
+    // なので。docs/design-decisions.md の 2.3）。つながっているかは CC で見る（power.rs）。試作機はいつもつながっている
+    let device = async {
+        loop {
+            power::wait_port_a(true).await;
+            info!("usb_hid: something on Port A, USB on");
+            select(usb.run(), power::wait_port_a(false)).await;
+            info!("usb_hid: nothing on Port A, USB off");
+            usb.disable().await;
+        }
+    };
+
+    join4(device, log, leds, writer).await;
 }
 
 /// PC が送ってくる LED の状態（出力レポート）
