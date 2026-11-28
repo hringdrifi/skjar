@@ -142,7 +142,7 @@
           ""
         ],
         [
-          "silk_over_copper|152681250|29262500|fd1f1371-3624-4669-9f89-530fa0a0bd55|9a389128-e21a-463b-ae91-357229827940",
+          "silk_over_copper|151601250|29262500|fd1f1371-3624-4669-9f89-530fa0a0bd55|9a389128-e21a-463b-ae91-357229827940",
           ""
         ],
         [
@@ -299,7 +299,7 @@
         "min_track_width": 0.1,
         "min_via_annular_width": 0.05,
         "min_via_diameter": 0.25,
-        "solder_mask_to_copper_clearance": 0.0,
+        "solder_mask_to_copper_clearance": 0.005,
         "use_height_for_length_calcs": true
       },
       "teardrop_options": [
