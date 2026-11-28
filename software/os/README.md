@@ -12,4 +12,5 @@ Raspberry Pi OS Lite をベースにした OS の設定。カーネルとドラ�
   - ニュースの見出しを 15 分ごとに取ってくるタイマー（[systemd/skjar-news.timer](systemd/skjar-news.timer)、[systemd/skjar-news.service](systemd/skjar-news.service)）。UI の Widget strip の News が読む `news.txt` を書く。ジャンルはウィジェットで選び、選んだら [systemd/skjar-news.path](systemd/skjar-news.path) がすぐに取り直す。入れ方は service の先頭
   - 天気を 30 分ごとに取ってくるタイマー（[systemd/skjar-weather.timer](systemd/skjar-weather.timer)、[systemd/skjar-weather.service](systemd/skjar-weather.service)）。Weather が読む `weather.txt` を書く。場所はウィジェットで選び、選んだら [systemd/skjar-weather.path](systemd/skjar-weather.path) がすぐに取り直す。入れ方は service の先頭
 - ルートを読み取り専用にする設定（Overlay File System）と、書き込みが要るデータのパーティション（ケーブルをいきなり抜かれても壊れないようにするため。[design-decisions.md](../../docs/design-decisions.md) の 1.5）
+- 起動画面（スプラッシュ）の画像：[splash/](splash/)。元の絵（[splash/source.jpg](splash/source.jpg)）から、パネルの 1920 × 480 に合わせた背景と、進み具合の棒グラフの画像を [splash/make_splash.py](splash/make_splash.py) で作る（out/ に書く。Git には入れない）。Plymouth のテーマにするのは、本番のイメージを作るとき
 - イメージを作るスクリプト
