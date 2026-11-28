@@ -6,7 +6,7 @@ RP2040 のファームウェア。[RMK](https://github.com/rmk-rs/rmk)（Rust、
 - PC への USB HID（物理キー、タッチキー、Consumer Control、マウス）
 - CM0 への HID over I²C（物理キーを CM0 の Linux に普通のキーボードとして渡す。仕様は [docs/protocol.md](../../docs/protocol.md) の 2 章）
 - キーボードモード（物理キーは PC へ）とサイバーデッキモード（CM0 へ）の切り替えと、モードごとのキーマップ
-- キーの RGB（SK6812MINI-E ×42。GPIO14 から PIO で出す。GPIO15 で LED の電源を入れ切りする）
+- キーの RGB（SK6812MINI-E ×42。GPIO17 から PIO で出す。GPIO16 で LED の電源を入れ切りする）
 - CC の電圧による電流宣言の判定と、電源の動作の決定（CM0 の GLOBAL_EN、LCD の負荷スイッチ、キーの RGB の明るさの上限）
 - CM0 の USB ブート（rpiboot）の要求。キーの組み合わせで受ける（専用のスイッチはない）
 - CM0 との UART 通信（[docs/protocol.md](../../docs/protocol.md) の 1 章）
@@ -23,7 +23,7 @@ HID over I²C を確かめるための試作。基板ができる前に、Raspbe
 | HID over I²C のターゲット（[src/hid_i2c.rs](src/hid_i2c.rs)） | 実装した。XIAO RP2040 と Pi 4B で、キーボードとして認識され、物理キーが届くのを確かめた（2026-11-12）。出力レポート（LED）、Consumer Control、マウスは未確認 |
 | CM0 との UART（[src/cm0_link.rs](src/cm0_link.rs)、[docs/protocol.md](../../docs/protocol.md) の 1 章） | 実装した。XIAO RP2040 と Pi 4B で、UI との状態のやり取りを確かめた（2026-11-12）。`PWR` はまだ送らない（CC と電源の判定がないため）。シャットダウンの依頼は I²C の電源キー（`hid_i2c::press_power_key`）で、呼ぶきっかけ（電源の判定）はまだ。`BLMAX` は 255 固定、`LCD` は記録だけ |
 | タッチキー（[src/reports.rs](src/reports.rs)） | 実装した。UART で届いたキーを、RMK の物理キーのレポートと合わせて送る（修飾キーは OR、キーは合わせて 6 個まで） |
-| キーの RGB（[src/rgb.rs](src/rgb.rs)） | 隠し機能の動画に合わせて光らせるところだけ実装した。UART の `LEDF` を受けて、GPIO14 から PIO で SK6812 を駆動し、GPIO15 で LED の電源を入れ切りする。明るさは 1 色あたり 48/255 まで（全部白でも約 0.5 A）。普段の光らせ方と、電流宣言ごとの上限はまだ。Pico で試すときは GP14 / GP15 に WS2812 のテープ LED などをつなぐ。実機では未確認 |
+| キーの RGB（[src/rgb.rs](src/rgb.rs)） | 隠し機能の動画に合わせて光らせるところだけ実装した。UART の `LEDF` を受けて、GPIO17 から PIO で SK6812 を駆動し、GPIO16 で LED の電源を入れ切りする（Pico と XIAO は GPIO14 / 15）。明るさは 1 色あたり 48/255 まで（全部白でも約 0.5 A）。普段の光らせ方と、電流宣言ごとの上限はまだ。Pico で試すときは GP14 / GP15 に WS2812 のテープ LED などをつなぐ。実機では未確認 |
 | トラックパッド（UART の `PTR` / `WHEEL`） | 実装した。HID over I²C にマウスのレポート（ID 3）を足し、RMK のマウスキーと合わせて送る（ボタンは OR、動きはそのまま） |
 | 画面のタッチキー（Keys タブの 2 段 × 12 キー） | 実装した。キーマップを 11 行にして、7〜10 行目をタッチキーにした（[src/keymap.rs](src/keymap.rs)）。UART の `TK` を RMK にキーの出来事として渡すので、レイヤーと Vial が効く。割り当てを `TKL` で CM0 に送る |
 | タブを開くキーと、元のタブに戻すきっかけ | 実装した。RMK の `ActionEvent` を受け、USER キー（Vial の USER0〜3）で `USER`、文字や機能のキーで `ACT` を送る。受け取り口の数は [keyboard.toml](keyboard.toml) で増やしてある |
@@ -69,7 +69,7 @@ BOOTSEL を押しながら USB につなぎ、`cargo run --release` で書き込
 
 ### Pico と Pi Zero 2 W のつなぎ方
 
-キーマトリクスのピンは SKJÁR と同じ。I²C は、SKJÁR の GPIO24 / 25 が Pico では外に出ていないので、I2C1 の GPIO26 / 27 を使う。
+Pico は、SKJÁR のピンを並べ替える（2026-11-17）前の並びのまま試す（新しい並びは GPIO23〜25 を使うが、Pico では外に出ていない）。キーマトリクスは GPIO0〜12、`KB_INT` は GPIO13、キーの RGB は GPIO14 / 15、UART は GPIO16 / 17。I²C は I2C1 の GPIO26 / 27 を使う。
 
 | 信号 | Pico | Pi Zero 2 W | 備考 |
 |---|---|---|---|
@@ -77,13 +77,13 @@ BOOTSEL を押しながら USB につなぎ、`cargo run --release` で書き込
 | `KB_SCL` | GP27（32 番ピン） | GPIO24（18 番ピン） | 4.7 kΩ で Pi の 3.3V へ |
 | `KB_INT` | GP13（17 番ピン） | GPIO25（22 番ピン） | 10 kΩ で Pi の 3.3V へ |
 | `RP_TXD` | GP16（21 番ピン） | GPIO15 / RXD（10 番ピン） | 1 kΩ を直列に入れる（下記） |
-| `CM0_TXD` | GP17（22 番ピン） | GPIO14 / TXD（8 番ピン） | |
+| `RP_RXD` | GP17（22 番ピン） | GPIO14 / TXD（8 番ピン） | |
 | GND | GND | GND | |
 
 - プルアップは Pi の 3.3V（1 番ピン）へつなぐ。SKJÁR と同じく、Pico 側の内部プルアップは使わない。
 - キーは、列（COL、出力）と行（ROW、入力）をジャンパー線でつなぐと押したことになる。たとえば COL1（GP4）と ROW0（GP12）で `Q`。ダイオードを入れるなら、アノードを列、カソードを行に向ける。
 - Pi 側の設定は [software/os/overlays/README.md](../../software/os/overlays/README.md) の「skjar-keyboard」と、[software/ui/README.md](../../software/ui/README.md) の「実機での設定」（UART）。
-- UART のピンは SKJÁR と同じ（UART0、GPIO16 / 17）。SKJÁR では `RP_TXD` を CM0 の 3.3V で動くバッファに通すが、試作にはないので、Pi の電源を切ったまま Pico を動かすときに流れ込む電流を 1 kΩ で抑える。
+- UART は SKJÁR と同じ UART0（ピンは GPIO16 / 17。SKJÁR は GPIO0 / 1）。SKJÁR では `RP_TXD` を CM0 の 3.3V で動くバッファに通すが、試作にはないので、Pi の電源を切ったまま Pico を動かすときに流れ込む電流を 1 kΩ で抑える。
 - タッチ UI と組み合わせて試すときは、Pi で `skjar-ui` を動かす（`--link /dev/serial0`）。UI がなくても、Pi で `python3 -c` などから `$SK,KEY,07,1E,1*9B` と `$SK,KEY,07,1E,0*9C` を送れば、「1」が入力される（CRC は [software/ui/tools/fake_rp2040.py](../../software/ui/tools/fake_rp2040.py) の `frame()` で作れる）。
 
 ### XIAO RP2040 で試すとき
@@ -96,7 +96,7 @@ Seeed Studio XIAO RP2040 は外に出ているピンが 11 本（D0〜D10）だ�
 | `KB_SCL` | D1（GPIO27） | GPIO24（18 番ピン） | 4.7 kΩ で Pi の 3.3V へ |
 | `KB_INT` | D2（GPIO28） | GPIO25（22 番ピン） | 10 kΩ で Pi の 3.3V へ |
 | `RP_TXD` | D6（GPIO0、TX） | GPIO15 / RXD（10 番ピン） | 1 kΩ を直列に入れる |
-| `CM0_TXD` | D7（GPIO1、RX） | GPIO14 / TXD（8 番ピン） | |
+| `RP_RXD` | D7（GPIO1、RX） | GPIO14 / TXD（8 番ピン） | |
 | GND | GND | GND | |
 
 キー（列と行をジャンパー線でつなぐと押したことになる。ダイオードを入れるなら、アノードを列、カソードを行に向ける）：
@@ -115,11 +115,11 @@ Seeed Studio XIAO RP2040 は外に出ているピンが 11 本（D0〜D10）だ�
 
 CM0 は OFF になることがあるが、RP2040 は常に電源が入っている。CM0 につながるピンでは次を守る（理由は [docs/design-decisions.md](../../docs/design-decisions.md) の 3 章）。
 
-- `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO24 / 25 / 13）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
+- `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO8 / 9 / 10）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
   - 試作のコードでは、`i2c_slave::Config` の `sda_pullup` / `scl_pullup` を false にし（embassy-rp の初期値は true）、`KB_INT` は `Flex` で出力値を Low にしたまま、出力と入力を切り替えている。
-- `CM0_TXD` / `CM0_RUN_PG`（GPIO17 / 21）：内部のプルを使わない。
-- `CM0_HALT`（GPIO22）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
-- キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO14）を Low にしておく。
+- `RP_RXD` / `CM0_RUN_PG`（GPIO1 / 7）：内部のプルを使わない。
+- `CM0_HALT`（GPIO6）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
+- キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO17）を Low にしておく。
 
 ## キーマトリクスの向き
 

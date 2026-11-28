@@ -7,12 +7,12 @@
 //!
 //! | 信号 | GPIO | 向き |
 //! |---|---|---|
-//! | `LCD_EN` | 18 | 出力。High で LCD の電源が ON（負荷スイッチの EN はプルダウン） |
-//! | `PWR_ST` | 19 | 入力。High で Port B から、Low で Port A から給電（プルアップは power シート） |
-//! | `CM0_PWROFF` | 20 | 出力。High で CM0 が OFF（GLOBAL_EN を引く MOSFET のゲート。外でプルアップ） |
-//! | `CM0_RUN_PG` | 21 | 入力。CM0 が動いていると High。プルなし |
-//! | `CM0_HALT` | 22 | 入力。CM0 のシャットダウンが済むと High（`gpio-poweroff`）。内部プルダウン |
-//! | `BOOT_EN` | 23 | 出力。High で CM0 の nRPI_BOOT を Low に引く（USB ブート） |
+//! | `LCD_EN` | 2 | 出力。High で LCD の電源が ON（負荷スイッチの EN はプルダウン） |
+//! | `PWR_ST` | 3 | 入力。High で Port B から、Low で Port A から給電（プルアップは power シート） |
+//! | `CM0_PWROFF` | 4 | 出力。High で CM0 が OFF（GLOBAL_EN を引く MOSFET のゲート。外でプルアップ） |
+//! | `BOOT_EN` | 5 | 出力。High で CM0 の nRPI_BOOT を Low に引く（USB ブート） |
+//! | `CM0_HALT` | 6 | 入力。CM0 のシャットダウンが済むと High（`gpio-poweroff`）。内部プルダウン |
+//! | `CM0_RUN_PG` | 7 | 入力。CM0 が動いていると High。プルなし |
 //! | `CC1_A` / `CC2_A` / `CC1_B` / `CC2_B` | 26〜29 | ADC0〜3。各ポートの CC（Rd 5.1 kΩ） |
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -57,19 +57,19 @@ impl Current {
 mod imp {
     use embassy_rp::adc::{Adc, Async, Channel};
     use embassy_rp::gpio::{Input, Level, Output, Pull};
-    use embassy_rp::peripherals::{ADC, PIN_18, PIN_19, PIN_20, PIN_21, PIN_22, PIN_23, PIN_26, PIN_27, PIN_28, PIN_29};
+    use embassy_rp::peripherals::{ADC, PIN_2, PIN_3, PIN_4, PIN_5, PIN_6, PIN_7, PIN_26, PIN_27, PIN_28, PIN_29};
     use embassy_rp::Peri;
 
     use super::{Current, Port};
 
     pub struct Pins {
         pub adc: Peri<'static, ADC>,
-        pub lcd_en: Peri<'static, PIN_18>,
-        pub pwr_st: Peri<'static, PIN_19>,
-        pub cm0_pwroff: Peri<'static, PIN_20>,
-        pub run_pg: Peri<'static, PIN_21>,
-        pub halt: Peri<'static, PIN_22>,
-        pub boot_en: Peri<'static, PIN_23>,
+        pub lcd_en: Peri<'static, PIN_2>,
+        pub pwr_st: Peri<'static, PIN_3>,
+        pub cm0_pwroff: Peri<'static, PIN_4>,
+        pub boot_en: Peri<'static, PIN_5>,
+        pub halt: Peri<'static, PIN_6>,
+        pub run_pg: Peri<'static, PIN_7>,
         pub cc1_a: Peri<'static, PIN_26>,
         pub cc2_a: Peri<'static, PIN_27>,
         pub cc1_b: Peri<'static, PIN_28>,

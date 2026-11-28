@@ -60,8 +60,9 @@ const FLASH_SIZE: usize = 2 * 1024 * 1024;
 ))]
 compile_error!("feature の `pico`、`xiao`、`skjar` は、どれか 1 つだけを選ぶ（`xiao` と `skjar` は --no-default-features と一緒に）");
 
-// キー入力の I²C。SKJÁR は I2C0（GPIO24 / 25）。Pico と XIAO では GPIO24 / 25 が外に出ていないので
-// I2C1（GPIO26 / 27。XIAO では D0 / D1）を使う。
+// キー入力の I²C。SKJÁR は I2C0（GPIO8 SDA / GPIO9 SCL）。Pico と XIAO は I2C1（GPIO26 / 27。XIAO では D0 / D1）。
+// ピンの割り当ては docs/pin-assignment.md の 3 章（2026-11-17 に並べ替えた）。Pico は GPIO23〜25 が外に出ていない
+// ので、SKJÁR の新しい並びにはせず、それより前の並びのまま試す（README の「Pico で試すとき」）。
 #[cfg(feature = "skjar")]
 type KbI2c = embassy_rp::peripherals::I2C0;
 #[cfg(not(feature = "skjar"))]
@@ -128,8 +129,8 @@ async fn main(spawner: Spawner) {
     // USB ブートの要求：Esc（ROW0 と COL0）を押しながら挿したか。キーマトリクスを作る前に、その 1 キーだけ読む
     #[cfg(feature = "skjar")]
     let boot_mode = {
-        let _col = Output::new(p.PIN_5.reborrow(), Level::High); // COL0
-        let row = Input::new(p.PIN_12.reborrow(), Pull::Down); // ROW0
+        let _col = Output::new(p.PIN_22.reborrow(), Level::High); // COL0
+        let row = Input::new(p.PIN_25.reborrow(), Pull::Down); // ROW0
         embassy_time::block_for(embassy_time::Duration::from_micros(50));
         row.is_high()
     };
@@ -141,12 +142,12 @@ async fn main(spawner: Spawner) {
     let board = board::Board::new(
         board::Pins {
             adc: p.ADC,
-            lcd_en: p.PIN_18,
-            pwr_st: p.PIN_19,
-            cm0_pwroff: p.PIN_20,
-            run_pg: p.PIN_21,
-            halt: p.PIN_22,
-            boot_en: p.PIN_23,
+            lcd_en: p.PIN_2,
+            pwr_st: p.PIN_3,
+            cm0_pwroff: p.PIN_4,
+            boot_en: p.PIN_5,
+            halt: p.PIN_6,
+            run_pg: p.PIN_7,
             cc1_a: p.PIN_26,
             cc2_a: p.PIN_27,
             cc1_b: p.PIN_28,
@@ -161,8 +162,11 @@ async fn main(spawner: Spawner) {
     // ログ（USB の仮想シリアル）
     spawner.spawn(usb_task(Driver::new(p.USB, Irqs)).unwrap());
 
-    // KB_INT（GPIO13。XIAO では D2 の GPIO28）：Low で CM0 に知らせる。オープンドレインを真似る（hid_i2c 参照）。
-    #[cfg(not(feature = "xiao"))]
+    // KB_INT（SKJÁR は GPIO10、Pico は GPIO13、XIAO は D2 の GPIO28）：Low で CM0 に知らせる。
+    // オープンドレインを真似る（hid_i2c 参照）。
+    #[cfg(feature = "skjar")]
+    hid_i2c::init_int_pin(Flex::new(p.PIN_10));
+    #[cfg(feature = "pico")]
     hid_i2c::init_int_pin(Flex::new(p.PIN_13));
     #[cfg(feature = "xiao")]
     hid_i2c::init_int_pin(Flex::new(p.PIN_28));
@@ -174,22 +178,22 @@ async fn main(spawner: Spawner) {
     i2c_config.sda_pullup = false;
     i2c_config.scl_pullup = false;
     #[cfg(feature = "skjar")]
-    let i2c = I2cSlave::new(p.I2C0, p.PIN_25, p.PIN_24, Irqs, i2c_config);
+    let i2c = I2cSlave::new(p.I2C0, p.PIN_9, p.PIN_8, Irqs, i2c_config);
     #[cfg(not(feature = "skjar"))]
     let i2c = I2cSlave::new(p.I2C1, p.PIN_27, p.PIN_26, Irqs, i2c_config);
     spawner.spawn(hid_i2c_task(i2c).unwrap());
 
-    // CM0 との UART（UART0：GPIO16 TX → CM0 の GPIO15、GPIO17 RX ← CM0 の GPIO14。
-    // XIAO では GPIO16 / 17 が基板の LED なので、D6 の GPIO0 TX と D7 の GPIO1 RX）。
+    // CM0 との UART（UART0：GPIO0 TX → CM0 の GPIO15、GPIO1 RX ← CM0 の GPIO14。XIAO では D6 / D7。
+    // Pico は前の並びの GPIO16 / 17）。
     // TX は CM0 の 3.3V で動くバッファを通るので、CM0 が OFF でも電流は流れ込まない。
     // RX には内部のプルを付けない（embassy-rp の初期化はプルを有効にしない）。
     static UART_TX_BUF: StaticCell<[u8; 256]> = StaticCell::new();
     static UART_RX_BUF: StaticCell<[u8; 256]> = StaticCell::new();
     let mut uart_config = uart::Config::default();
     uart_config.baudrate = 115_200;
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "pico")]
     let (uart_tx, uart_rx) = (p.PIN_16, p.PIN_17);
-    #[cfg(feature = "xiao")]
+    #[cfg(not(feature = "pico"))]
     let (uart_tx, uart_rx) = (p.PIN_0, p.PIN_1);
     let uart = BufferedUart::new(
         p.UART0,
@@ -208,17 +212,41 @@ async fn main(spawner: Spawner) {
     rmk::state::set_usb_state(UsbState::Configured);
     spawner.spawn(report_bridge_task().unwrap());
 
-    // キーの RGB（GPIO14 RGB_DATA を PIO0 で、GPIO15 RGB_EN は High で電源 ON。初めは OFF）。
-    // Pico で試すときは、同じ GP14 / GP15 に WS2812 のテープ LED などをつなぐ
+    // キーの RGB（RGB_DATA を PIO0 で、RGB_EN は High で電源 ON。初めは OFF）。SKJÁR は GPIO17 / 16。
+    // Pico と XIAO は GPIO14 / 15（Pico で試すときは、GP14 / GP15 に WS2812 のテープ LED などをつなぐ）
     let mut pio = Pio::new(p.PIO0, Irqs);
     let ws2812 = PioWs2812Program::new(&mut pio.common);
-    let leds = PioWs2812::new(&mut pio.common, pio.sm0, p.DMA_CH0, Irqs, p.PIN_14, &ws2812);
-    let rgb_power = Output::new(p.PIN_15, Level::Low);
+    #[cfg(feature = "skjar")]
+    let (rgb_data, rgb_en) = (p.PIN_17, p.PIN_16);
+    #[cfg(not(feature = "skjar"))]
+    let (rgb_data, rgb_en) = (p.PIN_14, p.PIN_15);
+    let leds = PioWs2812::new(&mut pio.common, pio.sm0, p.DMA_CH0, Irqs, rgb_data, &ws2812);
+    let rgb_power = Output::new(rgb_en, Level::Low);
     spawner.spawn(rgb_task(leds, rgb_power).unwrap());
 
     // キーマトリクス（7 行 × 6 列、ダイオードは列 → 行）。キーマップは、これにタッチキーの 4 行を足した 11 行（keymap.rs）。
     // RMK の COL2ROW は、列を High に駆動して行を読む（行はプルダウン）。
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "skjar")]
+    let rows = [
+        Input::new(p.PIN_25, Pull::Down), // ROW0
+        Input::new(p.PIN_18, Pull::Down), // ROW1
+        Input::new(p.PIN_24, Pull::Down), // ROW2
+        Input::new(p.PIN_19, Pull::Down), // ROW3
+        Input::new(p.PIN_23, Pull::Down), // ROW4
+        Input::new(p.PIN_20, Pull::Down), // ROW5
+        Input::new(p.PIN_21, Pull::Down), // ROW6
+    ];
+    #[cfg(feature = "skjar")]
+    let cols = [
+        Output::new(p.PIN_22, Level::Low), // COL0
+        Output::new(p.PIN_15, Level::Low), // COL1
+        Output::new(p.PIN_11, Level::Low), // COL2
+        Output::new(p.PIN_12, Level::Low), // COL3
+        Output::new(p.PIN_13, Level::Low), // COL4
+        Output::new(p.PIN_14, Level::Low), // COL5
+    ];
+    // Pico：SKJÁR の前の並び（GPIO0〜12）
+    #[cfg(feature = "pico")]
     let rows = [
         Input::new(p.PIN_12, Pull::Down), // ROW0
         Input::new(p.PIN_6, Pull::Down),  // ROW1
@@ -228,7 +256,7 @@ async fn main(spawner: Spawner) {
         Input::new(p.PIN_8, Pull::Down),  // ROW5
         Input::new(p.PIN_9, Pull::Down),  // ROW6
     ];
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "pico")]
     let cols = [
         Output::new(p.PIN_5, Level::Low), // COL0
         Output::new(p.PIN_4, Level::Low), // COL1

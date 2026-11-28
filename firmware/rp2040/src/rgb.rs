@@ -4,8 +4,8 @@
 //! `LEDF` で 1 コマ分の明るさ（42 キー × 0〜15）が届くと、白で光らせる。届かなくなって
 //! [`IDLE_OFF`] たったら消して、LED の電源（`RGB_EN`）を切る。
 //!
-//! - データ線：GPIO14（`RGB_DATA`。PIO0 の SM0 と DMA_CH0 で出す）。基板では SN74AHCT1G125 で 5 V にする
-//! - 電源：GPIO15（`RGB_EN`。High で ON）。電源を切っている間、データ線は Low のまま（PIO は送り終わると Low）
+//! - データ線：GPIO17（`RGB_DATA`。PIO0 の SM0 と DMA_CH0 で出す。試作機は GPIO14）。基板では SN74AHCT1G125 で 5 V にする
+//! - 電源：GPIO16（`RGB_EN`。High で ON。試作機は GPIO15）。電源を切っている間、データ線は Low のまま（PIO は送り終わると Low）
 //! - 明るさの上限：全点灯で約 1.5 A になるので、1 色あたりの上限を電流宣言ごとに決める（power.rs の
 //!   [`crate::power::rgb_max`]。docs/design-decisions.md の 2.4。値は仮で、実測後に決める）
 
