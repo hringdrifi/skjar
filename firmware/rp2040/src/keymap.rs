@@ -8,16 +8,22 @@
 //! 置くので、レイヤーも Vial も同じように効く。番号 i（0〜23。上の段が 0〜11、下の段が 12〜23、
 //! どちらも左から）は 7 + i / 6 行目、i % 6 列目。
 //!
-//! キーボードモード（タッチ UI を出して PC に打つ）とサイバーデックモード（コンソールで CM0 に打つ）で、
-//! キーマップを分ける：
-//!   - レイヤー 0〜2：キーボードモード（0 が基本、1 / 2 はスペースの長押し）
-//!   - レイヤー 3〜5：サイバーデックモード（3 が基本、4 / 5 はスペースの長押し）
+//! 画面のタッチキーが使えるかで、キーマップを分ける：
+//!   - レイヤー 0〜2：タッチキーあり（0 が基本、1 / 2 はスペースの長押し）。キーボードモード（PC に打つ）で、
+//!     UI が出ていて LCD が点いているとき。数字・F キー・記号はタッチキーで打つ
+//!   - レイヤー 3〜5：物理キーだけ（3 が基本、4 / 5 はスペースの長押し）。サイバーデッキモード（コンソールで
+//!     CM0 に打つ）と、画面が使えないときのキーボードモード（CM0 が止まっている・起動中、UI が落ちた、
+//!     給電が足りず LCD を切った、UI が画面を消した）。物理キーだけで全部打てるようにする
 //!
-//! モードは「既定のレイヤー」で切り替える。11 行目（どこにもないキー）の 0 列目が df!(0)、1 列目が df!(3) で、
-//! RP2040 がこれを押したことにする（cm0_link.rs の set_mode）。既定のレイヤーより下は、レイヤーキーを
+//! 「既定のレイヤー」で切り替える。11 行目（どこにもないキー）の 0 列目が df!(0)、1 列目が df!(3) で、
+//! RP2040 がこれを押したことにする（cm0_link.rs の update_output）。既定のレイヤーより下は、レイヤーキーを
 //! 押していない限り見ないので、3〜5 は 0〜2 と独立している。どちらも Vial で別々に変えられる。
+//! 押したままのキーは、押したときのレイヤーで離される（RMK のレイヤーのキャッシュ）ので、打っている途中で
+//! 切り替わってもキーは残らない。
 //!
 //! タブを開くキー（Vial の USER0〜3）：USER0 = Keys、USER1 = Pad、USER2 = Media、USER3 = System。
+//! USER4 は電源キー（power.rs）：CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けると
+//! シャットダウンを頼む。初めは右のスペースの長押し（レイヤー 2 / 5）の Esc の位置。
 
 use rmk::types::action::KeyAction;
 use rmk::types::modifier::ModifierCombination;
@@ -38,10 +44,10 @@ pub const fn touch_key_pos(index: usize) -> (u8, u8) {
     ((TOUCH_ROW0 + index / COL) as u8, (index % COL) as u8)
 }
 
-/// モードを切り替えるキーの位置（行、列）
+/// 配列を切り替えるキーの位置（行、列）。TOUCH はレイヤー 0〜2、FULL はレイヤー 3〜5
 pub const MODE_ROW: u8 = 11;
-pub const MODE_KEYBOARD_COL: u8 = 0;
-pub const MODE_CYBERDECK_COL: u8 = 1;
+pub const MODE_TOUCH_COL: u8 = 0;
+pub const MODE_FULL_COL: u8 = 1;
 
 #[rustfmt::skip]
 pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
@@ -92,9 +98,9 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [k!(Semicolon), k!(Quote), k!(Left), k!(Down), k!(Right), k!(Delete)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 2：F キー・メディア・タブ（右のスペースの長押し）
+        // 2：F キー・メディア・タブ（右のスペースの長押し）。Esc の位置は電源キー（USER4）
         layer!([
-            [a!(Transparent), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
+            [user!(4), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
             [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],
@@ -111,7 +117,7 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
 
-        // ---- サイバーデックモード（コンソール。初めはキーボードモードと同じ並び。タッチキーは画面に出ないので空き） ----
+        // ---- サイバーデッキモード（コンソール。初めはキーボードモードと同じ並び。タッチキーは画面に出ないので空き） ----
 
         // 3：基本
         layer!([
@@ -121,7 +127,7 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [k!(RCtrl), k!(Enter), k!(L), k!(K), k!(J), k!(H)],
             [k!(LShift), k!(Z), k!(X), k!(C), k!(V), k!(B)],
             [k!(RGui), mt!(Slash, ModifierCombination::RSHIFT), k!(Dot), k!(Comma), k!(M), k!(N)],
-            // スペースの長押しは、サイバーデックモードのレイヤー 4 / 5
+            // スペースの長押しは、サイバーデッキモードのレイヤー 4 / 5
             [k!(LCtrl), k!(LGui), k!(LAlt), k!(RAlt), lt!(4, Space), lt!(5, Space)],
             [a!(No), a!(No), a!(No), a!(No), a!(No), a!(No)],
             [a!(No), a!(No), a!(No), a!(No), a!(No), a!(No)],
@@ -144,9 +150,9 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 5：F キー・メディア（右のスペースの長押し）
+        // 5：F キー・メディア（右のスペースの長押し）。Esc の位置は電源キー（USER4）
         layer!([
-            [a!(Transparent), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
+            [user!(4), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
             [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],

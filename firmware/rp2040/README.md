@@ -5,7 +5,7 @@ RP2040 のファームウェア。[RMK](https://github.com/rmk-rs/rmk)（Rust、
 - キーマトリクス（7 行 × 6 列、42 キー）の読み取り
 - PC への USB HID（物理キー、タッチキー、Consumer Control、マウス）
 - CM0 への HID over I²C（物理キーを CM0 の Linux に普通のキーボードとして渡す。仕様は [docs/protocol.md](../../docs/protocol.md) の 2 章）
-- キーボードモード（物理キーは PC へ）とサイバーデックモード（CM0 へ）の切り替えと、モードごとのキーマップ
+- キーボードモード（物理キーは PC へ）とサイバーデッキモード（CM0 へ）の切り替えと、モードごとのキーマップ
 - キーの RGB（SK6812MINI-E ×42。GPIO17 から PIO で出す。GPIO16 で LED の電源を入れ切りする）
 - CC の電圧による電流宣言の判定と、電源の動作の決定（CM0 の GLOBAL_EN、LCD の負荷スイッチ、キーの RGB の明るさの上限）
 - CM0 の USB ブート（rpiboot）の要求。キーの組み合わせで受ける（専用のスイッチはない）
@@ -23,16 +23,36 @@ HID over I²C を確かめるための試作。基板ができる前に、Raspbe
 | HID over I²C のターゲット（[src/hid_i2c.rs](src/hid_i2c.rs)） | 実装した。XIAO RP2040 と Pi 4B で、キーボードとして認識され、物理キーが届くのを確かめた（2026-11-12）。出力レポート（LED）、Consumer Control、マウスは未確認 |
 | CM0 との UART（[src/cm0_link.rs](src/cm0_link.rs)、[docs/protocol.md](../../docs/protocol.md) の 1 章） | 実装した。XIAO RP2040 と Pi 4B で、UI との状態のやり取りを確かめた（2026-11-12）。`PWR` はまだ送らない（CC と電源の判定がないため）。シャットダウンの依頼は I²C の電源キー（`hid_i2c::press_power_key`）で、呼ぶきっかけ（電源の判定）はまだ。`BLMAX` は 255 固定、`LCD` は記録だけ |
 | タッチキー（[src/reports.rs](src/reports.rs)） | 実装した。UART で届いたキーを、RMK の物理キーのレポートと合わせて送る（修飾キーは OR、キーは合わせて 6 個まで） |
-| キーの RGB（[src/rgb.rs](src/rgb.rs)） | 隠し機能の動画に合わせて光らせるところだけ実装した。UART の `LEDF` を受けて、GPIO14 から PIO で SK6812 を駆動し、GPIO15 で LED の電源を入れ切りする。明るさは 1 色あたり 48/255 まで（全部白でも約 0.5 A）。普段の光らせ方と、電流宣言ごとの上限はまだ。Pico で試すときは GP14 / GP15 に WS2812 のテープ LED などをつなぐ。実機では未確認 |
+| キーの RGB（[src/rgb.rs](src/rgb.rs)） | 隠し機能の動画に合わせて光らせるところだけ実装した。UART の `LEDF` を受けて、GPIO17 から PIO で SK6812 を駆動し、GPIO16 で LED の電源を入れ切りする（Pico と XIAO は GPIO14 / 15）。明るさは 1 色あたり 48/255 まで（全部白でも約 0.5 A）。普段の光らせ方と、電流宣言ごとの上限はまだ。Pico で試すときは GP14 / GP15 に WS2812 のテープ LED などをつなぐ。実機では未確認 |
 | トラックパッド（UART の `PTR` / `WHEEL`） | 実装した。HID over I²C にマウスのレポート（ID 3）を足し、RMK のマウスキーと合わせて送る（ボタンは OR、動きはそのまま） |
 | 画面のタッチキー（Keys タブの 2 段 × 12 キー） | 実装した。キーマップを 11 行にして、7〜10 行目をタッチキーにした（[src/keymap.rs](src/keymap.rs)）。UART の `TK` を RMK にキーの出来事として渡すので、レイヤーと Vial が効く。割り当てを `TKL` で CM0 に送る |
 | タブを開くキーと、元のタブに戻すきっかけ | 実装した。RMK の `ActionEvent` を受け、USER キー（Vial の USER0〜3）で `USER`、文字や機能のキーで `ACT` を送る。受け取り口の数は [keyboard.toml](keyboard.toml) で増やしてある |
-| モードの切り替え（[docs/protocol.md](../../docs/protocol.md) の 2.6） | 実装した。UART の `OUT,PC` / `OUT,CM0` で、RMK の既定のレイヤーを 0 / 3 にする（キーマップの 11 行目の `DF(0)` / `DF(3)` を押したことにする）。キーマップは 6 レイヤー：0〜2 がキーボードモード、3〜5 がサイバーデックモード（いまは 0〜2 の物理キーの写しで、タッチキーはなし）。CM0 が 3 秒黙ったらキーボードモードに戻す |
+| モードの切り替え（[docs/protocol.md](../../docs/protocol.md) の 2.6） | 実装した。送り先（USB / I²C）は UART の `OUT,PC` / `OUT,CM0` で UI に知らせる。RMK の既定のレイヤーは、USB で UI が出ていて LCD が点いている（タッチキーが使える）なら 0、それ以外は 3（キーマップの 11 行目の `DF(0)` / `DF(3)` を押したことにする）。キーマップは 6 レイヤー：0〜2 がタッチキーあり、3〜5 が物理キーだけ（サイバーデッキモードと、画面が使えないときのキーボードモード。いまは 0〜2 の物理キーの写しで、タッチキーはなし）。CM0 が 3 秒黙ったらキーボードモードに戻す |
 | USB（[src/usb_hid.rs](src/usb_hid.rs)） | キーボード（ブート対応）、マウス・メディアキー（RMK と同じディスクリプタ）、ログ用の仮想シリアルの複合機器（VID / PID は pid.codes の試験用 1209:0001）。USB の状態（認識された・スリープした・リセット）を見て、PC がつながっているかを `USB` で CM0 に送る。PC からの LED の状態はログに出すだけ |
-| 送り先の切り替え（[src/cm0_link.rs](src/cm0_link.rs)、[src/reports.rs](src/reports.rs)） | 実装した（[docs/protocol.md](../../docs/protocol.md) の 2.6）。RP2040 が決める：UI が出ている（`HELLO` / `ALIVE`）なら PC があれば USB、UI がいない（`BYE`、`ALIVE` が 3 秒途切れた）なら CM0 のカーネルが I²C を読みに来るかで I²C か USB。切り替わるときに、元の送り先で全部離す。I²C は `RESET` を待たずに送る。CM0 が固まったと分かっても、電源を入れ直す線は試作にないのでログに出すだけ |
-| Vial、電源、普段の RGB、CC | まだ |
+| 送り先の切り替え（[src/cm0_link.rs](src/cm0_link.rs)、[src/reports.rs](src/reports.rs)） | 実装した（[docs/protocol.md](../../docs/protocol.md) の 2.6）。RP2040 が決める：UI が出ている（`HELLO` / `ALIVE`）なら PC があれば USB、UI がいない（`BYE`、`ALIVE` が 3 秒途切れた）なら CM0 のカーネルが I²C を読みに来るかで I²C か USB。切り替わるときに、元の送り先で全部離す。I²C は `RESET` を待たずに送る。CM0 が固まったと分かったら、power.rs が電源を入れ直す（試作機にはその線がないので、ログに出すだけ） |
+| Vial（[src/vial.rs](src/vial.rs)） | 実装した（2026-11-17）。USB に Vial の口（raw HID）を足し、RMK の `VialService` につないだ。変えたキーマップはフラッシュの最後の 2 セクタに残る。下の「Vial」。実機では未確認 |
+| 電源（[src/power.rs](src/power.rs)、[src/board.rs](src/board.rs)） | 実装した（2026-11-17。基板では未確認）。CC の電流宣言の判定（15 ms ごと、3 回続いたら採る。Port B に弱い電源が現れたら先回りで負荷を落とす）、`PWR` / `BLMAX` とキーの RGB の上限（値は仮）、CM0 と LCD の電源の順序、`CM0_HALT` を見て CM0 を切る、固まった CM0 の電源の入れ直し（3 回まで）、電源キー（Vial の USER4）、Esc を押しながら挿すと USB ブート、Port A に何もつながっていない間は USB の D+ を出さない。下の「本番の基板にしかない信号」 |
+| 普段の RGB | まだ |
 
-RMK は、USB がつながっているときだけ USB 用のチャンネル（`USB_REPORT_CHANNEL`）にレポートを出す。試作では USB の HID を使わないので、つながったことにして（`set_usb_state(Configured)`）、そのチャンネルを横取りして I²C に流している。USB の HID と並べるときは、レポートの行き先を切り替える仕組みが別に要る（RMK の改造か、上流への提案）。
+RMK は、USB がつながっているときだけ USB 用のチャンネル（`USB_REPORT_CHANNEL`）にレポートを出す。SKJÁR は RMK の USB を使わず、つながったことにして（`set_usb_state(Configured)`）そのチャンネルを横取りし、PC（[src/usb_hid.rs](src/usb_hid.rs)）か CM0（I²C）に送り分ける（[src/reports.rs](src/reports.rs)）。
+
+### 本番の基板にしかない信号
+
+電源まわりの信号（`LCD_EN`、`PWR_ST`、`CM0_PWROFF`、`CM0_RUN_PG`、`CM0_HALT`、`BOOT_EN`、CC の ADC）は SKJÁR の基板にしかない。[src/board.rs](src/board.rs) が基板の違いを吸収する：`skjar` では本物のピンを使い、`pico` / `xiao` では決まった値を返す代わり（Port A の 3 A、CM0 はいつも動いている、入れ切りはログに出すだけ）にする。そのため試作機では、電源の判断（[src/power.rs](src/power.rs)）は何も変えず、これまでどおりに動く。電源キーの長押しで `KEY_POWER` を送ることだけは、試作機でも効く。
+
+- 本番の基板にしかない信号を使うコードは board.rs の中に置き、試作機の代わりも一緒に書く。
+- 信号を待つ処理（RUN_PG など）は、試作機の代わりが「もう済んでいる」と答えるので止まらない。
+- 変えたら 3 種類（`pico`、`xiao`、`skjar`）ともビルドする。
+
+### Vial
+
+PC で [Vial](https://get.vial.today/) を開くと、SKJAR が出る（USB のシリアル番号の `vial:f64c2b3c` で見つける）。キーの並びは [vial.json](vial.json)（build.rs が圧縮して埋め込む）で、物理キー 42 個と、その下に画面のタッチキー 24 個（2 段 × 12）を並べた。モードを切り替える 11 行目（[src/keymap.rs](src/keymap.rs)）は、消されるとモードが切り替わらなくなるので載せていない。
+
+- **鍵：** マトリクスのテストなど一部の操作は、Esc と Bksp（上の段の両端）を同時に押して鍵を開けてから。キーの割り当ての変更には鍵は要らない。
+- **保存：** 変えたキーマップはフラッシュの最後の 2 セクタ（8 KB）に残り、書き換え（UF2）をしても消えない。
+- **keymap.rs の初期値：** フラッシュに保存がある間は、keymap.rs を変えて書き込んでも反映されない。RMK がビルドし直されたとき（RMK のビルドのたびに変わる番号が保存と合わなくなったとき）だけ、保存を消して初期値に戻る。初期値に戻すときは `cargo clean -p rmk` してからビルドする（Vial で変えた分は消える）。
+- **タッチキーの表示：** Vial でタッチキーを変えると、0.3 秒後に RP2040 が `TKL` を送り直し、画面のキーの文字も変わる（[src/vial.rs](src/vial.rs) が Vial の要求を見て、[src/cm0_link.rs](src/cm0_link.rs) が送る）。
+- **XIAO RP2040 で試すとき：** マトリクスは 3 × 3 だけだが、Vial にはすべてのキーが出る。変えたキーのうち、XIAO で押せるのは 9 キー（上の「XIAO RP2040 で試すとき」の表）。
 
 ### ビルドと書き込み
 
@@ -49,7 +69,7 @@ BOOTSEL を押しながら USB につなぎ、`cargo run --release` で書き込
 
 ### Pico と Pi Zero 2 W のつなぎ方
 
-キーマトリクスのピンは SKJÁR と同じ。I²C は、SKJÁR の GPIO24 / 25 が Pico では外に出ていないので、I2C1 の GPIO26 / 27 を使う。
+Pico は、SKJÁR のピンを並べ替える（2026-11-17）前の並びのまま試す（新しい並びは GPIO23〜25 を使うが、Pico では外に出ていない）。キーマトリクスは GPIO0〜12、`KB_INT` は GPIO13、キーの RGB は GPIO14 / 15、UART は GPIO16 / 17。I²C は I2C1 の GPIO26 / 27 を使う。
 
 | 信号 | Pico | Pi Zero 2 W | 備考 |
 |---|---|---|---|
@@ -63,7 +83,7 @@ BOOTSEL を押しながら USB につなぎ、`cargo run --release` で書き込
 - プルアップは Pi の 3.3V（1 番ピン）へつなぐ。SKJÁR と同じく、Pico 側の内部プルアップは使わない。
 - キーは、列（COL、出力）と行（ROW、入力）をジャンパー線でつなぐと押したことになる。たとえば COL1（GP4）と ROW0（GP12）で `Q`。ダイオードを入れるなら、アノードを列、カソードを行に向ける。
 - Pi 側の設定は [software/os/overlays/README.md](../../software/os/overlays/README.md) の「skjar-keyboard」と、[software/ui/README.md](../../software/ui/README.md) の「実機での設定」（UART）。
-- UART のピンは SKJÁR と同じ（UART0、GPIO16 / 17）。SKJÁR では `RP_TXD` を CM0 の 3.3V で動くバッファに通すが、試作にはないので、Pi の電源を切ったまま Pico を動かすときに流れ込む電流を 1 kΩ で抑える。
+- UART は SKJÁR と同じ UART0（ピンは GPIO16 / 17。SKJÁR は GPIO0 / 1）。SKJÁR では `RP_TXD` を CM0 の 3.3V で動くバッファに通すが、試作にはないので、Pi の電源を切ったまま Pico を動かすときに流れ込む電流を 1 kΩ で抑える。
 - タッチ UI と組み合わせて試すときは、Pi で `skjar-ui` を動かす（`--link /dev/serial0`）。UI がなくても、Pi で `python3 -c` などから `$SK,KEY,07,1E,1*9B` と `$SK,KEY,07,1E,0*9C` を送れば、「1」が入力される（CRC は [software/ui/tools/fake_rp2040.py](../../software/ui/tools/fake_rp2040.py) の `frame()` で作れる）。
 
 ### XIAO RP2040 で試すとき

@@ -6,19 +6,20 @@
 //! いまできること：
 //! - CM0 → RP2040：`HELLO`、`ALIVE`、`BYE`、`TK`（画面のタッチキー。キーマップの 7〜10 行目として RMK に渡す）、
 //!   `KEY`（Media タブなどの固定のキー）、`PTR` / `WHEEL`（トラックパッド）、`LEDF`（キーのライトの 1 コマ）、
-//!   `LCD`（記録だけ）、`UF2`
-//! - RP2040 → CM0：`ALIVE`、`BLMAX`（いまは 255 固定）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
+//!   `LCD`（power.rs に渡す）、`UF2`
+//! - RP2040 → CM0：`ALIVE`、`PWR` / `BLMAX`（給電の判定。power.rs）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
 //!   `TKL`（タッチキーの割り当て）、
 //!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された）
-//! - `PWR` は CC の判定を作るまで送らない。シャットダウンの依頼は、UART ではなく I²C の電源キー
-//!   （[`request_shutdown`]。UI がいなくても効く）
+//! - シャットダウンの依頼は、UART ではなく I²C の電源キー（power.rs が `hid_i2c::press_power_key` で出す。
+//!   UI がいなくても効く）。Vial の USER4 は電源キーで、UI には送らず power.rs に渡す
 //!
 //! キーとトラックパッドの送り先（docs/protocol.md の 2.6）：
 //! - UI が出ている（`HELLO` か `ALIVE` が来ていて、`BYE` も途切れもない）：PC があれば USB、なければ I²C
 //! - UI がいない（`BYE` を受けた、`ALIVE` が [`UI_TIMEOUT`] 途切れた）：CM0 のカーネルが生きていれば
 //!   I²C（コンソール）。生きていなければ（電源 OFF・起動中・止まる途中・固まった）、PC があれば USB
 //! - カーネルが生きているかは、UI がいない間だけ、I²C に今と同じ内容のレポートを置いて、読みに来るかで見る
-//! - キーマップの既定のレイヤーは、送り先に合わせる（USB ならキーボードモードの 0、I²C ならサイバーデックの 3）
+//! - キーマップの既定のレイヤー：USB で、UI が出ていて LCD が点いている（タッチキーが使える）なら 0、
+//!   それ以外（I²C、または画面が使えない）なら 3。物理キーだけで全部打てる配列にする（keymap.rs）
 
 use core::cell::Cell;
 use core::fmt::Write as _;
@@ -38,8 +39,8 @@ use rmk::keymap::KeyMap;
 use rmk::types::action::{Action, KeyAction};
 use rmk::types::keycode::KeyCode;
 
-use crate::keymap::{MODE_CYBERDECK_COL, MODE_KEYBOARD_COL, MODE_ROW, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
-use crate::{hid_i2c, reports, rgb};
+use crate::keymap::{MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
+use crate::{hid_i2c, power, reports, rgb};
 
 const LINE_MAX: usize = 64;
 /// RP2040 が `ALIVE` を送る間隔
@@ -69,6 +70,8 @@ enum Msg {
     Act,
     /// PC につながっているか（USB）
     Usb,
+    /// 給電の判定（`PWR` と `BLMAX`）
+    Power,
 }
 
 static TX_QUEUE: Channel<CriticalSectionRawMutex, Msg, 16> = Channel::new();
@@ -77,8 +80,10 @@ struct Shared {
     /// PC の USB に認識されている（configured）、スリープしている（suspended）
     usb_configured: Cell<bool>,
     usb_suspended: Cell<bool>,
-    /// いまの送り先（true：PC の USB、false：CM0 の I²C）。キーマップのレイヤーもこれに合わせる
+    /// いまの送り先（true：PC の USB、false：CM0 の I²C）
     to_pc: Cell<bool>,
+    /// いまの既定のレイヤー（0：タッチキーあり、3：物理キーだけ）
+    base_layer: Cell<u8>,
     /// UI が出ている（`HELLO` か `ALIVE` を受けて、まだ `BYE` も途切れもない）
     ui_active: Cell<bool>,
     /// UI の `HELLO` / `ALIVE` を最後に受けた時刻
@@ -101,6 +106,8 @@ static SHARED: Mutex<CriticalSectionRawMutex, Shared> = Mutex::new(Shared {
     usb_suspended: Cell::new(false),
     // 初めは PC（キーボードモード）。すぐ update_output が今の状態に合わせる
     to_pc: Cell::new(true),
+    // RMK は 0 で始まる。すぐ update_output が今の状態に合わせる
+    base_layer: Cell::new(0),
     ui_active: Cell::new(false),
     last_alive: Cell::new(None),
     probing_since: Cell::new(None),
@@ -136,22 +143,37 @@ fn desired_to_pc() -> bool {
     }
 }
 
-/// 送り先を、あるべき送り先に合わせる。変わったら、キーマップのレイヤーと出力先を切り替え、UI に知らせる
+/// 今あるべき既定のレイヤー：PC に打っていて、画面のタッチキーが使える（UI が出ていて、LCD が点いている）
+/// なら 0、そうでなければ物理キーだけで打てる 3
+fn desired_base_layer(to_pc: bool) -> u8 {
+    let ui_active = SHARED.lock(|s| s.ui_active.get());
+    if to_pc && ui_active && power::lcd_on() { 0 } else { 3 }
+}
+
+/// 送り先と既定のレイヤーを、あるべきものに合わせる。送り先が変わったら、出力先を切り替えて UI に知らせる
 fn update_output() {
     let to_pc = desired_to_pc();
     let changed = SHARED.lock(|s| s.to_pc.replace(to_pc) != to_pc);
-    if !changed {
-        return;
+    if changed {
+        info!("cm0_link: output to {}", if to_pc { "the PC (USB, keyboard mode)" } else { "CM0 (I2C, cyberdeck mode)" });
+        // キーとトラックパッドの出力先も切り替える（押したままのものは、元の出力先で離す）
+        reports::retarget();
+        send(Msg::Out);
     }
-    info!("cm0_link: output to {}", if to_pc { "the PC (USB, keyboard mode)" } else { "CM0 (I2C, cyberdeck mode)" });
-    // キーマップの「既定のレイヤー」を、キーボードモードは 0、サイバーデックモードは 3 にする。
-    // キーマップの 11 行目にある df!(0) / df!(3) のキーを押したことにする（keymap.rs）
-    let col = if to_pc { MODE_KEYBOARD_COL } else { MODE_CYBERDECK_COL };
-    publish_event(KeyboardEvent::key(MODE_ROW, col, true));
-    publish_event(KeyboardEvent::key(MODE_ROW, col, false));
-    // キーとトラックパッドの出力先も切り替える（押したままのものは、元の出力先で離す）
-    reports::retarget();
-    send(Msg::Out);
+
+    // キーマップの「既定のレイヤー」。11 行目にある df!(0) / df!(3) のキーを押したことにする（keymap.rs）
+    let base = desired_base_layer(to_pc);
+    if SHARED.lock(|s| s.base_layer.replace(base)) != base {
+        info!("cm0_link: base layer {} ({})", base, if base == 0 { "touch keys" } else { "physical keys only" });
+        let col = if base == 0 { MODE_TOUCH_COL } else { MODE_FULL_COL };
+        publish_event(KeyboardEvent::key(MODE_ROW, col, true));
+        publish_event(KeyboardEvent::key(MODE_ROW, col, false));
+    }
+}
+
+/// LCD が点いた・消えた（power.rs）。タッチキーが使えるかが変わるので、既定のレイヤーを見直す
+pub fn screen_changed() {
+    update_output();
 }
 
 /// UI が出た（`HELLO` / `ALIVE`）
@@ -215,7 +237,7 @@ fn supervise() {
     }
 
     // 固まった：確かめ始めてから KERNEL_TIMEOUT の間、一度も読みに来ない（止まる途中ではない）。
-    // 本番では CM0 の電源を入れ直す（電源の判定と一緒に作る）。試作はログに出すだけ
+    // power.rs が CM0 の電源を入れ直す（CM0 を切っている間などは、power.rs が聞き流す）
     let (since, reported) = SHARED.lock(|s| (s.probing_since.get(), s.hung_reported.get()));
     if let Some(since) = since
         && !reported
@@ -225,10 +247,16 @@ fn supervise() {
         && hid_i2c::last_read().is_some()
     {
         SHARED.lock(|s| s.hung_reported.set(true));
-        warn!("cm0_link: CM0 does not read I2C, it seems hung (power cycle not wired on this board)");
+        warn!("cm0_link: CM0 does not read I2C, it seems hung");
+        power::cm0_unresponsive();
     }
 
     update_output();
+}
+
+/// 給電の判定が変わった（power.rs）。UI に `PWR` と `BLMAX` を送り直す
+pub fn power_changed() {
+    send(Msg::Power);
 }
 
 fn send(msg: Msg) {
@@ -260,14 +288,6 @@ pub fn set_usb_configured(configured: bool) {
 
 pub fn set_usb_suspended(suspended: bool) {
     update_usb(|s| s.usb_suspended.set(suspended));
-}
-
-/// CM0 にシャットダウンを求める（電源の判定から呼ぶ予定）。I²C の電源キーで頼むので、UI がいなくても、
-/// カーネルが動いていれば systemd-logind が `poweroff` する。止まり始めると i2c-hid が `SET_POWER`
-/// （SLEEP）を送ってくる（[`hid_i2c::sleeping`]）
-#[allow(dead_code)]
-pub fn request_shutdown() {
-    hid_i2c::press_power_key();
 }
 
 /// CRC-8（多項式 0x07、初期値 0x00、反転なし）。
@@ -412,13 +432,17 @@ fn handle_line(line: &[u8]) {
     let cmd = f.next().unwrap_or("");
     let args: [&str; 3] = [f.next().unwrap_or(""), f.next().unwrap_or(""), f.next().unwrap_or("")];
     match cmd {
-        "ALIVE" => ui_seen(),
+        "ALIVE" => {
+            power::cm0_seen();
+            ui_seen();
+        }
         "HELLO" => {
             let (configured, suspended) = SHARED.lock(|s| (s.usb_configured.get(), s.usb_suspended.get()));
             info!("cm0_link: HELLO (USB configured {}, suspended {})", configured, suspended);
             reports::release_touch();
             release_touch_keys();
             // UI が出た：PC があればすぐ USB に。返事の OUT で、UI は残るか閉じるかを決める
+            power::cm0_seen();
             ui_seen();
             send(Msg::State);
         }
@@ -470,7 +494,14 @@ fn handle_line(line: &[u8]) {
             };
             reports::touch_wheel(v, h);
         }
-        "LCD" => info!("cm0_link: LCD {} requested (not wired yet)", args[0]),
+        "DRP" => match parse_bool(args[0]) {
+            Some(on) => power::port_b_drp(on),
+            None => warn!("cm0_link: bad DRP {}", body),
+        },
+        "LCD" => match parse_bool(args[0]) {
+            Some(on) => power::lcd_request(on),
+            None => warn!("cm0_link: bad LCD {}", body),
+        },
         "UF2" => {
             info!("cm0_link: rebooting into the UF2 bootloader");
             embassy_rp::rom_data::reset_to_usb_boot(0, 0);
@@ -480,6 +511,15 @@ fn handle_line(line: &[u8]) {
 }
 
 // ---- 送信 ----
+
+/// Vial でタッチキーが変わった時刻。変わり終わってから（[`TOUCH_MAP_SETTLE`] たってから）
+/// `TKL` を送り直し、画面のキーの文字を追いつかせる（vial.rs が [`touch_map_edited`] を呼ぶ）
+static TOUCH_MAP_EDITED: Mutex<CriticalSectionRawMutex, Cell<Option<Instant>>> = Mutex::new(Cell::new(None));
+const TOUCH_MAP_SETTLE: Duration = Duration::from_millis(300);
+
+pub fn touch_map_edited() {
+    TOUCH_MAP_EDITED.lock(|t| t.set(Some(Instant::now())));
+}
 
 async fn write_body(tx: &mut BufferedUartTx, body: &str) {
     let mut line: String<{ LINE_MAX + 1 }> = String::new();
@@ -496,12 +536,22 @@ async fn write_body(tx: &mut BufferedUartTx, body: &str) {
     }
 }
 
+/// `PWR,<A か B>,<3A / 1.5A / DEF>` と `BLMAX,<0〜255>`
+async fn write_msg_power(tx: &mut BufferedUartTx) {
+    let (port, current) = power::pwr();
+    let mut body: String<24> = String::new();
+    let _ = write!(body, "PWR,{},{}", if port == crate::board::Port::A { "A" } else { "B" }, current.name());
+    write_body(tx, &body).await;
+    body.clear();
+    let _ = write!(body, "BLMAX,{}", power::blmax());
+    write_body(tx, &body).await;
+}
+
 async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
     let mut body: String<48> = String::new();
     match msg {
         Msg::State => {
-            // PWR は CC の判定ができてから送る
-            write_body(tx, "BLMAX,255").await;
+            write_msg_power(tx).await;
             write_body(tx, if pc_connected() { "USB,1" } else { "USB,0" }).await;
             write_msg_out(tx).await;
             write_touch_map(tx, keymap).await;
@@ -514,6 +564,10 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
         }
         Msg::Layer => {
             write_msg_layer(tx).await;
+            return;
+        }
+        Msg::Power => {
+            write_msg_power(tx).await;
             return;
         }
         Msg::User(id, pressed) => {
@@ -530,7 +584,7 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
     write_body(tx, &body).await;
 }
 
-/// 今の送り先（PC：キーボードモード、CM0：サイバーデックモード）。`HELLO` への返事でもあり、
+/// 今の送り先（PC：キーボードモード、CM0：サイバーデッキモード）。`HELLO` への返事でもあり、
 /// UI は `CM0` なら（PC がないので）閉じるか、「PC につないで」を出す
 async fn write_msg_out(tx: &mut BufferedUartTx) {
     write_body(tx, if output_to_pc() { "OUT,PC" } else { "OUT,CM0" }).await;
@@ -609,6 +663,16 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
         match select(ticker.next(), TX_QUEUE.receive()).await {
             Either::First(()) => {
                 supervise();
+                let resend = TOUCH_MAP_EDITED.lock(|t| match t.get() {
+                    Some(at) if at.elapsed() >= TOUCH_MAP_SETTLE => {
+                        t.set(None);
+                        true
+                    }
+                    _ => false,
+                });
+                if resend {
+                    write_touch_map(&mut tx, keymap).await;
+                }
                 tick += 1;
                 if tick >= ticks_per_alive {
                     tick = 0;
@@ -656,6 +720,8 @@ async fn action_loop() {
         let ev = sub.next_event().await;
         let pressed = ev.keyboard_event.pressed;
         match ev.action {
+            // USER4 は電源キー（power.rs）。UI には送らない
+            Action::User(power::POWER_USER_KEY) => power::power_key(pressed),
             Action::User(id) => send(Msg::User(id, pressed)),
             ref a if pressed && counts_as_typing(a) => {
                 let first = SHARED.lock(|s| !s.act_pending.replace(true));

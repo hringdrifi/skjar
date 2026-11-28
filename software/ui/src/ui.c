@@ -786,7 +786,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
 
 /* ---- System ---- */
 
-/* サイバーデックモードへ：UI を閉じて、コンソールに戻る（戻るときはコンソールで skjar と打つ） */
+/* サイバーデッキモードへ：UI を閉じて、コンソールに戻る（戻るときはコンソールで skjar と打つ） */
 static void console_cb(lv_event_t *e)
 {
     (void)e;
@@ -910,7 +910,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_pad_column(*panel, 24, 0);
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
 
-    /* サイバーデックモードへ（このタッチ UI はキーボードモード。物理キーは PC に行く） */
+    /* サイバーデッキモードへ（このタッチ UI はキーボードモード。物理キーは PC に行く） */
     lv_obj_t *deck = lv_obj_create(*panel);
     lv_obj_set_size(deck, 380, LV_PCT(100));
     lv_obj_set_flex_flow(deck, LV_FLEX_FLOW_COLUMN);
@@ -1157,7 +1157,7 @@ void ui_create(const ui_actions_t *a)
         lv_obj_set_hidden(panels[i], i != TAB_KEYS);
 
     /* 「PC につないでください」：このタッチ UI はキーボードモードなので、PC がないと使えない。
-     * コンソール（サイバーデックモード）へも移れるようにする。RP2040 が USB,0 と知らせてきたら出す */
+     * コンソール（サイバーデッキモード）へも移れるようにする。RP2040 が USB,0 と知らせてきたら出す */
     pc_notice = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(pc_notice);
     lv_obj_set_size(pc_notice, LV_PCT(100), LV_PCT(100));

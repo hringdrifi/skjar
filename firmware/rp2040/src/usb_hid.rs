@@ -8,26 +8,29 @@
 //!
 //! - インターフェース 0：キーボード（ブート対応。修飾キー、予約、キー 6 個の 8 バイト。PC から LED の状態を受ける）
 //! - インターフェース 1：マウス（レポート ID 2）、Consumer（3）、System Control（4）
-//! - インターフェース 2・3：ログ用の仮想シリアル（CDC-ACM）
+//! - インターフェース 2：Vial（raw HID。使用ページ 0xFF60、32 バイト）。処理は main.rs が RMK の `VialService` で行う
+//! - インターフェース 3・4：ログ用の仮想シリアル（CDC-ACM）
 
 use embassy_futures::join::join4;
+use embassy_futures::select::select;
 use embassy_rp::peripherals::USB;
 use embassy_rp::usb::Driver;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
+use embassy_sync::signal::Signal;
 use embassy_time::{Duration, with_timeout};
 use embassy_usb::class::cdc_acm::{CdcAcmClass, State as CdcAcmState};
 use embassy_usb::class::hid::{
-    Config as HidConfig, HidBootProtocol, HidReaderWriter, HidSubclass, HidWriter, ReportId, RequestHandler,
-    State as HidState,
+    Config as HidConfig, HidBootProtocol, HidReader, HidReaderWriter, HidSubclass, HidWriter, ReportId,
+    RequestHandler, State as HidState,
 };
 use embassy_usb::control::OutResponse;
 use log::{info, warn};
-use rmk::hid::{CompositeReport, KeyboardReport};
+use rmk::hid::{CompositeReport, KeyboardReport, ViaReport};
 use static_cell::StaticCell;
 use usbd_hid::descriptor::SerializedDescriptor;
 
-use crate::cm0_link;
+use crate::{cm0_link, power};
 
 /// PC に送るレポート
 #[derive(Clone, Copy)]
@@ -49,18 +52,24 @@ pub fn push(report: UsbReport) {
     }
 }
 
+/// Vial の口（受ける側と送る側）。USB を組んだときに、ここから main.rs に渡す
+pub type VialReader = HidReader<'static, Driver<'static, USB>, 32>;
+pub type VialWriter = HidWriter<'static, Driver<'static, USB>, 32>;
+pub static VIAL_IO: Signal<CriticalSectionRawMutex, (VialReader, VialWriter)> = Signal::new();
+
 /// CompositeReport のレポート ID（RMK の `CompositeReportType` と同じ）
 const ID_MOUSE: u8 = 0x02;
 const ID_MEDIA: u8 = 0x03;
 
 pub async fn run(driver: Driver<'static, USB>) {
-    static CONFIG_DESC: StaticCell<[u8; 256]> = StaticCell::new();
+    static CONFIG_DESC: StaticCell<[u8; 512]> = StaticCell::new();
     static BOS_DESC: StaticCell<[u8; 64]> = StaticCell::new();
     static MSOS_DESC: StaticCell<[u8; 64]> = StaticCell::new();
     static CONTROL_BUF: StaticCell<[u8; 128]> = StaticCell::new();
     static HANDLER: StaticCell<UsbStateHandler> = StaticCell::new();
     static KEYBOARD_STATE: StaticCell<HidState> = StaticCell::new();
     static OTHER_STATE: StaticCell<HidState> = StaticCell::new();
+    static VIAL_STATE: StaticCell<HidState> = StaticCell::new();
     static LED_HANDLER: StaticCell<LedHandler> = StaticCell::new();
     static LED_CONTROL_HANDLER: StaticCell<LedHandler> = StaticCell::new();
     static CDC_STATE: StaticCell<CdcAcmState> = StaticCell::new();
@@ -69,6 +78,8 @@ pub async fn run(driver: Driver<'static, USB>) {
     let mut config = embassy_usb::Config::new(0x1209, 0x0001);
     config.manufacturer = Some("SKJAR");
     config.product = Some("SKJAR");
+    // Vial のアプリは、シリアル番号に「vial:f64c2b3c」を含む機器だけを探す（RMK と同じ）
+    config.serial_number = Some("vial:f64c2b3c:skjar");
     config.max_power = 100;
     config.max_packet_size_0 = 64;
     // HID と CDC を 1 つの機器にまとめる（Windows で必要）
@@ -80,7 +91,7 @@ pub async fn run(driver: Driver<'static, USB>) {
     let mut builder = embassy_usb::Builder::new(
         driver,
         config,
-        CONFIG_DESC.init([0; 256]),
+        CONFIG_DESC.init([0; 512]),
         BOS_DESC.init([0; 64]),
         MSOS_DESC.init([0; 64]),
         CONTROL_BUF.init([0; 128]),
@@ -113,6 +124,20 @@ pub async fn run(driver: Driver<'static, USB>) {
             hid_boot_protocol: HidBootProtocol::None,
         },
     );
+    // Vial（raw HID）。PC から 32 バイトの要求が来て、32 バイトの答えを返す
+    let vial = HidReaderWriter::<_, 32, 32>::new(
+        &mut builder,
+        VIAL_STATE.init(HidState::new()),
+        HidConfig {
+            report_descriptor: ViaReport::desc(),
+            request_handler: None,
+            poll_ms: 1,
+            max_packet_size: 32,
+            hid_subclass: HidSubclass::No,
+            hid_boot_protocol: HidBootProtocol::None,
+        },
+    );
+    VIAL_IO.signal(vial.split());
     let log_class = CdcAcmClass::new(&mut builder, CDC_STATE.init(CdcAcmState::new()), 64);
     let mut usb = builder.build();
 
@@ -148,7 +173,19 @@ pub async fn run(driver: Driver<'static, USB>) {
         }
     };
 
-    join4(usb.run(), log, leds, writer).await;
+    // Port A に何もつながっていない間は、D+ のプルアップを出さない（RP2040 は自分の電源で動くデバイス
+    // なので。docs/design-decisions.md の 2.3）。つながっているかは CC で見る（power.rs）。試作機はいつもつながっている
+    let device = async {
+        loop {
+            power::wait_port_a(true).await;
+            info!("usb_hid: something on Port A, USB on");
+            select(usb.run(), power::wait_port_a(false)).await;
+            info!("usb_hid: nothing on Port A, USB off");
+            usb.disable().await;
+        }
+    };
+
+    join4(device, log, leds, writer).await;
 }
 
 /// PC が送ってくる LED の状態（出力レポート）

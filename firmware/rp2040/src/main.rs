@@ -7,7 +7,7 @@
 //! - RMK が USB 用に出すレポートを受け取り、タッチキーと合わせて HID over I²C に流す（[`reports`]、[`hid_i2c`]）
 //! - CM0 との UART（タッチキー、状態のやり取り。[`cm0_link`]）
 //! - PC への USB（[`usb_hid`]）：キーボード、マウス・メディアキー、ログ用のシリアル（CDC-ACM）。
-//!   キーボードモードでは、キーとトラックパッドを PC に、サイバーデックモードでは CM0 に出す（[`reports`]）
+//!   キーボードモードでは、キーとトラックパッドを PC に、サイバーデッキモードでは CM0 に出す（[`reports`]）
 //!
 //! 基板は cargo の feature で選ぶ：`pico`（Raspberry Pi Pico で試す。初期値）、`xiao`（Seeed Studio
 //! XIAO RP2040 で試す）、`skjar` のどれか 1 つ。
@@ -15,18 +15,22 @@
 #![no_std]
 #![no_main]
 
+mod board;
 mod cm0_link;
 mod hid_i2c;
 mod keymap;
+mod power;
 mod reports;
 mod rgb;
 mod usb_hid;
+mod vial;
 
 use embassy_executor::Spawner;
-use embassy_futures::join::join;
+use embassy_futures::join::join3;
 use embassy_rp::gpio::{Flex, Input, Level, Output, Pull};
 use embassy_rp::i2c_slave::{self, I2cSlave};
-use embassy_rp::peripherals::{DMA_CH0, PIO0, UART0, USB};
+use embassy_rp::flash::{Async, Flash};
+use embassy_rp::peripherals::{DMA_CH0, DMA_CH1, FLASH, PIO0, UART0, USB};
 use embassy_rp::pio::Pio;
 use embassy_rp::pio_programs::ws2812::{Grb, PioWs2812, PioWs2812Program};
 use embassy_rp::uart::{self, BufferedUart};
@@ -41,10 +45,13 @@ use rmk::hid::Report;
 use rmk::keyboard::Keyboard;
 use rmk::matrix::Matrix;
 use rmk::types::connection::UsbState;
-use rmk::{KeymapData, initialize_keymap, run_all};
+use rmk::{KeymapData, initialize_keymap_and_storage, run_all};
 use static_cell::StaticCell;
 
 use crate::keymap::{COL, MATRIX_ROW, NUM_LAYER, ROW};
+
+/// フラッシュの大きさ（memory.x と同じ）
+const FLASH_SIZE: usize = 2 * 1024 * 1024;
 
 #[cfg(any(
     all(feature = "pico", feature = "skjar"),
@@ -53,8 +60,9 @@ use crate::keymap::{COL, MATRIX_ROW, NUM_LAYER, ROW};
 ))]
 compile_error!("feature の `pico`、`xiao`、`skjar` は、どれか 1 つだけを選ぶ（`xiao` と `skjar` は --no-default-features と一緒に）");
 
-// キー入力の I²C。SKJÁR は I2C0（GPIO24 / 25）。Pico と XIAO では GPIO24 / 25 が外に出ていないので
-// I2C1（GPIO26 / 27。XIAO では D0 / D1）を使う。
+// キー入力の I²C。SKJÁR は I2C0（GPIO8 SDA / GPIO9 SCL）。Pico と XIAO は I2C1（GPIO26 / 27。XIAO では D0 / D1）。
+// ピンの割り当ては docs/pin-assignment.md の 3 章（2026-11-17 に並べ替えた）。Pico は GPIO23〜25 が外に出ていない
+// ので、SKJÁR の新しい並びにはせず、それより前の並びのまま試す（README の「Pico で試すとき」）。
 #[cfg(feature = "skjar")]
 type KbI2c = embassy_rp::peripherals::I2C0;
 #[cfg(not(feature = "skjar"))]
@@ -64,9 +72,10 @@ type KbI2c = embassy_rp::peripherals::I2C1;
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => usb::InterruptHandler<USB>;
     I2C0_IRQ => embassy_rp::i2c::InterruptHandler<KbI2c>;
+    ADC_IRQ_FIFO => embassy_rp::adc::InterruptHandler;
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
-    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
 #[cfg(not(feature = "skjar"))]
 bind_interrupts!(struct Irqs {
@@ -74,8 +83,14 @@ bind_interrupts!(struct Irqs {
     I2C1_IRQ => embassy_rp::i2c::InterruptHandler<KbI2c>;
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<PIO0>;
-    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
+
+/// 電源の判断（power.rs）。`boot_mode` は Esc を押しながら挿したか（USB ブート）
+#[embassy_executor::task]
+async fn power_task(board: board::Board, boot_mode: bool) {
+    power::run(board, boot_mode).await
+}
 
 /// PC への USB（キーボード、マウス・メディアキー、ログ）。usb_hid.rs
 #[embassy_executor::task]
@@ -108,13 +123,50 @@ async fn report_bridge_task() {
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
-    let p = embassy_rp::init(Default::default());
+    #[allow(unused_mut)]
+    let mut p = embassy_rp::init(Default::default());
+
+    // USB ブートの要求：Esc（ROW0 と COL0）を押しながら挿したか。キーマトリクスを作る前に、その 1 キーだけ読む
+    #[cfg(feature = "skjar")]
+    let boot_mode = {
+        let _col = Output::new(p.PIN_22.reborrow(), Level::High); // COL0
+        let row = Input::new(p.PIN_25.reborrow(), Pull::Down); // ROW0
+        embassy_time::block_for(embassy_time::Duration::from_micros(50));
+        row.is_high()
+    };
+    #[cfg(not(feature = "skjar"))]
+    let boot_mode = false;
+
+    // 電源の判断。SKJÁR では本物のピン、試作機では決まった値を返す代わり（board.rs）
+    #[cfg(feature = "skjar")]
+    let board = board::Board::new(
+        board::Pins {
+            adc: p.ADC,
+            lcd_en: p.PIN_2,
+            pwr_st: p.PIN_3,
+            cm0_pwroff: p.PIN_4,
+            boot_en: p.PIN_5,
+            halt: p.PIN_6,
+            run_pg: p.PIN_7,
+            cc1_a: p.PIN_26,
+            cc2_a: p.PIN_27,
+            cc1_b: p.PIN_28,
+            cc2_b: p.PIN_29,
+        },
+        Irqs,
+    );
+    #[cfg(not(feature = "skjar"))]
+    let board = board::Board::new();
+    spawner.spawn(power_task(board, boot_mode).unwrap());
 
     // ログ（USB の仮想シリアル）
     spawner.spawn(usb_task(Driver::new(p.USB, Irqs)).unwrap());
 
-    // KB_INT（GPIO13。XIAO では D2 の GPIO28）：Low で CM0 に知らせる。オープンドレインを真似る（hid_i2c 参照）。
-    #[cfg(not(feature = "xiao"))]
+    // KB_INT（SKJÁR は GPIO10、Pico は GPIO13、XIAO は D2 の GPIO28）：Low で CM0 に知らせる。
+    // オープンドレインを真似る（hid_i2c 参照）。
+    #[cfg(feature = "skjar")]
+    hid_i2c::init_int_pin(Flex::new(p.PIN_10));
+    #[cfg(feature = "pico")]
     hid_i2c::init_int_pin(Flex::new(p.PIN_13));
     #[cfg(feature = "xiao")]
     hid_i2c::init_int_pin(Flex::new(p.PIN_28));
@@ -126,22 +178,22 @@ async fn main(spawner: Spawner) {
     i2c_config.sda_pullup = false;
     i2c_config.scl_pullup = false;
     #[cfg(feature = "skjar")]
-    let i2c = I2cSlave::new(p.I2C0, p.PIN_25, p.PIN_24, Irqs, i2c_config);
+    let i2c = I2cSlave::new(p.I2C0, p.PIN_9, p.PIN_8, Irqs, i2c_config);
     #[cfg(not(feature = "skjar"))]
     let i2c = I2cSlave::new(p.I2C1, p.PIN_27, p.PIN_26, Irqs, i2c_config);
     spawner.spawn(hid_i2c_task(i2c).unwrap());
 
-    // CM0 との UART（UART0：GPIO16 TX → CM0 の GPIO15、GPIO17 RX ← CM0 の GPIO14。
-    // XIAO では GPIO16 / 17 が基板の LED なので、D6 の GPIO0 TX と D7 の GPIO1 RX）。
+    // CM0 との UART（UART0：GPIO0 TX → CM0 の GPIO15、GPIO1 RX ← CM0 の GPIO14。XIAO では D6 / D7。
+    // Pico は前の並びの GPIO16 / 17）。
     // TX は CM0 の 3.3V で動くバッファを通るので、CM0 が OFF でも電流は流れ込まない。
     // RX には内部のプルを付けない（embassy-rp の初期化はプルを有効にしない）。
     static UART_TX_BUF: StaticCell<[u8; 256]> = StaticCell::new();
     static UART_RX_BUF: StaticCell<[u8; 256]> = StaticCell::new();
     let mut uart_config = uart::Config::default();
     uart_config.baudrate = 115_200;
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "pico")]
     let (uart_tx, uart_rx) = (p.PIN_16, p.PIN_17);
-    #[cfg(feature = "xiao")]
+    #[cfg(not(feature = "pico"))]
     let (uart_tx, uart_rx) = (p.PIN_0, p.PIN_1);
     let uart = BufferedUart::new(
         p.UART0,
@@ -160,17 +212,41 @@ async fn main(spawner: Spawner) {
     rmk::state::set_usb_state(UsbState::Configured);
     spawner.spawn(report_bridge_task().unwrap());
 
-    // キーの RGB（GPIO14 RGB_DATA を PIO0 で、GPIO15 RGB_EN は High で電源 ON。初めは OFF）。
-    // Pico で試すときは、同じ GP14 / GP15 に WS2812 のテープ LED などをつなぐ
+    // キーの RGB（RGB_DATA を PIO0 で、RGB_EN は High で電源 ON。初めは OFF）。SKJÁR は GPIO17 / 16。
+    // Pico と XIAO は GPIO14 / 15（Pico で試すときは、GP14 / GP15 に WS2812 のテープ LED などをつなぐ）
     let mut pio = Pio::new(p.PIO0, Irqs);
     let ws2812 = PioWs2812Program::new(&mut pio.common);
-    let leds = PioWs2812::new(&mut pio.common, pio.sm0, p.DMA_CH0, Irqs, p.PIN_14, &ws2812);
-    let rgb_power = Output::new(p.PIN_15, Level::Low);
+    #[cfg(feature = "skjar")]
+    let (rgb_data, rgb_en) = (p.PIN_17, p.PIN_16);
+    #[cfg(not(feature = "skjar"))]
+    let (rgb_data, rgb_en) = (p.PIN_14, p.PIN_15);
+    let leds = PioWs2812::new(&mut pio.common, pio.sm0, p.DMA_CH0, Irqs, rgb_data, &ws2812);
+    let rgb_power = Output::new(rgb_en, Level::Low);
     spawner.spawn(rgb_task(leds, rgb_power).unwrap());
 
     // キーマトリクス（7 行 × 6 列、ダイオードは列 → 行）。キーマップは、これにタッチキーの 4 行を足した 11 行（keymap.rs）。
     // RMK の COL2ROW は、列を High に駆動して行を読む（行はプルダウン）。
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "skjar")]
+    let rows = [
+        Input::new(p.PIN_25, Pull::Down), // ROW0
+        Input::new(p.PIN_18, Pull::Down), // ROW1
+        Input::new(p.PIN_24, Pull::Down), // ROW2
+        Input::new(p.PIN_19, Pull::Down), // ROW3
+        Input::new(p.PIN_23, Pull::Down), // ROW4
+        Input::new(p.PIN_20, Pull::Down), // ROW5
+        Input::new(p.PIN_21, Pull::Down), // ROW6
+    ];
+    #[cfg(feature = "skjar")]
+    let cols = [
+        Output::new(p.PIN_22, Level::Low), // COL0
+        Output::new(p.PIN_15, Level::Low), // COL1
+        Output::new(p.PIN_11, Level::Low), // COL2
+        Output::new(p.PIN_12, Level::Low), // COL3
+        Output::new(p.PIN_13, Level::Low), // COL4
+        Output::new(p.PIN_14, Level::Low), // COL5
+    ];
+    // Pico：SKJÁR の前の並び（GPIO0〜12）
+    #[cfg(feature = "pico")]
     let rows = [
         Input::new(p.PIN_12, Pull::Down), // ROW0
         Input::new(p.PIN_6, Pull::Down),  // ROW1
@@ -180,7 +256,7 @@ async fn main(spawner: Spawner) {
         Input::new(p.PIN_8, Pull::Down),  // ROW5
         Input::new(p.PIN_9, Pull::Down),  // ROW6
     ];
-    #[cfg(not(feature = "xiao"))]
+    #[cfg(feature = "pico")]
     let cols = [
         Output::new(p.PIN_5, Level::Low), // COL0
         Output::new(p.PIN_4, Level::Low), // COL1
@@ -221,9 +297,14 @@ async fn main(spawner: Spawner) {
     let keymap_data = KEYMAP_DATA.init(KeymapData::new(keymap::get_default_keymap()));
     let behavior = BEHAVIOR.init(BehaviorConfig::default());
     let positional = POSITIONAL.init(PositionalConfig::default());
-    let keymap = initialize_keymap(keymap_data, behavior, positional).await;
+    // Vial で変えたキーマップは、フラッシュの最後の 2 セクタに残す（RMK の Storage）。
+    // フラッシュは 2 MB（Pico、XIAO RP2040、SKJÁR とも。memory.x）。DMA_CH0 はキーの RGB が使う
+    let rmk_config = vial::rmk_config();
+    let flash = Flash::<FLASH, Async, FLASH_SIZE>::new(p.FLASH, p.DMA_CH1, Irqs);
+    let (keymap, mut storage) =
+        initialize_keymap_and_storage(keymap_data, flash, &rmk_config.storage_config, behavior, positional).await;
     let mut keyboard = Keyboard::new(&keymap);
 
     info!("SKJÁR RP2040 started");
-    join(run_all!(matrix, keyboard), cm0_link::run(uart, &keymap)).await;
+    join3(run_all!(matrix, keyboard, storage), cm0_link::run(uart, &keymap), vial::run(&keymap, &rmk_config)).await;
 }
