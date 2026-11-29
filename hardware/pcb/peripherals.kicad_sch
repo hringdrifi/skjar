@@ -10661,7 +10661,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_Molex:Molex_PicoBlade_53261-0271_1x02-1MP_P1.25mm_Horizontal"
+		(property "Footprint" "Connector_Molex:Molex_PicoBlade_53398-0271_1x02-1MP_P1.25mm_Vertical"
 			(at 317.5 96.52 0)
 			(hide yes)
 			(show_name no)
@@ -10694,7 +10694,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C177225"
+		(property "LCSC" "C122410"
 			(at 317.5 96.52 0)
 			(hide yes)
 			(show_name no)

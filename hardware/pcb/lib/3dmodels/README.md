@@ -26,6 +26,7 @@ SKJÁR のハードウェアと同じライセンス（CERN-OHL-S-2.0）。
 | `Texas_RUX_VQFN-HR-12_2.5x2mm_P0.5mm.step` | Texas_RUX_VQFN-HR-12_2.5x2mm_P0.5mm | 電源切り替え IC（U3、TI TPS2121RUX）。TI のパッケージ図（RUX0012A、4224010/A、`docs/references/power/tps2121.pdf` の 38 ページ）から起こした。本体 2.0 × 2.5 mm、高さ 0.9 mm（最大 1.0 mm）。上面に 1 番ピンの印。端子の大きさは図の範囲の中央値 |
 | `Texas_X2QFN-12_1.6x1.6mm_P0.4mm.step` | Package_DFN_QFN:Texas_X2QFN-12_1.6x1.6mm_P0.4mm（KiCad 標準。標準のモデルは配布されていない） | USB-C の CC コントローラー（U6、TI TUSB320LAIRWBR）。TI のパッケージ図（RWB0012A、4221631/B、<https://www.ti.com/lit/ml/mpqf391c/mpqf391c.pdf>）から起こした。本体 1.6 mm 角、高さ 0.375 mm（最大 0.4 mm）。端子は幅 0.2 mm で、左右の 4 本（1・2・7・8 番）が長さ 0.5 mm、上下の 8 本が 0.3 mm。上面に 1 番ピンの印。端子の大きさは図の範囲の中央値 |
 | `Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm.step` | Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm（KiCad 標準。標準のモデルは配布されていない） | 3225 サイズの 4 ピン発振器（Y402）。セラミックの台に金属のふた、裏の四隅に端子。3.2 × 2.5 mm。高さ（1.0 mm）は 3225 の発振器の一般的な値で、部品（仮に YXC OT2EL89CJI）の図面とは照合していない |
+| `Speaker_XHXDZ_3525BOX.step` | Speaker_XHXDZ_3525BOX_SoundHoles | スピーカー（XHXDZ 3525BOX-4Ω3W-2P1.25、C49247004）。メーカーの外形図（LCSC の商品ページの画像）から起こし、`../make_speaker.py` で作る。箱 25 × 35 × 5.8 mm、角 R5、前面に 0.5 mm の両面テープ。z = 0 が前面（基板に貼る面）。前面の開口（約 21.7 × 30.4 mm の長円）、中央のキャップ（φ11 mm）、背面のラベル（φ15 mm）、線（短い辺の真ん中）、テープのつまみ。開口と R は図面から測った値で、振動板の形は簡略化した |
 
 ## リポジトリに含めていないモデル
 

@@ -82,9 +82,10 @@ STUD_BOSS_STEP = -0.4           # the wide part of the boss stays this far under
 STUD_BOSS_NECK_D = 5.0          # front studs end under the board: a neck this wide carries the stud tip (fits the hole)
 STUD_SCREW_D = 2.7
 STUD_HEAD_D = 5.0
-STUD_HEAD_RECESS = 2.0          # the screw head sits this far up from the bottom of the case (counterbore depth)
-STUD_THREAD_MIN = 2.5           # thread in the stud at least this long (picks the screw length)
-SCREW_LENGTHS = (6, 8, 10, 12, 14, 16, 18, 20, 25)
+STUD_HEAD_RECESS = 2.0          # the screw head sits at least this far up from the bottom of the case
+STUD_SCREW_L = 6                # one screw length for all eight (2026-11-30; 10 at the front and 14 at the back before)
+STUD_THREAD = 3.5               # of it, this much goes into the stud (the stud's hole is 8.4 deep): the counterbore
+                                # goes up to the stud tip less the rest (2.5 mm of boss under the head)
 
 # Board: on hexagonal female-female spacers (M2, as in make_case_tub.py, 2026-11-28; heat-set inserts before):
 #   screw from the top -> board -> spacer -> seat of the case <- screw from below (head in a counterbore)
@@ -120,6 +121,40 @@ BACK_PORTS = [("J2", 0.0, -1.68, 9.54, 3.76, 1.5),           # USB-C (shell 8.94
 PORT_RECESSES = [("J201", 2.0, 1.0)]                         # microSD: the locked card comes out past the recess (2026-11-29)
 # Holes in the floor, under a part: (part, diameter)
 FLOOR_HOLES = [("SW101", 3.0)]                                # BOOTSEL
+# Slots for SKUF feet in the bottom (https://github.com/Zambumon/SKUF, 2026-11-30): "42x6x0.5mm, 6mm endcaps and a
+# 0.1mm x 45 deg chamfer" (the foot is 41.8 x 5.8 x 2, 0.5 of it in the slot). Square to the bottom, running left to
+# right. Centres in KiCad coordinates: near the four corners, symmetric about the display centre (x 148.43),
+# between the screw holes (at least 2.5 mm from every hole, 4 mm from the outline)
+SKUF_L, SKUF_W, SKUF_DEPTH, SKUF_CHAMFER = 42.0, 6.0, 0.5, 0.1
+SKUF = [(54.0, 31.0), (242.86, 31.0), (54.0, 162.0), (242.86, 162.0)]
+SKUF_HOLE_CLEAR = 2.5
+SKUF_EDGE_CLEAR = 4.0
+# Vent slots through the floor under the CM0 (2026-11-30): cool air comes in from under the case (the SKUF feet hold
+# the bottom 1.5 mm off the desk), the warm air leaves through the open key well. Slots running left to right, with
+# round ends, square to the board, inside the courtyard of VENT_PART; they leave out the ribs, the SKUF slots and the
+# holes in the floor
+VENT_PART = "U201"              # CM0
+VENT_W = 2.0                    # width of a slot
+VENT_PITCH = 4.0                # centre to centre
+VENT_MARGIN = 2.0               # inside the courtyard by this much
+VENT_CLEAR = 1.5                # from a rib, a SKUF slot or a hole in the floor
+VENT_MIN_L = 6.0                # shorter pieces are left out
+
+# Ribs on the inside of the floor (2026-11-29). Flat tops RIB_TOP under the board, so they grow towards the back and
+# fade out where the floor comes closer than that (about y 153.7). They do not touch the board.
+RIB_T = 1.2                     # thickness (0.6 x the floor)
+RIB_TOP = -3.0                  # top of the ribs (the bottom of the board is 0)
+RIBS_X = [76.43, 112.43, 148.43, 184.43, 220.43]   # ribs running front to back, at these KiCad x
+RIBS_Y = [55.0, 79.78]                             # ribs running left to right, at these KiCad y
+RIB_CLEAR = 0.5                 # ribs stay this far from the courtyards below and from the floor holes
+# Parts under the board that come below about -2.5 (from the board's 3D models, 2026-11-29); the ribs leave out
+# their courtyards (LS401, the speaker glued to the back of the board, 6.35 deep, since 2026-11-29)
+RIB_PARTS = ["J1", "J2", "J401", "J402", "C4", "C412", "C413", "C206", "BT401", "J302", "LS401"]
+# Display parts that come through the board (relative to the glass centre, display at 0 deg like COVER): what hangs
+# through the notch at the back edge, and the standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across)
+RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)] + \
+    [(x - 2.75, y - 2.75, x + 2.75, y + 2.75) for x, y in ((21.70, 20.495), (21.70, -28.505),
+                                                           (-36.30, 20.495), (-36.30, -28.505))]
 
 
 
@@ -195,6 +230,23 @@ def footprint_at(text, ref, angle=False):
                 m = re.search(r"\(at -?[\d.]+ -?[\d.]+ (-?[\d.]+)\)", it)
                 return float(m.group(1)) if m else 0.0
             return xy(it, "at")
+    raise SystemExit("no footprint %s on the board" % ref)
+
+
+def courtyard(text, ref):
+    """Bounding box (KiCad x0, y0, x1, y1) of a footprint's courtyard on the board."""
+    for it in top_level_items(text, "footprint"):
+        if re.search(r'\(property "Reference" "%s"' % re.escape(ref), it):
+            m = re.search(r"\(at (-?[\d.]+) (-?[\d.]+)(?: (-?[\d.]+))?\)", it)
+            x, y, a = float(m.group(1)), float(m.group(2)), math.radians(-float(m.group(3) or 0))
+            pts = []
+            for g in re.finditer(r'\((?:fp_line|fp_rect|fp_poly|fp_circle|fp_arc)(.*?)\(layer "[FB]\.CrtYd"\)', it, re.S):
+                for px, py in re.findall(r"\((?:start|end|mid|xy|center) (-?[\d.]+) (-?[\d.]+)\)", g.group(1)):
+                    px, py = float(px), float(py)
+                    pts.append((x + px * math.cos(a) - py * math.sin(a), y + px * math.sin(a) + py * math.cos(a)))
+            if not pts:
+                raise SystemExit("%s has no courtyard" % ref)
+            return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
     raise SystemExit("no footprint %s on the board" % ref)
 
 
@@ -394,6 +446,26 @@ cut = cut.fuse(tilted(rrect(*DISPLAY_FRAME, GLASS_R, ledge, TOP_MAX + 10)))   # 
 cut = cut.fuse(rrect(board_well[0], DISPLAY_FRAME[3] - 1.0, board_well[2], board_well[3], WELL_R, ledge, TOP + 1, WELL_FRONT_R))   # key well
 case = case.cut(cut)
 solid_outline = outer.common(wedge(bottom, TOP_MAX))
+
+# ribs on the floor (the screw holes, counterbores and floor holes below cut through them)
+ribs = [Part.makeBox(board_well[2] - board_well[0], RIB_T, RIB_TOP - DEEP, V(board_well[0], -y - RIB_T / 2, DEEP))
+        for y in RIBS_Y]
+ribs += [Part.makeBox(RIB_T, board_well[3] - board_well[1], RIB_TOP - DEEP, V(x - RIB_T / 2, -board_well[3], DEEP))
+         for x in RIBS_X]
+rib_keepout = [courtyard(board_text, ref) for ref in RIB_PARTS]
+rib_keepout += [(cx + r[0], cy + r[1], cx + r[2], cy + r[3])
+                for r in (turned_rect(k, DISPLAY_ANGLE) for k in RIB_DISPLAY_KEEPOUT)]
+rib_keepout += [(PARTS[ref][0] - d / 2, PARTS[ref][1] - d / 2, PARTS[ref][0] + d / 2, PARTS[ref][1] + d / 2)
+                for ref, d in FLOOR_HOLES]
+rib_cut = [rrect(k[0] - RIB_CLEAR, k[1] - RIB_CLEAR, k[2] + RIB_CLEAR, k[3] + RIB_CLEAR, 0, DEEP - 1, 1.0)
+           for k in rib_keepout]
+ribs = ribs[0].multiFuse(ribs[1:]).cut(rib_cut[0].multiFuse(rib_cut[1:])).common(solid_outline)
+ribs = Part.makeCompound([s for s in ribs.Solids if max(s.BoundBox.XLength, s.BoundBox.YLength) >= 3.0])  # no slivers
+case = case.fuse(ribs).removeSplitter()
+print("floor ribs %.1f thick, tops at z %.1f: %d across (y %s), %d front to back (x %s); %.1f high at y 22.8, "
+      "%.1f at y 79.8, %.1f at y 133.4" % (RIB_T, RIB_TOP, len(RIBS_Y), ", ".join("%g" % y for y in RIBS_Y), len(RIBS_X),
+                                         ", ".join("%g" % x for x in RIBS_X), RIB_TOP - floor_in(22.8),
+                                         RIB_TOP - floor_in(79.8), RIB_TOP - floor_in(133.4)))
 STUD_AXIS = V(0, -math.sin(math.radians(DISPLAY_TILT)), math.cos(math.radians(DISPLAY_TILT)))   # up the stud
 
 
@@ -433,10 +505,11 @@ for sx, sy in STUDS:
     z = bottom(-tip.y)
     for _ in range(5):                      # where the stud axis meets the bottom of the case
         z = bottom(-along(tip, z).y)
-    seat = z + STUD_HEAD_RECESS
+    seat = along(tip, tip.z - (STUD_SCREW_L - STUD_THREAD) * STUD_AXIS.z).z   # head of the screw
+    assert seat >= z + STUD_HEAD_RECESS, "stud %.2f %.2f: the screw head would stick out" % (cx + sx, cy + sy)
     case = case.cut(stud_cyl(tip, STUD_HEAD_D, DEEP, seat))
     reach = (tip.z - seat) / STUD_AXIS.z    # screw head to the stud tip, along the screw
-    screw = next(n for n in SCREW_LENGTHS if n >= reach + STUD_THREAD_MIN)
+    screw = STUD_SCREW_L
     mid = along(tip, BOARD_TOP / 2)
     print("  stud %7.2f %6.2f: tip z %5.2f, at the board %7.2f %6.2f (moved %.2f towards the back); head at z %.2f,"
           " M2.5 x %d (%.1f mm into the stud)"
@@ -458,6 +531,80 @@ if EDGE_FILLET > 0:
     case = round_over(case, [e for e in case.Edges if on_rim(e, rim)], EDGE_FILLET, "top edge")
 if BOTTOM_FILLET > 0:
     case = round_over(case, [e for e in case.Edges if on_rim(e, rim, top=False)], BOTTOM_FILLET, "bottom edge")
+
+
+def stadium(length, width, z):
+    """Wire of a slot with round ends, centred on the origin, long along X, at height z."""
+    r, h = width / 2, length / 2 - width / 2
+    a = Part.LineSegment(V(-h, -r, z), V(h, -r, z)).toShape()
+    b = Part.Arc(V(h, -r, z), V(h + r, 0, z), V(h, r, z)).toShape()
+    c = Part.LineSegment(V(h, r, z), V(-h, r, z)).toShape()
+    d = Part.Arc(V(-h, r, z), V(-h - r, 0, z), V(-h, -r, z)).toShape()
+    return Part.Wire([a, b, c, d])
+
+
+def skuf_slot(x, y):
+    """SKUF slot at KiCad (x, y), cut up into the bottom, square to it; a little extra below the bottom."""
+    c = SKUF_CHAMFER
+    lip = Part.makeLoft([stadium(SKUF_L + 2 * (c + 0.5), SKUF_W + 2 * (c + 0.5), -0.5),
+                         stadium(SKUF_L, SKUF_W, c)], True)        # 45 deg chamfer, from 0.5 below the bottom
+    slot = lip.fuse(Part.Face(stadium(SKUF_L, SKUF_W, 0)).extrude(V(0, 0, SKUF_DEPTH)))
+    slot.rotate(V(0, 0, 0), V(1, 0, 0), -ANGLE)                   # the bottom rises towards the front (-Y)
+    slot.translate(V(x, -y, bottom(y)))
+    return slot
+
+
+def slot_clearance(x, y, px, py):
+    """Distance from a point to the edge of the SKUF slot at (x, y) (plan view, negative inside)."""
+    h = SKUF_L / 2 - SKUF_W / 2
+    return math.hypot(px - min(max(px, x - h), x + h), py - y) - SKUF_W / 2
+
+
+holes = [(cx + sx, cy + sy, STUD_HEAD_D, "display stud") for sx, sy in STUDS] + \
+        [(x, y, CBORE_D, "board screw") for x, y in PCB_SCREWS] + \
+        [(PARTS[ref][0], PARTS[ref][1], d, ref) for ref, d in FLOOR_HOLES]
+print("SKUF slots %g x %g x %g (chamfer %g): centre, nearest hole, to the outline" % (SKUF_L, SKUF_W, SKUF_DEPTH,
+                                                                                      SKUF_CHAMFER))
+for x, y in SKUF:
+    near = min((slot_clearance(x, y, hx, hy) - d / 2, name, hx, hy) for hx, hy, d, name in holes)
+    edge = rim.distToShape(Part.Face(stadium(SKUF_L, SKUF_W, rim.BoundBox.ZMin)).translated(V(x, -y, 0)))[0]
+    print("  %7.2f %6.2f: %.2f mm from the %s at %.2f %.2f, %.2f mm from the outline" % (x, y, near[0], near[1],
+                                                                                       near[2], near[3], edge))
+    if near[0] < SKUF_HOLE_CLEAR or edge < SKUF_EDGE_CLEAR:
+        raise SystemExit("SKUF slot at %.2f %.2f is too close to a hole or the outline" % (x, y))
+    case = case.cut(skuf_slot(x, y))
+case = case.removeSplitter()
+
+# Vent slots under the CM0: each row of slots runs left to right and is broken where a rib, a SKUF slot or a hole
+# comes within VENT_CLEAR
+vx0, vy0, vx1, vy1 = courtyard(board_text, VENT_PART)
+vx0, vy0, vx1, vy1 = vx0 + VENT_MARGIN, vy0 + VENT_MARGIN, vx1 - VENT_MARGIN, vy1 - VENT_MARGIN
+blocks = [(x - RIB_T / 2, -1e9, x + RIB_T / 2, 1e9) for x in RIBS_X] + \
+         [(-1e9, y - RIB_T / 2, 1e9, y + RIB_T / 2) for y in RIBS_Y] + \
+         [(x - SKUF_L / 2, y - SKUF_W / 2, x + SKUF_L / 2, y + SKUF_W / 2) for x, y in SKUF] + \
+         [(hx - d / 2, hy - d / 2, hx + d / 2, hy + d / 2) for hx, hy, d, name in holes]
+vents = []
+n_rows = int((vy1 - vy0 - VENT_W) // VENT_PITCH) + 1
+first = (vy0 + vy1) / 2 - (n_rows - 1) * VENT_PITCH / 2        # rows centred in the area
+for i in range(n_rows):
+    y = first + i * VENT_PITCH
+    a, b = y - VENT_W / 2 - VENT_CLEAR, y + VENT_W / 2 + VENT_CLEAR
+    pieces = [(vx0, vx1)]
+    for k in blocks:
+        if k[1] < b and k[3] > a:                               # this block crosses the row: take it out
+            pieces = [p for lo, hi in pieces for p in ((lo, min(hi, k[0] - VENT_CLEAR)), (max(lo, k[2] + VENT_CLEAR), hi))
+                      if p[1] > p[0]]
+    vents += [(lo, hi, y) for lo, hi in pieces if hi - lo >= VENT_MIN_L]
+for lo, hi, y in vents:
+    top = floor_in(y + VENT_W / 2) + 0.5                        # just above the inside of the floor (air above)
+    slot = Part.Face(stadium(hi - lo, VENT_W, DEEP)).extrude(V(0, 0, top - DEEP))
+    case = case.cut(slot.translated(V((lo + hi) / 2, -y, 0)))
+case = case.removeSplitter()
+print("vent slots under %s (%g wide, %g apart): %d, %.0f mm long in all, %.0f mm2 open"
+      % (VENT_PART, VENT_W, VENT_PITCH, len(vents), sum(hi - lo for lo, hi, y in vents),
+         sum((hi - lo - VENT_W) * VENT_W + math.pi * VENT_W ** 2 / 4 for lo, hi, y in vents)))
+for lo, hi, y in vents:
+    print("  y %6.2f: x %.2f..%.2f" % (y, lo, hi))
 
 def hexagon(x, y, af, z0, z1):
     """Hexagonal prism, two flats facing the front and the back."""
