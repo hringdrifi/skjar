@@ -117,8 +117,8 @@ CM0 は OFF になることがあるが、RP2040 は常に電源が入ってい�
 
 - `KB_SDA` / `KB_SCL` / `KB_INT`（GPIO8 / 9 / 10）：High を出さない（`KB_INT` は出力値を 0 に固定し、出力の有効・無効の切り替えでオープンドレインを真似る）。内部プルアップを使わない（初期設定のプルダウンも切る）。
   - 試作のコードでは、`i2c_slave::Config` の `sda_pullup` / `scl_pullup` を false にし（embassy-rp の初期値は true）、`KB_INT` は `Flex` で出力値を Low にしたまま、出力と入力を切り替えている。
-- `RP_RXD` / `CM0_RUN_PG`（GPIO1 / 7）：内部のプルを使わない。
-- `CM0_HALT`（GPIO6）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
+- `RP_RXD` / `CM0_RUN_PG`（GPIO1 / 5）：内部のプルを使わない。
+- `CM0_HALT`（GPIO4）：内部プルダウンを使う（CM0 が OFF の間に線が浮かないように）。Low に引くだけなので CM0 に電流は流れ込まない。`CM0_RUN_PG` が High の間だけ見る。
 - キーの RGB の電源を切っているときは、`RGB_DATA`（GPIO17）を Low にしておく。
 
 ## キーマトリクスの向き
