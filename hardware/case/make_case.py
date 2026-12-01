@@ -76,33 +76,32 @@ COVER_R = 1.0 if ROUNDS else 0.0    # corners of the space for the back cover of
 
 # Display studs: bosses up from the floor along the (tilted) stud, screwed from below (M2.5). The display leans
 # back, so the back studs end above the board: their bosses go up through the board holes to the stud tips
-STUD_BOSS_D = 8.0               # under the board (6.0 until 2026-11-10: 0.5 mm wall round the screw head)
+STUD_BOSS_D = 8.6               # under the board: 1.6 mm wall round the head hole (8.0 until 2026-11-30; 6.0 until 11-10)
 STUD_BOSS_THRU_D = 6.0          # through the board holes (back holes 7.0 wide since 2026-11-10; 4.6 before)
 STUD_BOSS_STEP = -0.4           # the wide part of the boss stays this far under the board (z 0), at its highest edge
 STUD_BOSS_NECK_D = 5.0          # front studs end under the board: a neck this wide carries the stud tip (fits the hole)
-STUD_SCREW_D = 2.7
-STUD_HEAD_D = 5.0
+# Every screw of the case is the same (2026-11-30): M2.5 x 5, flat head up to 5.0 across and 1.0 high, from below
+SCREW_L = 5
+SCREW_D = 2.7                   # clearance hole
+HEAD_D = 5.0
+HEAD_H = 1.0
+CBORE_D = HEAD_D + 0.4          # hole for the head and the screwdriver, from the bottom of the case
+STUD_SCREW_D = SCREW_D
+STUD_HEAD_D = CBORE_D
 STUD_HEAD_RECESS = 2.0          # the screw head sits at least this far up from the bottom of the case
-STUD_SCREW_L = 6                # one screw length for all eight (2026-11-30; 10 at the front and 14 at the back before)
-STUD_THREAD = 3.5               # of it, this much goes into the stud (the stud's hole is 8.4 deep): the counterbore
+STUD_SCREW_L = SCREW_L          # (M2.5 x 6 from 2026-11-30, 10 at the front and 14 at the back before)
+STUD_THREAD = 2.5               # of it, this much goes into the stud (the stud's hole is 8.4 deep): the head hole
                                 # goes up to the stud tip less the rest (2.5 mm of boss under the head)
 
-# Board: on hexagonal female-female spacers (M2, as in make_case_tub.py, 2026-11-28; heat-set inserts before):
-#   screw from the top -> board -> spacer -> seat of the case <- screw from below (head in a counterbore)
-# The seats are square to the board; where the floor is further away than the spacer is long a pedestal stands,
-# where it is closer a shallow pocket is cut. All spacers the same length (3 mm: the floor at the front is 3.0 mm
-# under the board)
-SPACER_L = 3.0                  # length of the spacer
-SPACER_AF = 4.0                 # across the flats
-SPACER_HOLE = 1.6               # drawn hole of the spacer (M2 tap drill)
-SEAT_D = 6.5                    # pedestal under a spacer
-SEAT_POCKET_D = 5.4             # pocket for a spacer where the floor is closer than SPACER_L (corners 4.62)
-SEAT_T = 1.0                    # case material between the spacer and the screw head
-SCREW_D = 2.2                   # M2 clearance hole
-CBORE_D = 4.2                   # counterbore for the head of the screw from below
-HEAD_H = 0.6                    # height of that head (extra low head), to report how far it sticks out
-SCREW_TOP = 2.5                 # length of the screw from the top (through the board)
-SCREW_BOTTOM = 2.5              # length of the screw from below
+# Board: on SMT standoffs soldered to the back of the board at every H<n> (Sinhoo SMTWE2520CTJ: M2.5, 5.0 across,
+# 2 mm high, a 3.5 mm pilot 1.4 long in a 3.7 hole, the size of Wurth WA-SMSI; 2026-11-30, hexagonal M2 spacers with
+# a screw from each side before), screwed from below: head in a counterbore, a seat of case material between the head and the standoff, a
+# pedestal from the floor up to the standoff (the floor is at least 3.08 under the board, so there is always one)
+STANDOFF_L = 2.0
+STANDOFF_D = 5.0
+STANDOFF_PILOT = (3.5, 1.4)     # diameter, length (through the 1.2 mm board: 0.2 above its top)
+SEAT_D = 8.6                    # pedestal, the same all the way up: 1.6 mm wall round the counterbore (6.5 before)
+SEAT_T = 1.9                    # case material between the standoff and the screw head (the head is flush at the front)
 # KiCad coordinates. Picked clear of tracks, vias, the keys and the display holes (other parts are to be moved
 # out of the way); to be adjusted on the board
 PCB_SCREWS_DEFAULT = [(71.88, 23.98), (119.5, 35.5), (166.5, 38.0),
@@ -123,11 +122,14 @@ PORT_RECESSES = [("J201", 2.0, 1.0)]                         # microSD: the lock
 FLOOR_HOLES = [("SW101", 3.0)]                                # BOOTSEL
 # Slots for SKUF feet in the bottom (https://github.com/Zambumon/SKUF, 2026-11-30): "42x6x0.5mm, 6mm endcaps and a
 # 0.1mm x 45 deg chamfer" (the foot is 41.8 x 5.8 x 2, 0.5 of it in the slot). Square to the bottom, running left to
-# right. Centres in KiCad coordinates: near the four corners, symmetric about the display centre (x 148.43),
-# between the screw holes (at least 2.5 mm from every hole, 4 mm from the outline)
+# right. Near the four corners: the centres are SKUF_BACK and SKUF_FRONT in from the back and front edges of the
+# case outline, and their round ends SKUF_SIDE in from the left and right edges (2026-11-30, the user's choice)
 SKUF_L, SKUF_W, SKUF_DEPTH, SKUF_CHAMFER = 42.0, 6.0, 0.5, 0.1
-SKUF = [(54.0, 31.0), (242.86, 31.0), (54.0, 162.0), (242.86, 162.0)]
-SKUF_HOLE_CLEAR = 2.5
+SKUF_SIDE = 7.0                 # left or right edge of the outline to the end of the slot (its R3 arc)
+SKUF_BACK = 15.0                # back edge of the outline to the centre of the back slots
+SKUF_FRONT = 10.0               # front edge of the outline to the centre of the front slots
+SKUF_HOLE_CLEAR = 1.0           # the script stops if a slot comes closer than this to a hole in the bottom (the slot is
+                                # only 0.5 deep; 1.5 until the counterbores grew to 5.4 on 2026-11-30)
 SKUF_EDGE_CLEAR = 4.0
 # Vent slots through the floor under the CM0 (2026-11-30): cool air comes in from under the case (the SKUF feet hold
 # the bottom 1.5 mm off the desk), the warm air leaves through the open key well. Slots running left to right, with
@@ -292,6 +294,7 @@ else:
     X1 = DISPLAY_FRAME[2] + BEZEL
     Y0 = DISPLAY_FRAME[1] - BEZEL
     Y1 = BOARD[3] + GAP + FRONT_BEZEL
+SKUF = [(x, y) for y in (Y0 + SKUF_BACK, Y1 - SKUF_FRONT) for x in (X0 + SKUF_SIDE + SKUF_L / 2, X1 - SKUF_SIDE - SKUF_L / 2)]
 TAN = math.tan(math.radians(ANGLE))
 # Inside of the floor clears the lowest part at the front edge of the board and drops by the angle towards the back
 FLOOR_IN_AT_BOARD_FRONT = LOWEST_PART - FLOOR_GAP
@@ -494,9 +497,10 @@ for sx, sy in STUDS:
         upper = STUD_BOSS_THRU_D if tip.z > 0 else STUD_BOSS_NECK_D   # through the board, or a neck under it
         boss = boss.fuse(stud_cyl(tip, upper, step - 0.5, tip.z))
     case = case.fuse(boss.common(solid_outline))
-SEAT_TOP = -SPACER_L             # where the spacers stand
+SEAT_TOP = -STANDOFF_L           # where the standoffs stand
 HEAD_SEAT = SEAT_TOP - SEAT_T    # where the heads of the screws from below sit
 for x, y in PCB_SCREWS:
+    assert floor_in(y) < SEAT_TOP, "board screw %.2f %.2f: the floor is above the standoff" % (x, y)
     case = case.fuse(cyl(x, y, SEAT_D, DEEP, SEAT_TOP).common(solid_outline))
 print("display studs (leaning %g deg): tip height; boss centre at the board (z 0.6) vs the hole" % DISPLAY_TILT)
 for sx, sy in STUDS:
@@ -515,7 +519,6 @@ for sx, sy in STUDS:
           " M2.5 x %d (%.1f mm into the stud)"
           % (cx + sx, cy + sy, tip.z, mid.x, -mid.y, (cy + sy) + mid.y, seat, screw, screw - reach))
 for x, y in PCB_SCREWS:
-    case = case.cut(cyl(x, y, SEAT_POCKET_D, SEAT_TOP, 0.0))      # only cuts where the floor is above the seat
     case = case.cut(cyl(x, y, SCREW_D, DEEP, 1.0))
     case = case.cut(cyl(x, y, CBORE_D, DEEP, HEAD_SEAT))
 for ref, dx, z, w, h, r in BACK_PORTS:
@@ -606,41 +609,22 @@ print("vent slots under %s (%g wide, %g apart): %d, %.0f mm long in all, %.0f mm
 for lo, hi, y in vents:
     print("  y %6.2f: x %.2f..%.2f" % (y, lo, hi))
 
-def hexagon(x, y, af, z0, z1):
-    """Hexagonal prism, two flats facing the front and the back."""
-    r = af / math.sqrt(3)
-    pts = [V(x + r * math.cos(math.radians(60 * k)), -y + r * math.sin(math.radians(60 * k)), z0) for k in range(6)]
-    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, z1 - z0))
-
-
-spacers = Part.Compound([hexagon(x, y, SPACER_AF, SEAT_TOP, 0.0).cut(cyl(x, y, SPACER_HOLE, SEAT_TOP - 1, 1.0))
-                         for x, y in PCB_SCREWS])
-print("board spacers M2 x %g (across flats %g): seat at z %.2f, screw heads at z %.2f" % (SPACER_L, SPACER_AF,
-                                                                                      SEAT_TOP, HEAD_SEAT))
-print("  screw from the top M2 x %g: %.1f mm in the spacer; from below M2 x %g: %.1f mm; %.1f mm between their ends"
-      % (SCREW_TOP, SCREW_TOP - BOARD_TOP, SCREW_BOTTOM, SCREW_BOTTOM - SEAT_T,
-         SPACER_L - (SCREW_TOP - BOARD_TOP) - (SCREW_BOTTOM - SEAT_T)))
-if SPACER_L - (SCREW_TOP - BOARD_TOP) - (SCREW_BOTTOM - SEAT_T) < 0:
-    print("  the two screws meet inside the spacer: use shorter screws or a longer spacer")
-print("  x       y    floor   seat: pedestal(+) / pocket(-)   counterbore   head sticks out")
+# The standoffs themselves are drawn by their footprints (hardware/pcb/lib/make_standoff.py)
+tip = HEAD_SEAT + SCREW_L
+print("board screws: SMT standoffs M2.5 x %g (%.2f across), M2.5 x %g from below: seat %.2f thick (z %.2f..%.2f), "
+      "%.2f mm in the standoff, tip %.2f under the board top" % (STANDOFF_L, STANDOFF_D, SCREW_L, SEAT_T, HEAD_SEAT,
+                                                                  SEAT_TOP, tip - SEAT_TOP, BOARD_TOP - tip))
+assert tip < BOARD_TOP, "the board screws come out of the top of the board"
+print("  x       y    floor   pedestal   counterbore   head: recess at the centre / at its front edge")
 for x, y in PCB_SCREWS:
-    half = SEAT_POCKET_D / 2 * TAN                     # the floor slopes across the seat
     gap = -floor_in(y)                                 # board to floor at the centre
-    rise = gap - SPACER_L                              # pedestal height (centre); negative: pocket depth
-    left = FLOOR + min(rise - half, 0.0) - SEAT_T      # floor left under the head seat at the front of a pocket
     depth = HEAD_SEAT - bottom(y)                      # counterbore depth at the centre
-    if depth < 0:
-        note = "floor too thin here: the seat is below the bottom of the case"
-    elif HEAD_H - (depth - CBORE_D / 2 * TAN) > 0:
-        note = "%.2f" % (HEAD_H - (depth - CBORE_D / 2 * TAN))
-    else:
-        note = "no"
-    if rise - half < 0 and left < 0:
-        note += "; pocket eats into the head seat"
-    print("  %6.2f %6.2f  %5.2f   %+6.2f                          %5.2f         %s"
-          % (x, y, gap, rise, max(depth, 0.0), note))
+    edge = depth - HEAD_D / 2 * TAN - HEAD_H           # under the front edge of the head (the bottom rises there)
+    note = "" if edge >= 0 else "  head sticks out %.2f" % -edge
+    print("  %6.2f %6.2f  %5.2f   %5.2f      %5.2f         %+.2f / %+.2f%s"
+          % (x, y, gap, gap - STANDOFF_L, depth, depth - HEAD_H, edge, note))
 
-for shape, name in ((case, "skjar-case-onepiece.step"), (spacers, "skjar-case-spacers.step")):
+for shape, name in ((case, "skjar-case-onepiece.step"),):
     os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, name)
     shape.exportStep(path)

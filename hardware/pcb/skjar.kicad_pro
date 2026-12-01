@@ -78,7 +78,7 @@
       ],
       "drc_exclusions": [
         [
-          "clearance|210572962|58667538|8ae65143-f1cb-4624-bdab-3f2bd0c0ea9a|891a7cb9-fea9-49b7-b8c0-e1de984103c1",
+          "clearance|210583331|58675305|8ae65143-f1cb-4624-bdab-3f2bd0c0ea9a|891a7cb9-fea9-49b7-b8c0-e1de984103c1",
           ""
         ],
         [
@@ -126,7 +126,7 @@
           ""
         ],
         [
-          "silk_over_copper|152681250|29262500|fd1f1371-3624-4669-9f89-530fa0a0bd55|9a389128-e21a-463b-ae91-357229827940",
+          "silk_over_copper|151601250|29262500|fd1f1371-3624-4669-9f89-530fa0a0bd55|9a389128-e21a-463b-ae91-357229827940",
           ""
         ],
         [
@@ -146,19 +146,19 @@
           ""
         ],
         [
-          "silk_over_copper|234579375|74612500|795f98b1-faf6-4788-820e-d9a1e808ec80|d0afca10-8ed1-44b9-8193-e4b8a67b790a",
+          "silk_over_copper|232198125|74612500|795f98b1-faf6-4788-820e-d9a1e808ec80|d0afca10-8ed1-44b9-8193-e4b8a67b790a",
           ""
         ],
         [
-          "silk_over_copper|236537500|73792501|cec5df90-fd02-430b-9a43-9814c9bf0449|c6cf2c32-e113-4999-90ed-340271b93fc3",
+          "silk_over_copper|234156250|73792501|cec5df90-fd02-430b-9a43-9814c9bf0449|c6cf2c32-e113-4999-90ed-340271b93fc3",
           ""
         ],
         [
-          "silk_over_copper|239315625|73792501|7de3c476-84f9-4544-a006-2c3845c00ac0|ded75e97-6958-48b7-a51c-808cd9b4ec24",
+          "silk_over_copper|236934375|73792501|7de3c476-84f9-4544-a006-2c3845c00ac0|ded75e97-6958-48b7-a51c-808cd9b4ec24",
           ""
         ],
         [
-          "silk_over_copper|242093750|73792501|ce9d1868-2215-4ac9-889b-e13cec7aae74|7d8bc6e4-0bd0-4501-8825-eb7293df8f5a",
+          "silk_over_copper|239712500|73792501|ce9d1868-2215-4ac9-889b-e13cec7aae74|7d8bc6e4-0bd0-4501-8825-eb7293df8f5a",
           ""
         ],
         [
@@ -191,6 +191,14 @@
         ],
         [
           "silk_over_copper|75803125|59901876|748e4192-ed2b-4c7e-a926-8c69309debcc|2c307052-fa51-4660-a5f6-204fb6d3892a",
+          ""
+        ],
+        [
+          "silk_over_copper|77854338|44897121|2592409c-41f1-44e3-a37f-c1f0ecb1865d|442e658b-cc58-4dcc-8f8e-f6ec1b2a8818",
+          ""
+        ],
+        [
+          "silk_over_copper|81330529|44897121|2592409c-41f1-44e3-a37f-c1f0ecb1865d|b0db6b78-fcf2-4687-b785-c96a3e9caed5",
           ""
         ],
         [
@@ -343,7 +351,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 1,
-          "td_enabled": true,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,

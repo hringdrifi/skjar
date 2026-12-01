@@ -30,7 +30,9 @@ HOLE_D = 1.5                        # sound holes (NPTH)
 HOLE_PITCH = 2.5                    # hexagonal grid
 HOLE_AREA_W, HOLE_AREA_H = 17.0, 24.5   # holes stay inside this stadium in the middle of the opening
 
-SILK_OFF = 0.15                     # silk outline this far outside the box (tolerance +-0.2 -> visible)
+VIA_KEEPOUT_MARGIN = 0.5           # no vias in the hole stadium grown by this much (a rule area on both sides)
+
+SILK_OFF = 0.15                    # silk outline this far outside the box (tolerance +-0.2 -> visible)
 CRT_OFF = 0.5                       # courtyard margin outside the box
 
 
@@ -130,6 +132,17 @@ def footprint(pts):
     for x, y in pts:
         out.append('\t(pad "" np_thru_hole circle (at %.4f %.4f) (size %.2f %.2f) (drill %.2f) '
                    '(layers "*.Cu" "*.Mask") (uuid "%s"))' % (x, y, HOLE_D, HOLE_D, HOLE_D, u()))
+    # rule area: no vias among the sound holes (tracks and the copper pour may still pass between them)
+    a = HOLE_AREA_W / 2 + VIA_KEEPOUT_MARGIN
+    b = HOLE_AREA_H / 2 - HOLE_AREA_W / 2
+    ring = [(a * math.cos(math.radians(t)), -b + a * math.sin(math.radians(t))) for t in range(180, 361, 10)]
+    ring += [(a * math.cos(math.radians(t)), b + a * math.sin(math.radians(t))) for t in range(0, 181, 10)]
+    out.append('\t(zone (layers "F&B.Cu") (uuid "%s") (name "no vias among the sound holes") (hatch full 0.5) '
+               '(connect_pads (clearance 0)) (min_thickness 0.25) '
+               '(keepout (tracks allowed) (vias not_allowed) (pads allowed) (copperpour allowed) '
+               '(footprints allowed)) (placement (enabled no) (sheetname "")) '
+               '(fill (thermal_gap 0.5) (thermal_bridge_width 0.5) (island_removal_mode 0)) '
+               '(polygon (pts %s)))' % (u(), " ".join("(xy %.4f %.4f)" % (x, y) for x, y in ring)))
     out.append('\t(embedded_fonts no)')
     out.append('\t(model "${KIPRJMOD}/lib/3dmodels/%s" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) '
                '(rotate (xyz 0 0 0)))' % MODEL)
