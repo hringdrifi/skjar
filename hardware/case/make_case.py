@@ -149,6 +149,9 @@ RIB_TOP = -3.0                  # top of the ribs (the bottom of the board is 0)
 RIBS_X = [76.43, 112.43, 148.43, 184.43, 220.43]   # ribs running front to back, at these KiCad x
 RIBS_Y = [55.0, 79.78]                             # ribs running left to right, at these KiCad y
 RIB_CLEAR = 0.5                 # ribs stay this far from the courtyards below and from the floor holes
+WALL_WEB_GAP = 1.0              # a column closer than this to the inside of the back wall gets a web (RIB_T thick) to
+                                # it, from the floor to the top of the column (2026-12-01: H1, H2 and the back right
+                                # display stud stood 0.27 mm off the wall, a thin slot down to the floor)
 # Parts under the board that come below about -2.5 (from the board's 3D models, 2026-11-29); the ribs leave out
 # their courtyards (LS401, the speaker glued to the back of the board, 6.35 deep, since 2026-11-29)
 RIB_PARTS = ["J1", "J2", "J401", "J402", "C4", "C412", "C413", "C206", "BT401", "J302", "LS401"]
@@ -502,6 +505,19 @@ HEAD_SEAT = SEAT_TOP - SEAT_T    # where the heads of the screws from below sit
 for x, y in PCB_SCREWS:
     assert floor_in(y) < SEAT_TOP, "board screw %.2f %.2f: the floor is above the standoff" % (x, y)
     case = case.fuse(cyl(x, y, SEAT_D, DEEP, SEAT_TOP).common(solid_outline))
+columns = [(x, y, SEAT_D, SEAT_TOP, "board screw") for x, y in PCB_SCREWS]
+for sx, sy in STUDS:
+    tip = stud_tip(sx, sy)
+    columns.append((tip.x, -tip.y, STUD_BOSS_D,
+                    min(tip.z, STUD_BOSS_STEP - STUD_BOSS_D / 2 * math.sin(math.radians(DISPLAY_TILT))), "display stud"))
+webs = []
+for x, y, d, top, what in columns:
+    gap = y - d / 2 - board_well[1]
+    if gap < WALL_WEB_GAP:
+        web = Part.makeBox(RIB_T, y - board_well[1] + 0.5, top - DEEP, V(x - RIB_T / 2, -y, DEEP))
+        case = case.fuse(web.common(solid_outline))
+        webs.append("%s %.2f %.2f (%.2f off the wall, up to z %.2f)" % (what, x, y, gap, top))
+print("webs from the columns to the back wall (%.1f thick): %s" % (RIB_T, "; ".join(webs) or "none"))
 print("display studs (leaning %g deg): tip height; boss centre at the board (z 0.6) vs the hole" % DISPLAY_TILT)
 for sx, sy in STUDS:
     tip = stud_tip(sx, sy)
