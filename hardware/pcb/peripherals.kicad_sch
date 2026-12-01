@@ -7664,6 +7664,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C2135"
+			(at 127 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "fb170a9f-180b-4cbe-a760-6acfa194224e")
 		)
@@ -10661,7 +10672,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_Molex:Molex_PicoBlade_53261-0271_1x02-1MP_P1.25mm_Horizontal"
+		(property "Footprint" "Connector_Molex:Molex_PicoBlade_53398-0271_1x02-1MP_P1.25mm_Vertical"
 			(at 317.5 96.52 0)
 			(hide yes)
 			(show_name no)
@@ -10694,7 +10705,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C177225"
+		(property "LCSC" "C122410"
 			(at 317.5 96.52 0)
 			(hide yes)
 			(show_name no)

@@ -8,11 +8,10 @@ main board (save it first):
 - the keys: every footprint whose reference is SW5xx. A plain key gets a square cut-out; a key that has a
   stabilizer (a STAB<n> footprint at the same place) gets the matching Skjar:<stabilizer>_Plate footprint, which
   holds the switch hole, the stabilizer holes and the wire slot in one outline;
-- the screws: every mounting hole H<n> under the plate gets an M2 hole;
 - the width of the plate and its corner radius: the board outline (Edge.Cuts).
 
 Sizes follow the user's Blað plate (blad_switch_plate.kicad_pcb), which is built and fits: 14.1 mm cut-outs with
-0.5 mm corners, 2.2 mm screw holes, 1.2 mm FR-4.
+0.5 mm corners, 1.2 mm FR-4.
 """
 import math
 import os
@@ -23,18 +22,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD_FILE = os.environ.get("SKJAR_BOARD") or os.path.join(HERE, "..", "pcb", "skjar.kicad_pcb")   # another board to try
 OUT_FILE = os.environ.get("SKJAR_PLATE") or os.path.join(HERE, "skjar-plate.kicad_pcb")
 SKJAR_LIB = os.path.join(HERE, "..", "pcb", "lib", "skjar.pretty")
-KICAD_LIB = os.path.join(os.path.dirname(os.path.dirname(pcbnew.__file__ if os.path.exists(pcbnew.__file__) else "")),
-                         "share", "kicad", "footprints")
-if not os.path.isdir(KICAD_LIB):
-    KICAD_LIB = "C:/Program Files/KiCad/10.0/share/kicad/footprints"
 
 THICKNESS = 1.2
 KEY_PITCH = 19.05
 CUTOUT = 14.1                   # switch cut-out, square (Blað)
 CUTOUT_R = 0.5                  # its corner radius (Blað)
 BACK_MARGIN = KEY_PITCH / 2     # from the centres of the back row of keys to the back edge of the plate
-HOLE_FOOTPRINT = ("MountingHole.pretty", "MountingHole_2.2mm_M2")   # as on the Blað plate
-HOLE_EDGE_MIN = 2.0             # a mounting hole closer than this to the edge of the plate is left out
+# The plate is held by the switches only (2026-11-29) and has no screw holes: the board is screwed down from the
+# bottom of the case (SMT standoffs on its back, 2026-11-30)
 LINE = 0.05
 
 mm = pcbnew.ToMM
@@ -61,6 +56,7 @@ def line(a, b):
     s.SetLayer(pcbnew.Edge_Cuts)
     s.SetWidth(iu(LINE))
     plate.Add(s)
+    return s
 
 
 def arc(a, m, b):
@@ -70,6 +66,7 @@ def arc(a, m, b):
     s.SetLayer(pcbnew.Edge_Cuts)
     s.SetWidth(iu(LINE))
     plate.Add(s)
+    return s
 
 
 def rounded_rect(x0, y0, x1, y1, r):
@@ -83,6 +80,7 @@ def rounded_rect(x0, y0, x1, y1, r):
     arc((x0 + r, y1), (x0 + k, y1 - k), (x0, y1 - r))
     line((x0, y1 - r), (x0, y0 + r))
     arc((x0, y0 + r), (x0 + k, y0 + k), (x0 + r, y0))
+
 
 
 def at(f):
@@ -116,8 +114,6 @@ def inside(fp, margin=1.0):
 keys = sorted((f for f in main.GetFootprints() if re.fullmatch(r"SW5\d\d", f.GetReference())),
               key=lambda f: f.GetReference())
 stabs = [f for f in main.GetFootprints() if re.fullmatch(r"STAB\d+", f.GetReference())]
-holes = sorted((f for f in main.GetFootprints() if re.fullmatch(r"H\d+", f.GetReference())),
-               key=lambda f: int(f.GetReference()[1:]))
 edge = [g for g in main.GetDrawings() if g.GetLayer() == pcbnew.Edge_Cuts]
 xs = [mm(v) for g in edge for v in (g.GetStart().x, g.GetEnd().x)]
 ys = [mm(v) for g in edge for v in (g.GetStart().y, g.GetEnd().y)]
@@ -148,15 +144,7 @@ for f in keys:
     else:
         rounded_rect(x - CUTOUT / 2, y - CUTOUT / 2, x + CUTOUT / 2, y + CUTOUT / 2, CUTOUT_R)
         n_plain += 1
-n_holes = 0
-for f in holes:
-    x, y = at(f)
-    if not (X0 + HOLE_EDGE_MIN < x < X1 - HOLE_EDGE_MIN and BACK + HOLE_EDGE_MIN < y < FRONT - HOLE_EDGE_MIN):
-        continue
-    near = min(math.dist(at(k), (x, y)) for k in keys)
-    place(os.path.join(KICAD_LIB, HOLE_FOOTPRINT[0]), HOLE_FOOTPRINT[1], f.GetReference(), (x, y))
-    n_holes += 1
-    print("%s: M2 hole at %.3f, %.3f (nearest key centre %.2f mm)" % (f.GetReference(), x, y, near))
+
 
 pcbnew.SaveBoard(OUT_FILE, plate)
 
@@ -180,11 +168,18 @@ with open(BOARD_FILE, encoding="utf-8") as fh:
 with open(OUT_FILE, encoding="utf-8") as fh:
     text = fh.read()
 if stackup and "(stackup" not in text and "(setup" in text:
+    # The STEP body is the core alone (the copper and the mask are left out), so a 1.2 mm stackup comes out 1.13 mm:
+    # make the core THICKNESS, and the board thickness the sum of the stackup
+    stackup, n_core = re.subn(r'(\(type "core"\)\s*\(thickness )[0-9.]+', r"\g<1>%g" % THICKNESS, stackup)
+    if n_core != 1:
+        raise SystemExit("expected one core in the stackup of %s, found %d" % (BOARD_FILE, n_core))
+    total = sum(float(v) for v in re.findall(r"\(thickness ([0-9.]+)\)", stackup))
+    text = re.sub(r"(\(general\s*\(thickness )[0-9.]+", r"\g<1>%g" % round(total, 4), text, count=1)
     text = text.replace("(setup", "(setup" + chr(10) + chr(9) * 2 + stackup, 1)
     with open(OUT_FILE, "w", encoding="utf-8", newline=chr(10)) as fh:
         fh.write(text)
 print("plate: %.3f..%.3f x %.3f..%.3f (%.2f x %.2f mm), corner radius %.3f, %g mm thick"
       % (X0, X1, BACK, FRONT, X1 - X0, FRONT - BACK, CORNER_R, THICKNESS))
-print("%d keys: %d plain cut-outs (%g mm, r %g) and %d with a stabilizer; %d M2 holes of %d on the board"
-      % (len(keys), n_plain, CUTOUT, CUTOUT_R, len(keys) - n_plain, n_holes, len(holes)))
+print("%d keys: %d plain cut-outs (%g mm, r %g) and %d with a stabilizer"
+      % (len(keys), n_plain, CUTOUT, CUTOUT_R, len(keys) - n_plain))
 print("written: %s" % OUT_FILE)

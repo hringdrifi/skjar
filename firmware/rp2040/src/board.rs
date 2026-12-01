@@ -9,10 +9,10 @@
 //! |---|---|---|
 //! | `LCD_EN` | 2 | 出力。High で LCD の電源が ON（負荷スイッチの EN はプルダウン） |
 //! | `PWR_ST` | 3 | 入力。High で Port B から、Low で Port A から給電（プルアップは power シート） |
-//! | `CM0_PWROFF` | 4 | 出力。High で CM0 が OFF（GLOBAL_EN を引く MOSFET のゲート。外でプルアップ） |
-//! | `BOOT_EN` | 5 | 出力。High で CM0 の nRPI_BOOT を Low に引く（USB ブート） |
-//! | `CM0_HALT` | 6 | 入力。CM0 のシャットダウンが済むと High（`gpio-poweroff`）。内部プルダウン |
-//! | `CM0_RUN_PG` | 7 | 入力。CM0 が動いていると High。プルなし |
+//! | `CM0_HALT` | 4 | 入力。CM0 のシャットダウンが済むと High（`gpio-poweroff`）。内部プルダウン |
+//! | `CM0_RUN_PG` | 5 | 入力。CM0 が動いていると High。プルなし |
+//! | `CM0_PWROFF` | 6 | 出力。High で CM0 が OFF（GLOBAL_EN を引く MOSFET のゲート。外でプルアップ） |
+//! | `BOOT_EN` | 7 | 出力。High で CM0 の nRPI_BOOT を Low に引く（USB ブート） |
 //! | `CC1_A` / `CC2_A` / `CC1_B` / `CC2_B` | 26〜29 | ADC0〜3。各ポートの CC（Rd 5.1 kΩ） |
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,10 +66,10 @@ mod imp {
         pub adc: Peri<'static, ADC>,
         pub lcd_en: Peri<'static, PIN_2>,
         pub pwr_st: Peri<'static, PIN_3>,
-        pub cm0_pwroff: Peri<'static, PIN_4>,
-        pub boot_en: Peri<'static, PIN_5>,
-        pub halt: Peri<'static, PIN_6>,
-        pub run_pg: Peri<'static, PIN_7>,
+        pub halt: Peri<'static, PIN_4>,
+        pub run_pg: Peri<'static, PIN_5>,
+        pub cm0_pwroff: Peri<'static, PIN_6>,
+        pub boot_en: Peri<'static, PIN_7>,
         pub cc1_a: Peri<'static, PIN_26>,
         pub cc2_a: Peri<'static, PIN_27>,
         pub cc1_b: Peri<'static, PIN_28>,

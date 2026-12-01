@@ -23,6 +23,8 @@ hardware/pcb/lib/3dmodels/*
 !hardware/pcb/lib/3dmodels/Texas_RUX_VQFN-HR-12_2.5x2mm_P0.5mm.step
 !hardware/pcb/lib/3dmodels/Texas_X2QFN-12_1.6x1.6mm_P0.4mm.step
 !hardware/pcb/lib/3dmodels/Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm.step
+!hardware/pcb/lib/3dmodels/Speaker_XHXDZ_3525BOX.step
+!hardware/pcb/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step
 
 # KiCad の一時ファイルと個人の表示設定
 *-backups/

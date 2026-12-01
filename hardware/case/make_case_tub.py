@@ -29,7 +29,7 @@ import Part
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD_FILE = os.environ.get("SKJAR_BOARD") or os.path.join(HERE, "..", "pcb", "skjar.kicad_pcb")   # another board to try
-OUT_DIR = os.environ.get("SKJAR_OUT") or HERE
+OUT_DIR = os.environ.get("SKJAR_OUT") or os.path.join(HERE, "generated")   # the STEP files the scripts make
 CASE_LAYER = "User.1"
 SNAP = 0.01                     # join outline end points closer than this
 V = App.Vector
@@ -40,16 +40,16 @@ BOARD_TOP = 1.2
 LOWEST_PART = -1.9              # bottom of the key sockets (the parts at the front edge)
 
 # ---- Tub (same floor as make_case.py) --------------------------------------------------------------
-ANGLE = 3.0                     # typing angle, degrees
+ANGLE = 3.5                     # typing angle, degrees (3.0 from 2026-11-09 to 11-29)
 GAP = 0.45                      # board to wall
 WALL = 2.0                      # wall thickness, used only without an outline on CASE_LAYER
 WELL_R = 2.3                    # corner radius of the well
-FLOOR = 1.6                     # floor thickness
+FLOOR = 2.0                     # floor thickness, at least (1.6 until 2026-11-29)
 FLOOR_GAP = 0.6                 # lowest part to the inside of the floor (at the front)
 RIM = 8.0                       # top of the walls, above the bottom of the board
 
 # ---- Spacers and screws ----------------------------------------------------------------------------
-SPACER_L = 4.0                  # length of the spacer
+SPACER_L = 3.0                  # length of the spacer
 SPACER_AF = 4.0                 # across the flats
 SPACER_HOLE = 1.6               # drawn hole of the spacer (M2 tap drill)
 EXTRA_SCREWS = []               # more positions to try, KiCad (x, y), besides the H<n> footprints
@@ -59,14 +59,17 @@ SEAT_T = 1.0                    # case material between the spacer and the screw
 SCREW_D = 2.2                   # M2 clearance hole
 CBORE_D = 4.2                   # counterbore for the head of the screw from below
 HEAD_H = 0.6                    # height of that head (extra low head), to report how far it sticks out
-SCREW_TOP = 3.0                 # length of the screw from the top (through the board)
-SCREW_BOTTOM = 3.0              # length of the screw from below
+SCREW_TOP = 2.5                 # length of the screw from the top (through the board)
+SCREW_BOTTOM = 2.5              # length of the screw from below
 
 # Openings in the back wall: (part, x offset from the part, z centre, width, height, corner radius)
-BACK_PORTS = [("J2", 0.0, -1.63, 10.0, 4.4, 1.5),            # USB-C
-              ("J1", 0.0, -1.63, 10.0, 4.4, 1.5),            # USB-C
-              ("J402", 0.0, -2.5, 7.0, 7.0, 3.5),            # audio
-              ("J201", 0.0, -1.1, 14.5, 2.6, 0.8)]           # microSD
+# (2026-11-29: sizes from the user's touched-up model case_20261129.step)
+BACK_PORTS = [("J2", 0.0, -1.68, 9.54, 3.76, 1.5),           # USB-C (shell 8.94 x 3.26; was 10.0 x 4.4 at z -1.63)
+              ("J1", 0.0, -1.68, 9.54, 3.76, 1.5),           # USB-C (shell 8.94 x 3.26; was 10.0 x 4.4 at z -1.63)
+              ("J402", 0.0, -2.5, 5.6, 5.6, 2.8),            # audio, round (was 7.0)
+              ("J201", 0.0, -1.4, 13.0, 2.0, 0.5)]           # microSD: card 0.75-1.75 below the board, its grip 0.3 more away from it (was 14.5 x 4.0 at z -2.0)
+# Recesses in the outside of the back wall round an opening: (part, margin round the opening, depth from the outside)
+PORT_RECESSES = [("J201", 2.0, 1.0)]                         # microSD: the locked card comes out past the recess (2026-11-29)
 
 
 # ---- Board file (as in make_case.py) ---------------------------------------------------------------
@@ -204,7 +207,9 @@ def wedge(z_of_y, z_top, x0=-10, x1=320):
 
 
 def slot_y(x, z, w, h, r, y0, y1):
-    """Rounded opening through a wall that faces y (KiCad), centred at x, z."""
+    """Rounded opening through a wall that faces y (KiCad), centred at x, z (round when w == h == 2 r)."""
+    if abs(w - h) < 1e-9 and r >= w / 2 - 1e-9:
+        return Part.makeCylinder(w / 2, y1 - y0, V(x, -y0, z), V(0, -1, 0))
     r = min(r, w / 2 - 0.01, h / 2 - 0.01)
     box = Part.makeBox(w, y1 - y0, h, V(x - w / 2, -y1, z - h / 2))
     if r <= 0:
@@ -239,6 +244,11 @@ for ref, dx, z, w, h, r in BACK_PORTS:
         tub = tub.cut(slot_y(PARTS[ref][0] + dx, z, w, h, r, Y0 - 1, board_well[1] + 1))
     else:
         print("no %s on the board: its opening is left out" % ref)
+for ref, m, depth in PORT_RECESSES:
+    if ref not in PARTS:
+        continue
+    dx, z, w, h, r = [p[1:] for p in BACK_PORTS if p[0] == ref][0]
+    tub = tub.cut(slot_y(PARTS[ref][0] + dx, z, w + 2 * m, h + 2 * m, r + m, Y0 - 1, Y0 + depth))
 tub = tub.removeSplitter()
 
 spacers = []
@@ -275,6 +285,7 @@ for name, (x, y) in SCREWS:
 for shape, name in ((tub, "skjar-case-tub.step"), (Part.Compound(spacers), "skjar-case-tub-spacers.step")):
     if name.endswith("spacers.step") and not spacers:
         continue
+    os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, name)
     shape.exportStep(path)
     bb = shape.BoundBox
