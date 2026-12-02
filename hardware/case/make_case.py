@@ -155,6 +155,16 @@ WALL_WEB_GAP = 1.0              # a column closer than this to the inside of the
 # Parts under the board that come below about -2.5 (from the board's 3D models, 2026-11-29); the ribs leave out
 # their courtyards (LS401, the speaker glued to the back of the board, 6.35 deep, since 2026-11-29)
 RIB_PARTS = ["J1", "J2", "J401", "J402", "C4", "C412", "C413", "C206", "BT401", "J302", "LS401"]
+# Room for sliding the tilted board forward on its way in (the jack reaches 1.44 mm into the back wall): the ribs
+# stay this much further from the front of these parts (2026-12-02, as in the user's model). C413 touched the rib at
+# x 148.43 after 1.5 to 2 mm of slide at 5 to 10 deg, now after 5.5 mm or more. LS401 stood 1.0 mm from the rib at
+# x 112.43 and touched it below 5 deg, now 4.0 mm
+RIB_SLIDE = {"C413": 4.0, "LS401": 3.0}
+# Board supports (2026-12-02, from the user's model): where a rib running left to right meets the wall of the board
+# well, a block as thick as the rib carries on up to the bottom of the board (z 0) and holds its edge.
+# (KiCad y of the rib, side of the well)
+BOARD_SUPPORTS = [(55.0, "right")]
+SUPPORT_L = 3.5                 # from the wall of the well: GAP of it beside the board, the rest (3.05) under its edge
 # Display parts that come through the board (relative to the glass centre, display at 0 deg like COVER): what hangs
 # through the notch at the back edge, and the standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across)
 RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)] + \
@@ -458,7 +468,8 @@ ribs = [Part.makeBox(board_well[2] - board_well[0], RIB_T, RIB_TOP - DEEP, V(boa
         for y in RIBS_Y]
 ribs += [Part.makeBox(RIB_T, board_well[3] - board_well[1], RIB_TOP - DEEP, V(x - RIB_T / 2, -board_well[3], DEEP))
          for x in RIBS_X]
-rib_keepout = [courtyard(board_text, ref) for ref in RIB_PARTS]
+rib_keepout = [(k[0], k[1], k[2], k[3] + RIB_SLIDE.get(ref, 0.0))
+               for ref, k in ((ref, courtyard(board_text, ref)) for ref in RIB_PARTS)]
 rib_keepout += [(cx + r[0], cy + r[1], cx + r[2], cy + r[3])
                 for r in (turned_rect(k, DISPLAY_ANGLE) for k in RIB_DISPLAY_KEEPOUT)]
 rib_keepout += [(PARTS[ref][0] - d / 2, PARTS[ref][1] - d / 2, PARTS[ref][0] + d / 2, PARTS[ref][1] + d / 2)
@@ -467,7 +478,16 @@ rib_cut = [rrect(k[0] - RIB_CLEAR, k[1] - RIB_CLEAR, k[2] + RIB_CLEAR, k[3] + RI
            for k in rib_keepout]
 ribs = ribs[0].multiFuse(ribs[1:]).cut(rib_cut[0].multiFuse(rib_cut[1:])).common(solid_outline)
 ribs = Part.makeCompound([s for s in ribs.Solids if max(s.BoundBox.XLength, s.BoundBox.YLength) >= 3.0])  # no slivers
+supports = [Part.makeBox(SUPPORT_L, RIB_T, -DEEP,
+                        V(board_well[2] - SUPPORT_L if side == "right" else board_well[0], -y - RIB_T / 2, DEEP))
+            for y, side in BOARD_SUPPORTS]
+if supports:
+    ribs = Part.makeCompound(ribs.Solids + [s.common(solid_outline) for s in supports])
 case = case.fuse(ribs).removeSplitter()
+for y, side in BOARD_SUPPORTS:
+    x = board_well[2] - SUPPORT_L if side == "right" else board_well[0]
+    print("board support on the rib at y %g, %s: x %.3f..%.3f, %.1f thick, up to the bottom of the board"
+          % (y, side, x, x + SUPPORT_L, RIB_T))
 print("floor ribs %.1f thick, tops at z %.1f: %d across (y %s), %d front to back (x %s); %.1f high at y 22.8, "
       "%.1f at y 79.8, %.1f at y 133.4" % (RIB_T, RIB_TOP, len(RIBS_Y), ", ".join("%g" % y for y in RIBS_Y), len(RIBS_X),
                                          ", ".join("%g" % x for x in RIBS_X), RIB_TOP - floor_in(22.8),
