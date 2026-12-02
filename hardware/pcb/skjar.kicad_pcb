@@ -115068,6 +115068,19 @@
 		(layer "User.1")
 		(uuid "4401d5fb-4d3c-45f6-81af-b34b8cf94144")
 	)
+	(gr_text "Skjar rev.1.0"
+		(at 148.43125 66.278125 0)
+		(layer "B.SilkS")
+		(uuid "769affbd-8378-4b63-a544-84cbb1217997")
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.3)
+				(bold yes)
+			)
+			(justify mirror)
+		)
+	)
 	(gr_text "Display studs (Ø4.2): flat to 5° tilt, at the board"
 		(at 127.23 20 0)
 		(layer "Cmts.User")
