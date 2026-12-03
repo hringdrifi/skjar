@@ -1209,6 +1209,11 @@ static void create_weather(lv_obj_t *page)
     weather.tomorrow = weather_slot(weather.row, LV_SIZE_CONTENT);
     lv_label_set_text(weather.tomorrow.time, "Tomorrow");
 
+    /* 出典：Open-Meteo のデータは CC BY 4.0 で、データを出す所のそばに出典を出す決まり
+     * （https://open-meteo.com/en/licence。docs/design-decisions.md の 4 章） */
+    lv_obj_t *credit = label(weather.row, &lv_font_montserrat_14, lv_palette_main(LV_PALETTE_GREY));
+    lv_label_set_text(credit, "Weather data by\nOpen-Meteo.com");
+
     weather.mtime = 0;
     weather_load();
     lv_timer_create(weather_check, WEATHER_CHECK_MS, NULL);

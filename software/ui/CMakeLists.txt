@@ -57,7 +57,8 @@ add_executable(skjar-ui
     src/sysinfo.c
     src/backlight.c
     src/widgets.c
-    src/recorder.c)
+    src/recorder.c
+    src/about.c)
 if(NOT MSVC)
     target_compile_options(skjar-ui PRIVATE -Wall -Wextra)
 endif()

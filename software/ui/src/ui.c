@@ -8,7 +8,8 @@
  *          （7〜10 行目）で、レイヤーで変わり、Vial で変えられる。押した・離したを番号で RP2040 に送る
  *   Pad    トラックパッド（trackpad.c。マルチタッチは touch_source.c）、スクロールの帯、L / M / R
  *   Media  メディアキー（固定）と、バックライトの明るさ
- *   System 物理キーの出力先、元のタブに戻る設定、CPU のグラフとメモリ、RP2040 の UF2、電源を切る
+ *   System 物理キーの出力先、元のタブに戻る設定、CPU のグラフとメモリ、RP2040 の UF2、電源を切る、
+ *          技適の表示とライセンス（about.c）
  *
  * タブは、上のボタンのほかに、Vial の USER0〜3 キー（Keys / Pad / Media / System）でも開ける。
  * 文字や機能のキーを押すと、設定によって元のタブに戻る（settings.h）。
@@ -25,6 +26,7 @@
 
 #include "lvgl.h"
 
+#include "about.h"
 #include "background.h"
 #include "backlight.h"
 #include "icons.h"
@@ -833,12 +835,25 @@ static void poweroff_cb(lv_event_t *e)
         actions.poweroff();
 }
 
-static lv_obj_t *hold_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb)
+/* Regulatory & licenses の画面のボタンの見た目（押したときに暗くする） */
+static void about_button_style(lv_obj_t *b)
+{
+    press_look(b, LV_STATE_PRESSED);
+}
+
+static void about_cb(lv_event_t *e)
+{
+    (void)e;
+    about_open();
+}
+
+/* System タブの右の列のボタン。trigger は LV_EVENT_LONG_PRESSED（押し続けると動く）か LV_EVENT_CLICKED */
+static lv_obj_t *column_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb, lv_event_code_t trigger)
 {
     lv_obj_t *b = lv_button_create(parent);
     lv_obj_set_width(b, LV_PCT(100));
     lv_obj_set_flex_grow(b, 1);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_add_event_cb(b, cb, trigger, NULL);
     press_look(b, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, label);
@@ -978,13 +993,15 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_size(cpu_chart, 0, 0, LV_PART_INDICATOR);
     cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
 
-    /* 押し続けると動くボタン */
+    /* 押し続けると動くボタン（UF2、電源）と、技適・ライセンスの画面を開くボタン */
     lv_obj_t *btns = plain_box(*panel);
     lv_obj_set_size(btns, 320, LV_PCT(100));
     lv_obj_set_flex_flow(btns, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(btns, 16, 0);
-    hold_button(btns, LV_SYMBOL_DOWNLOAD "  RP2040 UF2 (hold)", uf2_cb);
-    hold_button(btns, LV_SYMBOL_POWER "  Power off (hold)", poweroff_cb);
+    column_button(btns, LV_SYMBOL_DOWNLOAD "  RP2040 UF2 (hold)", uf2_cb, LV_EVENT_LONG_PRESSED);
+    column_button(btns, LV_SYMBOL_POWER "  Power off (hold)", poweroff_cb, LV_EVENT_LONG_PRESSED);
+    /* 技適の表示とライセンス（about.h）。叩けば開く（System タブを開いてから 1 回） */
+    column_button(btns, LV_SYMBOL_FILE "  Regulatory & licenses", about_cb, LV_EVENT_CLICKED);
 }
 
 /* ---- タブの切り替え ---- */
@@ -1100,10 +1117,10 @@ static void input_timer_cb(lv_timer_t *t)
         wait_release = true;
     }
     /* 選ぶ画面（Weather の場所、News のジャンル）や「PC につないで」のお知らせが出ている間は、
-     * それを LVGL のクリックで操作する。下に隠れたタッチキーや帯が押されないよう、指を渡さない。
+     * それを LVGL のクリックで操作する（Regulatory & licenses の画面も同じ）。下に隠れたタッチキーや帯が押されないよう、指を渡さない。
      * 閉じたあとは、叩いた指が離れるまで待つ */
     static bool was_picking;
-    if (widgets_picker_open() || (pc_notice && !lv_obj_is_hidden(pc_notice))) {
+    if (widgets_picker_open() || about_is_open() || (pc_notice && !lv_obj_is_hidden(pc_notice))) {
         if (!was_picking) {
             release_all_keys();
             widgets_release();
@@ -1174,7 +1191,15 @@ void ui_create(const ui_actions_t *a)
     lv_obj_set_size(btn_row, 520, 110);
     lv_obj_set_flex_flow(btn_row, LV_FLEX_FLOW_COLUMN);
     action_button(btn_row, "> _  Open console", console_cb);
+    /* PC がないときも、技適の表示とライセンスを開けるように */
+    lv_obj_t *about_btn = lv_button_create(pc_notice);
+    lv_obj_add_event_cb(about_btn, about_cb, LV_EVENT_CLICKED, NULL);
+    press_look(about_btn, LV_STATE_PRESSED);
+    lv_obj_t *about_label = lv_label_create(about_btn);
+    lv_label_set_text(about_label, LV_SYMBOL_FILE "  Regulatory & licenses");
     lv_obj_set_hidden(pc_notice, true);
+
+    about_create(about_button_style);
 
     /* 背景の画像（画面の一番奥）。見た目の設定に合わせて出す */
     background_create(scr, actions.background_png);

@@ -64,6 +64,8 @@ IPEX-1 のアンテナ端子は、右の辺の上寄り（下の辺から 17.225
 
 ## giteki-020-260249/ — CM0 の技適（工事設計認証）
 
+2026-12-03 に検索し直し、下の表と同じ内容を確かめた（直接の URL は 403 になることがある。[一覧の検索](https://www.tele.soumu.go.jp/giteki/SearchServlet?pageID=jk01&NUM=020-260249&RAD=00-00-00-00&TEC=1&TEC=2&TEC=3&TEC=4&TEC=5&TEC=6&TEC=7&DC=0&SK=1&SC=1) から番号を開く）。型式の正式な表記は「Raspberry Pi Compute Module 0 又は Raspberry Pi Compute Module Zero」。
+
 出典: [総務省 電波利用ポータル 工事設計認証番号 020-260249](https://www.tele.soumu.go.jp/giteki/SearchServlet?pageID=jg01_01&PC=020&TC=N&PK=1&FN=261019N020&SN=%E8%AA%8D%E8%A8%BC&LN=34&R1=*****&R2=*****)
 
 | 項目 | 内容 |

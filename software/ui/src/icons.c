@@ -188,6 +188,81 @@ const lv_image_dsc_t *icon_weather(icon_weather_t kind, int size)
     return render(icon, size);
 }
 
+/* ---- 技適マーク（特定無線設備の技術基準適合証明等に関する規則の様式第 7 号） ----
+ *
+ * 様式の図は、長さ A のます目の上に描いてある（e-Gov の添付の図 2FH00000086344.pdf）。図から読んだ寸法
+ * （ます目の左上を原点、右・下が正、単位は A）：
+ *   円：中心 (4, 4)、外の半径 3.0、線の幅 0.4（内の半径 2.6）
+ *   右の切れ目：円は、右下の切れた端（Y = 5.0 の水平な切り口）から、右の斜めの棒の上の辺までがない
+ *   斜めの棒（稲妻の形）：幅 0.4 の帯 2 本。左の帯は円の左から X = 4.2 まで、右の帯は X = 3.8 から円の
+ *     右の外周まで。X 3.8〜4.2 の段で 2 本がつながる（Z の字）。右の帯は左の帯を 0.9 下げたもの。傾きは図から読んで約 0.23（X が 1 増えると Y が 0.23 上がる）
+ *   横棒 2 本：X 2.4〜5.6、Y 4.2〜4.7 と 5.0〜5.5（幅 0.5、間 0.3）
+ *   縦棒：X 3.7〜4.3（幅 0.6）、下の横棒から Y 6.3 まで
+ * 傾きと、斜めの帯の位置（0.9 下げる、左の帯の上の辺が X = 4 で Y 2.68）は、図の寸法の書き込みがなく、ます目
+ * から読んだ値。外形（6A × 6A）の中で描く */
+#define GITEKI_MAX   192
+#define GITEKI_SLOPE 0.23f
+
+static float giteki_band_top(float X, bool right)
+{
+    return 2.68f + GITEKI_SLOPE * (4.0f - X) + (right ? 0.9f : 0.0f);
+}
+
+static bool in_giteki(float x, float y)
+{
+    float X = 1.0f + x * 6.0f, Y = 1.0f + y * 6.0f;    /* 6A 四方の外形 → ます目の座標 */
+    float dx = X - 4.0f, dy = Y - 4.0f, r2 = dx * dx + dy * dy;
+    if (r2 > 3.0f * 3.0f)
+        return false;
+    float top_r = giteki_band_top(X, true);
+    /* 円の線（右の切れ目を除く） */
+    if (r2 >= 2.6f * 2.6f && !(X > 4.0f && Y > top_r && Y < 5.0f))
+        return true;
+    /* 斜めの帯（幅 0.4） */
+    float top_l = giteki_band_top(X, false);
+    if (X <= 4.2f && Y >= top_l && Y <= top_l + 0.4f)
+        return true;
+    if (X >= 3.8f && Y >= top_r && Y <= top_r + 0.4f)
+        return true;
+    if (X >= 3.8f && X <= 4.2f && Y >= top_l && Y <= top_r + 0.4f)   /* 2 本の帯をつなぐ段（Z の字） */
+        return true;
+    /* 横棒 2 本と縦棒 */
+    if (X >= 2.4f && X <= 5.6f && ((Y >= 4.2f && Y <= 4.7f) || (Y >= 5.0f && Y <= 5.5f)))
+        return true;
+    if (X >= 3.7f && X <= 4.3f && Y >= 5.5f && Y <= 6.3f)
+        return true;
+    return false;
+}
+
+static uint8_t giteki_px[GITEKI_MAX * GITEKI_MAX];
+static lv_image_dsc_t giteki_dsc;
+
+const lv_image_dsc_t *icon_giteki(int size)
+{
+    if (size > GITEKI_MAX)
+        size = GITEKI_MAX;
+    if (giteki_dsc.header.w == (uint32_t)size)
+        return &giteki_dsc;
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int hits = 0;
+            for (int sy = 0; sy < SUB; sy++)
+                for (int sx = 0; sx < SUB; sx++)
+                    hits += in_giteki((x + (sx + 0.5f) / SUB) / size, (y + (sy + 0.5f) / SUB) / size);
+            giteki_px[y * size + x] = (uint8_t)(hits * 255 / (SUB * SUB));
+        }
+    }
+    memset(&giteki_dsc, 0, sizeof giteki_dsc);
+    giteki_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    giteki_dsc.header.cf = LV_COLOR_FORMAT_A8;
+    giteki_dsc.header.w = (uint32_t)size;
+    giteki_dsc.header.h = (uint32_t)size;
+    giteki_dsc.header.stride = (uint32_t)size;
+    giteki_dsc.data_size = (uint32_t)(size * size);
+    giteki_dsc.data = giteki_px;
+    return &giteki_dsc;
+}
+
 icon_weather_t icon_weather_from_wmo(int code)
 {
     if (code <= 0)

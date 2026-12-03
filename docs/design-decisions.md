@@ -236,6 +236,19 @@ CM0 の電源が切れているときは、どのピンにも外部から電圧�
     - 仕組み：systemd のテンプレートのユニット `skjar-ui@.service` が tty1 を `getty@tty1` と取り合う（`Conflicts=`）。UI が終わると `getty@tty1` を立ち上げる。電源を入れたときは `skjar-ui@boot`、`skjar` は `skjar-ui@manual` を立ち上げる（[software/os/](../software/os/)）。
     - 物理キーの組み合わせでのモードの切り替えは作らない（UI とコンソールのどちらからでも切り替えられるため）。
   - **Pad：** 下の面をすべて使う（高さ 400 px）。横は広いので、パッドの右に、スクロールの帯（1 本指で縦になぞる）と L / M / R のボタンを、それぞれ 1 キー分の幅で置く。
+- **技適の表示とライセンスの表示**（2026-12-03。[software/ui/src/about.c](../software/ui/src/about.c)）：System タブの右下の「Regulatory & licenses」を叩くと、全画面で出す。左に技適、右にライセンスと出典の一覧（項目を選ぶと原文）。「PC につないで」のお知らせにも同じボタンを置き、PC がなくても開けるようにした。
+  - **技適は画面に出す（電磁的表示）。** CM0 の技適（工事設計認証 020-260249。[5.4](#54-アンテナ)）は CM0 の基板にあり、ケースの中で見えない。組み込んだ製品は、組み込んだ無線設備の表示を確かめたうえで、同じ表示を製品に付けられる（電波法 第 38 条の 7 第 2 項）。付け方の 1 つが、製品に電磁的に記録し、「特定の操作」で製品の映像面に「直ちに明瞭な状態で」出す方法（特定無線設備の技術基準適合証明等に関する規則 第 20 条第 2 項第 2 号。技術基準適合証明の第 8 条と同じ文言）。根拠は [e-Gov の規則](https://laws.e-gov.go.jp/law/356M50001000037)（令和 8 年 10 月 1 日施行の版）と、総務省 電波利用ポータルの[技適マークの表示の方法](https://www.tele.soumu.go.jp/j/sys/equ/tech/gitekimark/index.htm)。
+  - **表示までの操作：** 条文の要件は「特定の操作」「直ちに明瞭な状態で」だけで、何回の操作以内という数値の決まりは、規則・様式・電波利用ポータルに見つからなかった（告示も e-Gov の検索で見つからなかった）。System タブを開いて 1 回叩く（ヘッダーのタブから 2 回、USER3 キーからなら 1 回 ＋ 1 回）で、待ち時間なく出す。
+  - **マークの形：** 様式第 7 号の図（e-Gov の添付 `2FH00000086344.pdf`。長さ A のます目に描いてある）から寸法を読み、起動時に形の式で描く（`icons.c` の `icon_giteki`。画像のファイルは持たない）。円は直径 6A・線幅 0.4A、横棒 2 本（0.5A、間 0.3A）、縦棒 0.6A。斜めの帯の傾き（約 0.23）とずれ（約 0.9A）は図に寸法がなく、ます目から読んだ値。大きさは「表示を容易に識別することができるもの」とだけ決まっていて（平成 31 年に「直径 3 mm 以上」から改正）、168 px（約 19 mm）にした。色は「適宜」なので、地の色に左右されないよう白い板に黒で描く。
+  - **番号の書き方：** マークの右に、四角で囲んだ R と番号（`R 020-260249`）を横に並べる（様式第 7 号の本文は「記号 R 及び工事設計認証番号を付加」。並べ方の決まりはなく、総務省の資料の例が横並び）。番号は 1 文字も変えない。
+  - **組み込んだ CM0 の個体に技適の表示があることと、アンテナが認証の対象のもの（ED-ANT-C、HD0110-WIFI-ANT V2.0）であることを、現物で確かめた（2026-12-03）。** そのため `about.c` の `GITEKI_CONFIRMED` は 1 で、画面に「PROVISIONAL」は出さない。CM0 の仕入れ先やアンテナを替えたときは、確かめ直すまで 0 にして「PROVISIONAL」を出す。
+  - **規則 第 20 条第 3 項：** 電磁的に表示したことと、出し方（System → Regulatory & licenses）を、添付の書類などで明らかにする。製品に付ける説明書に書く（[open-items.md](open-items.md)）。
+  - **ライセンスの表示：** 各ライセンスの原文の条件で分けた（調べたのは 2026-12-03）。
+    - **画面に出すのが条件のもの：** Open-Meteo の天気（データは CC BY 4.0。[licence](https://open-meteo.com/en/licence) は、データを出す所のそばに出典を出すよう求めている）。天気のウィジェットの右端に「Weather data by Open-Meteo.com」と出す。BBC の RSS を出すときも、見出しのそばに「BBC News」を出す決まり（[BBC の利用規約](https://www.bbc.co.uk/usingthebbc/terms-of-use) の 15 章）。こちらはまだ出していない（[open-items.md](open-items.md)）。
+    - **添付の文書かファイルでよいもの**（画面は必須ではないが、同じ画面に出す）：LVGL（MIT。[LICENCE.txt](https://github.com/lvgl/lvgl/blob/v9.6.0/LICENCE.txt)）、Montserrat と Font Awesome（LVGL に組み込みのフォントと LV_SYMBOL の元。SIL OFL 1.1。配る複製ごとに著作権表示と OFL の全文が要る。LVGL のフォントの `.c` には表示がないので、こちらで出す）、Tiny TTF（stb_truetype の改変版の MIT）、Raspberry Pi のブートファームウェア（[LICENCE.broadcom](https://github.com/raspberrypi/firmware/blob/master/boot/LICENCE.broadcom)。著作権表示と免責文を文書などに）、SKJAR 自身（MIT の全文、CERN-OHL-S-2.0 の Source Location の URL）。原文は `software/ui/tools/make_licenses.py` が LVGL のフォルダなどから読んで `src/licenses.inc` にする（UI のフォントは ASCII だけなので、引用符は ASCII に置き換える）。
+    - **OS の中のファイルで足りるもの：** Raspberry Pi OS の各パッケージは `/usr/share/doc/<package>/copyright` にライセンスを持つ（[Debian Policy 12.5](https://www.debian.org/doc/debian-policy/ch-docs.html)）。画面にはその場所を出す。Linux（GPL-2.0）は画面の表示は義務ではない（第 2 条(c) の起動時の告知は、改変した対話型のプログラムだけ）。ただし、OS のイメージを人に配るなら、ライセンス文の添付と、ソースの添付か 3 年有効の書面の申し出が要る（第 3 条。[open-items.md](open-items.md)）。
+    - **出さなくてよいもの：** lodepng（zlib。製品の文書での謝辞は「推奨だが必須ではない」。一覧には出している）、stb_truetype の元の部分（Unlicense を選べる）、CYW43439 の Wi-Fi / Bluetooth のファームウェア（Cypress / Synaptics の再配布の条件に表示の条項はない）、OS のフォント（IPA ゴシック、Noto Sans CJK）で描いた文字（フォントで作ったものにはライセンスが掛からない。フォントのファイルを OS のイメージに入れて配るときは、パッケージの copyright で写しを添付する）。
+    - **表示では解決しないもの：** NHK の RSS は個人の利用に限られ、プログラムによる再提供も認めていない（[NHK の RSS](https://www.nhk.or.jp/toppage/rss/index.html)）。自分で使う SKJAR ではよいが、人に渡す・売るなら NHK を外すか許諾を取る（[open-items.md](open-items.md)）。Open-Meteo の無料の API も非商用に限られる（[terms](https://open-meteo.com/en/terms)）。
 
 ---
 
@@ -288,6 +301,10 @@ CM0 の電源が切れているときは、どのピンにも外部から電圧�
   - CardputerZero の内蔵品
   - YH2400-5800-SMA-108（Raspberry Pi のロッドアンテナ）
 - **本命：** ED-ANT-C。入手先は確認中。
+- **この番号のまま使う条件**（2026-12-03 に総務省の技適の検索と試験報告書で確かめた。番号、取得者、型式「Raspberry Pi Compute Module 0 又は Raspberry Pi Compute Module Zero」、2.4 GHz 帯のみ、が記録どおり。CM0 の認証はこれだけで、EDATEC 名義や 5 GHz を含むものはない）：
+  - アンテナは試験報告書の Antenna 1 の ED-ANT-C（HD0110-WIFI-ANT V2.0、3.5 dBi）そのものを、延長ケーブルや変換をはさまずに CM0 の IPEX-1 につなぐ。ケーブルを足したり利得が変わったりすると、認証を取り直すことになる（[総務省の技適の FAQ](https://www.tele.soumu.go.jp/j/sys/equ/tech/faq/index.htm) の回答 38・60）。
+  - 組み込んだ製品に同じ表示を付けられるのは、組み込んだ CM0 に表示が付いている（適合表示無線設備である）とき。表示のない個体は、同じ型番でも適合表示無線設備とは見なされない（同 FAQ の回答 20）。
+  - 画面への表示は [4 章](#4-ディスプレイ) の「技適の表示とライセンスの表示」。
 
 ---
 
@@ -384,4 +401,5 @@ CM0 の電源が切れているときは、どのピンにも外部から電圧�
 
 ## 9. 公開
 - **ライセンス：** ハードウェアは CERN-OHL-S-2.0、ソフトウェアは MIT、文書は CC BY-SA 4.0。
+  - 製品の画面（System → Regulatory & licenses）に、SKJAR のライセンスと Source Location（`https://github.com/hringdrifi/skjar`。CERN-OHL-S-2.0 の 4 章）、使っている他者のソフトウェア・フォント・データのライセンスを出す（[4 章](#4-ディスプレイ) の「技適の表示とライセンスの表示」）。
 - **他社の資料：** PDF・図面・3D モデルなどはリポジトリに含めない。出典のリンクと要約だけを [references/README.md](references/README.md) に置く。
