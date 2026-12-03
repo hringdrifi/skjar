@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SKJAR
+Description=SKJAR logo with a boot progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/skjar
+ScriptFile=/usr/share/plymouth/themes/skjar/skjar.script

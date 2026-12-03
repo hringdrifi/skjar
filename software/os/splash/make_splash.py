@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""起動画面（スプラッシュ）の画像を、元の絵（source.jpg、2172 × 724）から作る。
+"""起動画面（スプラッシュ）の画像を、元の絵（source.png、1920 × 480）から作る。
 
-パネル（1920 × 480）に合わせ、元の絵を幅 1920 に縮めて（約 0.88 倍）、上下を切り落として高さを 480 にする。
-元の絵は棒グラフなしの絵（2026-12-03 に差し替えた。前の絵は 1536 × 768 で棒グラフが描いてあり、
-1 倍のまま棒グラフを塗りつぶして使っていたが、塗りつぶした跡がシャットダウンの画面で見えた）。
-ロゴの大きさと位置は、前の絵のときと同じになる。
+元の絵は、パネル（1920 × 480）と同じ大きさの、ロゴ込みの背景。そのまま背景として使う（拡大も縮小もしない）。
+棒グラフは描かれていない（2026-12-03 に差し替えた。前の絵は 1536 × 768 で棒グラフが描いてあり、
+棒グラフを塗りつぶして使っていたが、塗りつぶした跡がシャットダウンの画面で見えた）。
 棒グラフは別の画像（溝と中身）にする。起動の進み具合に合わせて、中身を横に伸ばして溝の上に重ねる
 （Plymouth のテーマ。plymouth/skjar.script）。
+
+out/theme/skjar/（テーマ一式）は Git に入れてある（Pi では git pull して置くだけ）。
+元の絵（source.png）、このスクリプト、plymouth/ のどれかを変えたら、必ずこのスクリプトを実行し直して、
+作り直した out/theme/skjar/ も一緒にコミットする。out/ のほかのファイルは Git に入れない。
 
     python software/os/splash/make_splash.py            # out/ に書く
     python software/os/splash/make_splash.py --progress 0.75   # 見本（preview.png）の進み具合
 
 出力（out/）：
-    background.png  1920 × 480。ロゴ込みの背景
+    background.png  1920 × 480。ロゴ込みの背景（source.png と同じ絵）
     track.png       棒グラフの溝（半透明の白）
     fill.png        棒グラフの中身（水色 → 紫。先が白く光る）。表示するときに横に伸ばす
     glow.png        中身のにじみ（fill.png をぼかしたもの。左右上下に GLOW px の余白付き）
@@ -30,19 +33,15 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 480
 
-LOGO_TOP = 253                 # 元の絵の中の、ロゴの上端（source.jpg を調べた値。ロゴは x 751〜1393、y 253〜399）
-LOGO_Y = 137                   # パネルでのロゴの上端（前の絵のときと同じ高さ）
-BAR = (712, 329, 496, 15)      # パネルでの棒グラフの溝（x、y、幅、高さ）。左右は中央、ロゴの下端の 62 px 下
+# 棒グラフの溝（x、y、幅、高さ）。左右は中央、ロゴ（source.png の x 664〜1231、y 137〜266）の下端の 62 px 下
+BAR = (712, 329, 496, 15)
 GLOW = 24                      # にじみの広がり
 
 
 def background(src):
-    """幅を W に合わせて縮め、ロゴの上端が LOGO_Y に来るように上下を切り落とす"""
-    k = W / src.width
-    im = src.resize((W, round(src.height * k)), Image.LANCZOS)
-    top = round(LOGO_TOP * k) - LOGO_Y
-    assert 0 <= top and top + H <= im.height, "the source is too short for this crop"
-    return im.crop((0, top, W, top + H)), BAR
+    """元の絵をそのまま背景にする。パネルと同じ大きさでなければ止める"""
+    assert src.size == (W, H), f"source.png must be {W} x {H}, not {src.size}"
+    return src, BAR
 
 
 def fill_image(w, h):
@@ -94,7 +93,8 @@ def theme(out, bg, bar, track, fill, glow, rot):
         im.transpose(turn).save(os.path.join(d, f"p-{name}.png"))  # 縦長の画面（パネル）用
     with open(os.path.join(HERE, "plymouth", "skjar.script"), encoding="utf-8") as f:
         body = f.read()
-    consts = (f"IMG_W = {W};\nIMG_H = {H};\nBAR_X = {x};\nBAR_Y = {y};\nBAR_W = {w};\nBAR_H = {h};\n"
+    consts = ("# make_splash.py が作ったファイル。直すのは plymouth/skjar.script と make_splash.py。\n"
+              f"IMG_W = {W};\nIMG_H = {H};\nBAR_X = {x};\nBAR_Y = {y};\nBAR_W = {w};\nBAR_H = {h};\n"
               f"GLOW = {GLOW};\nROT = {rot};\n\n")
     with open(os.path.join(d, "skjar.script"), "w", encoding="utf-8", newline="\n") as f:
         f.write(consts + body)
@@ -114,7 +114,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
-    src = Image.open(os.path.join(HERE, "source.jpg")).convert("RGB")
+    src = Image.open(os.path.join(HERE, "source.png")).convert("RGB")
     bg, bar = background(src)
     x, y, w, h = bar
     track = Image.new("RGBA", (w, h), (0, 0, 0, 0))
