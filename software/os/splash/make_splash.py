@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""起動画面（スプラッシュ）の画像を、元の絵（source.jpg、1536 × 768）から作る。
+"""起動画面（スプラッシュ）の画像を、元の絵（source.jpg、2172 × 724）から作る。
 
-パネル（1920 × 480）に合わせ、元の絵を拡大も縮小もせずに使う（2026-11-17 に 1 倍に決めた）：
-上下を切り落として高さを 480 にし、足りない左右は絵の端の色を引き延ばしてぼかす。
-絵に描かれていた棒グラフは消し、棒グラフは別の画像（溝と中身）にする。起動の進み具合に合わせて、
-中身を横に伸ばして溝の上に重ねる（Plymouth のテーマで使う予定）。
+パネル（1920 × 480）に合わせ、元の絵を幅 1920 に縮めて（約 0.88 倍）、上下を切り落として高さを 480 にする。
+元の絵は棒グラフなしの絵（2026-12-03 に差し替えた。前の絵は 1536 × 768 で棒グラフが描いてあり、
+1 倍のまま棒グラフを塗りつぶして使っていたが、塗りつぶした跡がシャットダウンの画面で見えた）。
+ロゴの大きさと位置は、前の絵のときと同じになる。
+棒グラフは別の画像（溝と中身）にする。起動の進み具合に合わせて、中身を横に伸ばして溝の上に重ねる
+（Plymouth のテーマ。plymouth/skjar.script）。
 
     python software/os/splash/make_splash.py            # out/ に書く
     python software/os/splash/make_splash.py --progress 0.75   # 見本（preview.png）の進み具合
@@ -16,6 +18,8 @@
     glow.png        中身のにじみ（fill.png をぼかしたもの。左右上下に GLOW px の余白付き）
     bar.txt         溝の位置と大きさ（x、y、幅、高さ、GLOW）
     preview.png     進み具合を入れた見本
+    theme/skjar/    Plymouth のテーマ一式（plymouth/ のスクリプトと、横長用 l-*.png、縦長用 p-*.png）。
+                    Pi の /usr/share/plymouth/themes/skjar/ に置く（試し方は software/os/devboard.md の 7）
 """
 
 import argparse
@@ -26,48 +30,19 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 480
 
-# 元の絵の中の位置（source.jpg を調べた値）
-LOGO_TOP, BAR_BOTTOM = 279, 486          # ロゴの上端と、棒グラフの下端
-BAR_X0, BAR_X1, BAR_CY = 520, 1016, 478.5  # 棒グラフの左右の端と、中心の高さ
-ERASE = (498, 459, 1038, 498)            # 棒グラフを消す範囲（左、上、右、下）
-BAR_R = 7                                # 棒グラフの太さの半分（角の丸み）
-GLOW = 24                                # にじみの広がり
-
-
-def erase_bar(im):
-    """描かれていた棒グラフを、すぐ上とすぐ下の色を混ぜて塗りつぶす"""
-    px = im.load()
-    x0, y0, x1, y1 = ERASE
-    for x in range(x0, x1):
-        a, b = px[x, y0], px[x, y1]
-        for y in range(y0 + 1, y1):
-            t = (y - y0) / (y1 - y0)
-            px[x, y] = tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3))
+LOGO_TOP = 253                 # 元の絵の中の、ロゴの上端（source.jpg を調べた値。ロゴは x 751〜1393、y 253〜399）
+LOGO_Y = 137                   # パネルでのロゴの上端（前の絵のときと同じ高さ）
+BAR = (712, 329, 496, 15)      # パネルでの棒グラフの溝（x、y、幅、高さ）。左右は中央、ロゴの下端の 62 px 下
+GLOW = 24                      # にじみの広がり
 
 
 def background(src):
-    im = src.copy()
-    erase_bar(im)
-    sw = im.width
-    top = int(round((LOGO_TOP + BAR_BOTTOM) / 2 - H / 2))
-    mid = im.crop((0, top, sw, top + H))
-    off = (W - sw) // 2
-    edge = 80
-    left = mid.crop((0, 0, 40, H)).resize((off + edge, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
-    right = mid.crop((sw - 40, 0, sw, H)).resize((W - off - sw + edge, H), Image.BILINEAR)
-    right = right.filter(ImageFilter.GaussianBlur(30))
-    bg = Image.new("RGB", (W, H))
-    bg.paste(left, (0, 0))
-    bg.paste(right, (off + sw - edge, 0))
-    mask = Image.new("L", (sw, H), 255)
-    d = ImageDraw.Draw(mask)
-    for i in range(edge):
-        v = int(255 * i / edge)
-        d.line((i, 0, i, H - 1), fill=v)
-        d.line((sw - 1 - i, 0, sw - 1 - i, H - 1), fill=v)
-    bg.paste(mid, (off, 0), mask)
-    bar = (off + BAR_X0, int(BAR_CY) - top - BAR_R, BAR_X1 - BAR_X0, 2 * BAR_R + 1)
-    return bg, bar
+    """幅を W に合わせて縮め、ロゴの上端が LOGO_Y に来るように上下を切り落とす"""
+    k = W / src.width
+    im = src.resize((W, round(src.height * k)), Image.LANCZOS)
+    top = round(LOGO_TOP * k) - LOGO_Y
+    assert 0 <= top and top + H <= im.height, "the source is too short for this crop"
+    return im.crop((0, top, W, top + H)), BAR
 
 
 def fill_image(w, h):
@@ -106,10 +81,36 @@ def preview(bg, bar, fill, glow, track, p):
     return f.convert("RGB")
 
 
+def theme(out, bg, bar, track, fill, glow, rot):
+    """Plymouth のテーマのフォルダ（out/theme/skjar/）を作る。Pi の /usr/share/plymouth/themes/skjar/ に置く"""
+    x, y, w, h = bar
+    d = os.path.join(out, "theme", "skjar")
+    os.makedirs(d, exist_ok=True)
+    # にじみは見本と同じく 2 回重ねた濃さにしておく（スクリプトでは 1 枚で済む）
+    glow2 = Image.alpha_composite(glow, glow)
+    turn = Image.Transpose.ROTATE_90 if rot == 90 else Image.Transpose.ROTATE_270
+    for name, im in (("background", bg), ("track", track), ("fill", fill), ("glow", glow2)):
+        im.save(os.path.join(d, f"l-{name}.png"))                  # 横長の画面用
+        im.transpose(turn).save(os.path.join(d, f"p-{name}.png"))  # 縦長の画面（パネル）用
+    with open(os.path.join(HERE, "plymouth", "skjar.script"), encoding="utf-8") as f:
+        body = f.read()
+    consts = (f"IMG_W = {W};\nIMG_H = {H};\nBAR_X = {x};\nBAR_Y = {y};\nBAR_W = {w};\nBAR_H = {h};\n"
+              f"GLOW = {GLOW};\nROT = {rot};\n\n")
+    with open(os.path.join(d, "skjar.script"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(consts + body)
+    with open(os.path.join(HERE, "plymouth", "skjar.plymouth"), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(d, "skjar.plymouth"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return d
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=os.path.join(HERE, "out"))
     ap.add_argument("--progress", type=float, default=0.75, help="preview.png の進み具合（0〜1）")
+    ap.add_argument("--rotate", type=int, choices=(90, 270), default=90,
+                    help="縦長のパネル用の画像の回し方。90 は反時計回り（fbcon=rotate:3 と同じ）、270 は時計回り")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
@@ -128,7 +129,9 @@ def main():
     with open(os.path.join(args.out, "bar.txt"), "w") as f:
         f.write(f"x={x}\ny={y}\nwidth={w}\nheight={h}\nglow={GLOW}\n")
     preview(bg, bar, fill, glow, track, args.progress).save(os.path.join(args.out, "preview.png"))
+    d = theme(args.out, bg, bar, track, fill, glow, args.rotate)
     print(f"wrote {args.out} (bar at {x},{y} {w}x{h})")
+    print(f"wrote {d} (Plymouth theme, portrait images turned {args.rotate})")
 
 
 if __name__ == "__main__":

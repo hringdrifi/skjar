@@ -1,0 +1,97 @@
+# SKJÁR の起動画面（Plymouth の script プラグイン）。
+#
+# make_splash.py が、このファイルの前に定数（IMG_W、IMG_H、BAR_X、BAR_Y、BAR_W、BAR_H、GLOW、ROT）を
+# 付けて、テーマのフォルダ（out/theme/skjar/）に書く。定数は横長（1920 × 480）の絵の中の位置。
+#
+# 画面が縦長（パネルの 480 × 1920）なら、あらかじめ回しておいた画像（p-*.png）を使う。
+# 横長（HDMI のモニターや、Plymouth がパネルの向きを自分で直すとき）なら、回していない画像（l-*.png）。
+# ROT は縦長のときの回し方：90 は反時計回り（fbcon=rotate:3 と同じ向き）、270 は時計回り。
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+portrait = screen_h > screen_w;
+if (portrait) {
+    prefix = "p-";
+} else {
+    prefix = "l-";
+}
+
+bg.image = Image(prefix + "background.png");
+off_x = Math.Int((screen_w - bg.image.GetWidth()) / 2);
+off_y = Math.Int((screen_h - bg.image.GetHeight()) / 2);
+bg.sprite = Sprite(bg.image);
+bg.sprite.SetPosition(off_x, off_y, 0);
+
+# 横長の絵の中の四角（x、y、幅 w、高さ h）の、画面での左上の位置
+fun place_x(x, y, w, h) {
+    if (!portrait) {
+        return off_x + x;
+    }
+    if (ROT == 90) {
+        return off_x + y;
+    }
+    return off_x + IMG_H - y - h;
+}
+
+fun place_y(x, y, w, h) {
+    if (!portrait) {
+        return off_y + y;
+    }
+    if (ROT == 90) {
+        return off_y + IMG_W - x - w;
+    }
+    return off_y + x;
+}
+
+# 棒グラフは起動のときだけ（シャットダウンなどでは、ロゴだけ）
+show_bar = Plymouth.GetMode() == "boot";
+
+if (show_bar) {
+    track.image = Image(prefix + "track.png");
+    track.sprite = Sprite(track.image);
+    track.sprite.SetPosition(place_x(BAR_X, BAR_Y, BAR_W, BAR_H), place_y(BAR_X, BAR_Y, BAR_W, BAR_H), 1);
+
+    fill.image = Image(prefix + "fill.png");
+    glow.image = Image(prefix + "glow.png");
+    glow.sprite = Sprite();
+    fill.sprite = Sprite();
+}
+
+bar_len = 0;    # いま表示している中身の長さ（px）。戻らないようにする
+
+fun draw_bar(progress) {
+    len = Math.Int(BAR_W * progress);
+    if (len < BAR_H) {
+        len = BAR_H;
+    }
+    if (len > BAR_W) {
+        len = BAR_W;
+    }
+    if (len > global.bar_len) {
+        global.bar_len = len;
+        # 中身は溝の左端（横長で見たとき）から伸びる
+        if (portrait) {
+            f = fill.image.Scale(BAR_H, len);
+            g = glow.image.Scale(BAR_H + 2 * GLOW, len + 2 * GLOW);
+        } else {
+            f = fill.image.Scale(len, BAR_H);
+            g = glow.image.Scale(len + 2 * GLOW, BAR_H + 2 * GLOW);
+        }
+        fill.sprite.SetImage(f);
+        fill.sprite.SetPosition(place_x(BAR_X, BAR_Y, len, BAR_H), place_y(BAR_X, BAR_Y, len, BAR_H), 3);
+        glow.sprite.SetImage(g);
+        glow.sprite.SetPosition(place_x(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW),
+                                place_y(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW), 2);
+    }
+}
+
+fun on_progress(duration, progress) {
+    if (show_bar) {
+        draw_bar(progress);
+    }
+}
+
+Plymouth.SetBootProgressFunction(on_progress);

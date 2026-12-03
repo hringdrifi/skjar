@@ -182,3 +182,45 @@ sudo systemctl daemon-reexec
 `skjar-ui@boot` は、Pico の USB が PC につながっていなければ（`USB,0`）、UI を出さずにコンソールへ行く。そのときはコンソールで `skjar` と打つ。キーをどこへ送るか（PC か Pi か）は RP2040 が決める（[docs/protocol.md](../../docs/protocol.md) の 2.6）。UI が出ていて PC がつながっていれば PC、UI を閉じたら Pi のコンソール。
 
 `skjar-watchdog.conf` は、カーネルや systemd が固まったときに SoC の watchdog で再起動させる。`ls /dev/watchdog` があれば効く（Raspberry Pi OS は初期状態で有効）。
+
+## 7. 起動画面（Plymouth）を試す（任意）
+
+[splash/](splash/) の絵を、Plymouth のテーマにして起動中に出す。ロゴと、起動の進み具合の棒グラフ。2026-12-02、4B とパネルで確かめた：ロゴが正しい向き（`--rotate 90` のまま）で出て、棒グラフが伸び、UI に切り替わるときの黒い画面は一瞬。電源を入れてからロゴが出るまでは黒いまま（カーネルがパネルのドライバを読み込むまでは、何も描けない）。
+
+PC（Windows）でテーマを作り、Pi に送る（画像は Git に入れていないので、PC で作る）：
+
+```sh
+python software/os/splash/make_splash.py
+scp -r software/os/splash/out/theme/skjar <ユーザー>@skjar-4b.local:skjar-theme
+scp software/os/splash/plymouth/skjar-ui-splash.conf <ユーザー>@skjar-4b.local:
+```
+
+Pi で、Plymouth を入れてテーマを置く（`-R` が initramfs を作り直す）：
+
+```sh
+sudo apt install -y plymouth plymouth-themes
+sudo rm -rf /usr/share/plymouth/themes/skjar
+sudo cp -r ~/skjar-theme /usr/share/plymouth/themes/skjar
+sudo chmod 755 /usr/share/plymouth/themes/skjar
+sudo plymouth-set-default-theme -R skjar
+```
+
+`cmdline.txt` の行の最後に足す（スプラッシュを出し、カーネルの文字・ロゴ・カーソルを消す）。虹色の画面も消す：
+
+```sh
+sudo sed -i '1 s/$/ quiet splash plymouth.ignore-serial-consoles logo.nologo vt.global_cursor_default=0/' /boot/firmware/cmdline.txt
+echo disable_splash=1 | sudo tee -a /boot/firmware/config.txt
+```
+
+UI を電源投入で出しているなら（6 章）、UI の直前に Plymouth を終わらせる（理由は [splash/plymouth/skjar-ui-splash.conf](splash/plymouth/skjar-ui-splash.conf) の先頭）：
+
+```sh
+sudo install -D -m 644 ~/skjar-ui-splash.conf /etc/systemd/system/skjar-ui@.service.d/splash.conf
+sudo systemctl daemon-reload
+```
+
+`sudo reboot` で確かめる。
+
+- 絵が逆さまなら、PC で `python software/os/splash/make_splash.py --rotate 270` で作り直し、送り直して `sudo plymouth-set-default-theme -R skjar`
+- 棒グラフの進み方は、前の起動にかかった時間（`/var/lib/plymouth/boot-duration`）から決まるので、2 回目の起動から合う
+- やめるとき：`cmdline.txt` から `splash` を消す（`sudo sed -i 's/ splash / /' /boot/firmware/cmdline.txt`）
