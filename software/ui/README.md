@@ -17,6 +17,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | トラックパッド（Pad）：1 本指で移動・叩いてクリック・叩いてすぐ動かしてドラッグ、2 本指でスクロール・叩いて右クリック、3 本指で叩いて中クリック、スクロールの帯、L / M / R ボタン | 実装した。UART の `PTR` / `WHEEL` で RP2040 に送る。実機（Linux）ではタッチパネルの evdev からマルチタッチを読む。実機のパネルでは未確認 |
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | サイバーデッキモードへ（System の Open console で UI を閉じる。コンソールで `skjar` と打つと戻る）、CPU のグラフ、RP2040 の UF2、電源を切る（System） | 実装した。UF2 と電源は長押し |
+| 技適の表示とライセンス（System の「Regulatory & licenses」と、「PC につないで」のお知らせのボタン）：内蔵の CM0 の技適マーク・記号 R・番号（電磁的表示）と、ライセンス・出典の一覧と原文。天気のウィジェットに Open-Meteo の出典 | 実装した（[src/about.c](src/about.c)。[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。Windows の窓で、開く・閉じる・項目を選ぶを確かめた。技適は CM0 の個体の表示とアンテナを現物で確かめた（2026-12-03）ので、「PROVISIONAL」は出さない |
 | PC につないでいないとき（RP2040 から `USB,0`）に「Connect SKJAR to a PC」と Open console のボタンを重ねて出す。`--start boot` では、PC がなければ UI を出さずにコンソールへ | 実装した。標準入力の `USB,0` / `USB,1` で確かめた |
 | RP2040 との UART（[docs/protocol.md](../../docs/protocol.md) の 1 章。形式は案） | 実装した。RP2040 側も [firmware/rp2040/](../../firmware/rp2040/) にある |
 | 確認したこと | Windows の窓で起動し、画面とボタンが動く。レイヤーの切り替え、USER キーでタブを開く、`ACT` で戻るを、標準入力から確かめた。テスト 3 つは Windows で通る。aarch64 Linux 向け（fbdev）はコンパイルとリンクまで。実機と、Linux の SDL の窓はまだ |
@@ -35,7 +36,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/settings.c](src/settings.c) | 設定（元のタブに戻るか）の保存 |
 | [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
-| [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気）を、起動時に描く |
+| [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気、技適マーク）を、起動時に描く |
 | [src/link.c](src/link.c) | RP2040 との UART のやり取り |
 | [src/serial_port.c](src/serial_port.c) | UART の線（Linux の tty、Windows の COM ポート） |
 | [src/platform.c](src/platform.c) | 時刻と待ち（Linux と Windows） |
@@ -44,6 +45,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/backlight.c](src/backlight.c) | `/sys/class/backlight` の明るさ |
 | [src/sysinfo.c](src/sysinfo.c) | CPU・メモリ・温度 |
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
+| [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
 | [src/widgets.c](src/widgets.c) | Widget strip（スワイプでの切り替え、ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） |
 | [lv_conf.h](lv_conf.h) | LVGL の設定 |
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
@@ -55,6 +57,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [tools/make_demo.py](tools/make_demo.py) と [tools/demo/](tools/demo/) | デモ動画を撮る（台本、見本の設定・ニュース・天気） |
 | [tools/fetch_weather.py](tools/fetch_weather.py) | 天気を Open-Meteo から取ってきて `weather.txt` にする（Python の標準ライブラリだけ） |
 | [tools/build_windows.py](tools/build_windows.py) | Windows 向けのビルド（zig を使う） |
+| [tools/make_licenses.py](tools/make_licenses.py) | LVGL・フォントなどのライセンスの原文を `src/licenses.inc` にする（LVGL の版を上げたら走らせ直す） |
 
 ## ビルド
 

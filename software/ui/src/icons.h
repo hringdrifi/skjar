@@ -31,6 +31,9 @@ const lv_image_dsc_t *icon_weather(icon_weather_t kind, int size);
 /* WMO の天気のコード（Open-Meteo の weather_code）から、アイコンの種類 */
 icon_weather_t icon_weather_from_wmo(int code);
 
+/* 技適マーク（様式第 7 号の図形。記号 R と番号は含まない）。size は外形の 1 辺の px（最大 192） */
+const lv_image_dsc_t *icon_giteki(int size);
+
 /* アイコンの画像を作る。色は color（文字の色に合わせる） */
 lv_obj_t *icon_create(lv_obj_t *parent, const lv_image_dsc_t *icon, lv_color_t color);
 
