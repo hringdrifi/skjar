@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Crispy Doom の src/i_video.c に、SKJÁR のパネル用の 90° 回転を足す（個人用。Git には入れない）。
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Crispy Doom の src/i_video.c に、SKJÁR のパネル用の 90° 回転を足す（build.sh が呼ぶ）。
 
     python3 crispy_rotate.py <crispy-doom>/src/i_video.c
 
