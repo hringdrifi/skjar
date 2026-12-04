@@ -62,6 +62,10 @@ add_executable(skjar-ui
 if(NOT MSVC)
     target_compile_options(skjar-ui PRIVATE -Wall -Wextra)
 endif()
+if(SKJAR_UI_BACKEND STREQUAL "fbdev")
+    # 実機：DRM / KMS のページフリップ（カーネルのヘッダだけを使う。libdrm は要らない）
+    target_sources(skjar-ui PRIVATE src/display_drm.c)
+endif()
 target_link_libraries(skjar-ui PRIVATE lvgl::lvgl)
 if(NOT WIN32)
     target_link_libraries(skjar-ui PRIVATE m)
