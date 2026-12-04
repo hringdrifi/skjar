@@ -21,11 +21,16 @@
 #define CARET_W         4
 #define REFRESH_MS      100     /* 打っている間、残り時間と WPM を描き直す間隔 */
 #define TIMES           4
+#define SECONDS_MAX     120     /* いちばん長い回の秒数（1 秒ごとの記録の数） */
+#define GRAPH_AXIS_W    64      /* グラフの左：目盛りの数字 */
+#define GRAPH_LEGEND_W  150     /* グラフの右：線の説明 */
+#define GRAPH_PAD       10      /* グラフの端の点が切れないように */
 
 #define COLOR_TYPED     lv_color_white()
 #define COLOR_AHEAD     lv_palette_main(LV_PALETTE_GREY)
 #define COLOR_ACCENT    lv_palette_main(LV_PALETTE_ORANGE)
 #define COLOR_BUTTON    lv_palette_darken(LV_PALETTE_GREY, 3)
+#define COLOR_WRONG     lv_color_hex(0xFF5252)
 #define WRONG_HEX       "FF5252"
 
 static const int durations[TIMES] = { 15, 30, 60, 120 };
@@ -42,6 +47,15 @@ static uint32_t last_refresh_ms;
 static uint32_t clock_skip_ms;      /* 確認用：時計を先へ進めたぶん（practice_demo_key の finish） */
 
 static lv_obj_t *lbl_typed, *lbl_ahead, *lbl_time, *lbl_status, *caret, *time_selector;
+
+/* 1 秒ごとの記録（終わったあとのグラフ用）。k 番目は、打ち始めて k 秒から k+1 秒まで */
+static uint8_t sec_keys[SECONDS_MAX];       /* その 1 秒に打った文字の数（間違いも含む） */
+static uint8_t sec_wrong[SECONDS_MAX];      /* その 1 秒に間違えた打鍵の数 */
+static int16_t sec_wpm[SECONDS_MAX];        /* その 1 秒が終わったときの WPM（始めからの平均） */
+static int sec_count;                       /* 終わった秒の数 */
+
+static lv_obj_t *tape, *graph, *chart, *chart_wrong, *lbl_axis_top, *lbl_axis_mid;
+static lv_chart_series_t *ser_wpm, *ser_raw, *ser_wrong;
 
 static uint32_t now_ms(void)
 {
@@ -99,9 +113,31 @@ static uint32_t new_seed(void)
 static void restart(void)
 {
     typetest_reset(&test, durations[duration_index], new_seed());
+    memset(sec_keys, 0, sizeof sec_keys);
+    memset(sec_wrong, 0, sizeof sec_wrong);
+    memset(sec_wpm, 0, sizeof sec_wpm);
+    sec_count = 0;
     result_shown = false;
     new_best = false;
     dirty = true;
+}
+
+/* 終わった秒の WPM を記録する。まとめて何秒か過ぎていたら（確認用に時計を進めたとき）、そのぶんも埋める */
+static void sample_seconds(void)
+{
+    if (!test.started)
+        return;
+    typetest_result_t r;
+    typetest_result(&test, now_ms(), &r);
+    int done = r.elapsed_ms / 1000;
+    if (test.finished && r.elapsed_ms % 1000)
+        done++;     /* 文章を打ち切って、秒の途中で終わった */
+    if (done > SECONDS_MAX)
+        done = SECONDS_MAX;
+    for (; sec_count < done; sec_count++) {
+        int s = sec_count + 1;
+        sec_wpm[sec_count] = (int16_t)((r.correct * 12 + s / 2) / s);
+    }
 }
 
 /* 終わった：最高の WPM を覚える。でたらめに叩いた回が残らないよう、正確さが 80% 以上のときだけ */
@@ -145,7 +181,17 @@ static void on_key(uint32_t key)
         typetest_backspace(&test);
         dirty = true;
     } else {
-        typetest_char(&test, (char)key, now_ms());
+        uint32_t now = now_ms();
+        int keys = test.keystrokes, wrong = test.wrong_keystrokes;
+        typetest_char(&test, (char)key, now);
+        if (test.keystrokes > keys) {
+            uint32_t s = (now - test.start_ms) / 1000u;
+            if (s < SECONDS_MAX) {
+                sec_keys[s]++;
+                if (test.wrong_keystrokes > wrong)
+                    sec_wrong[s]++;
+            }
+        }
         dirty = true;
     }
 }
@@ -184,6 +230,45 @@ static void draw_ahead(void)
     lv_label_set_text(lbl_ahead, buf);
 }
 
+/* 終わったあとのグラフ：横が時間（1 秒ごと）、縦が速さ。
+ *   WPM   ：始めからの平均（結果の WPM は、この線の右の端）
+ *   raw   ：その前後 3 秒に打った文字の数から出した速さ（間違いも含む。1 秒ずつだと上下が激しいのでならす）
+ *   赤い点：間違えた秒 */
+static void draw_graph(void)
+{
+    static int32_t wpm[SECONDS_MAX], raw[SECONDS_MAX], wrong[SECONDS_MAX];
+    int n = sec_count < 2 ? 2 : sec_count;      /* 線を引くには 2 点いる */
+    int top = 0;
+    for (int k = 0; k < n; k++) {
+        int keys = 0, span = 0;
+        for (int j = k - 1; j <= k + 1; j++) {
+            if (j >= 0 && j < n) {
+                keys += sec_keys[j];
+                span++;
+            }
+        }
+        wpm[k] = sec_wpm[k < sec_count ? k : 0];
+        raw[k] = (keys * 12 + span / 2) / span;
+        wrong[k] = sec_wrong[k] ? 0 : LV_CHART_POINT_NONE;
+        if (wpm[k] > top)
+            top = wpm[k];
+        if (raw[k] > top)
+            top = raw[k];
+    }
+    top = (top / 20 + 1) * 20;      /* 横の線（4 等分）が 5 の倍数になるように */
+
+    lv_chart_set_point_count(chart, (uint32_t)n);
+    lv_chart_set_axis_range(chart, LV_CHART_AXIS_PRIMARY_Y, 0, top);
+    lv_chart_set_series_values(chart, ser_raw, raw, (size_t)n);
+    lv_chart_set_series_values(chart, ser_wpm, wpm, (size_t)n);
+    lv_chart_refresh(chart);
+    lv_chart_set_point_count(chart_wrong, (uint32_t)n);
+    lv_chart_set_series_values(chart_wrong, ser_wrong, wrong, (size_t)n);
+    lv_chart_refresh(chart_wrong);
+    lv_label_set_text_fmt(lbl_axis_top, "%d", top);
+    lv_label_set_text_fmt(lbl_axis_mid, "%d", top / 2);
+}
+
 static void draw(void)
 {
     uint32_t now = now_ms();
@@ -197,6 +282,12 @@ static void draw(void)
     lv_label_set_text_fmt(lbl_time, "%d:%02d", left_s / 60, left_s % 60);
     lv_obj_set_style_text_color(lbl_time, test.started && !test.finished ? COLOR_ACCENT : COLOR_AHEAD, 0);
     lv_obj_set_style_bg_color(caret, test.finished ? COLOR_AHEAD : COLOR_ACCENT, 0);
+
+    /* 終わったら、文章の帯の場所にグラフを出す */
+    if (test.finished)
+        draw_graph();
+    lv_obj_set_hidden(tape, test.finished);
+    lv_obj_set_hidden(graph, !test.finished);
 
     int best = best_wpm[duration_index];
     if (test.finished) {
@@ -272,6 +363,83 @@ static lv_obj_t *tape_half(lv_obj_t *tape, int32_t x, int32_t w)
     return o;
 }
 
+static lv_obj_t *panel(lv_obj_t *screen)
+{
+    lv_obj_t *o = lv_obj_create(screen);
+    lv_obj_set_pos(o, MARGIN, TAPE_Y);
+    lv_obj_set_size(o, SCREEN_W - 2 * MARGIN, TAPE_H);
+    lv_obj_set_scrollable(o, false);
+    lv_obj_set_style_pad_all(o, 0, 0);
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_radius(o, 16, 0);
+    lv_obj_set_style_bg_color(o, lv_palette_darken(LV_PALETTE_GREY, 4), 0);
+    lv_obj_set_style_clip_corner(o, true, 0);
+    return o;
+}
+
+static lv_obj_t *graph_label(int32_t x, int32_t y, lv_align_t align, lv_color_t color, const char *text)
+{
+    lv_obj_t *l = lv_label_create(graph);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(l, color, 0);
+    lv_label_set_text(l, text);
+    lv_obj_align(l, align, x, y);
+    return l;
+}
+
+static lv_obj_t *graph_chart(bool lines)
+{
+    lv_obj_t *c = lv_chart_create(graph);
+    lv_obj_set_pos(c, GRAPH_AXIS_W, 0);
+    lv_obj_set_size(c, SCREEN_W - 2 * MARGIN - GRAPH_AXIS_W - GRAPH_LEGEND_W, TAPE_H);
+    lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(c, 0, 0);
+    lv_obj_set_style_pad_all(c, GRAPH_PAD, 0);
+    lv_obj_set_clickable(c, false);
+    lv_chart_set_type(c, LV_CHART_TYPE_LINE);
+    if (lines) {
+        lv_chart_set_div_line_count(c, 5, 0);
+        lv_obj_set_style_line_color(c, lv_palette_darken(LV_PALETTE_GREY, 3), 0);
+        lv_obj_set_style_line_width(c, 3, LV_PART_ITEMS);
+        lv_obj_set_style_size(c, 0, 0, LV_PART_INDICATOR);
+    } else {
+        /* 点だけ（線は引かない） */
+        lv_chart_set_div_line_count(c, 0, 0);
+        lv_obj_set_style_line_width(c, 0, LV_PART_ITEMS);
+        lv_obj_set_style_size(c, 12, 12, LV_PART_INDICATOR);
+        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_PART_INDICATOR);
+    }
+    return c;
+}
+
+/* 終わったあとのグラフ（始めは隠しておく）。文章の帯と同じ場所、同じ大きさ */
+static void graph_create(lv_obj_t *screen)
+{
+    graph = panel(screen);
+    lv_obj_set_hidden(graph, true);
+
+    chart = graph_chart(true);
+    ser_raw = lv_chart_add_series(chart, COLOR_AHEAD, LV_CHART_AXIS_PRIMARY_Y);
+    ser_wpm = lv_chart_add_series(chart, COLOR_ACCENT, LV_CHART_AXIS_PRIMARY_Y);
+    /* 間違えた秒の点は、同じ大きさのグラフを重ねて描く（いちばん下の線の上に並ぶ） */
+    chart_wrong = graph_chart(false);
+    lv_chart_set_axis_range(chart_wrong, LV_CHART_AXIS_PRIMARY_Y, 0, 10);
+    ser_wrong = lv_chart_add_series(chart_wrong, COLOR_WRONG, LV_CHART_AXIS_PRIMARY_Y);
+
+    /* 左：目盛り（上の端、真ん中、0） */
+    const int32_t right = -(SCREEN_W - 2 * MARGIN - GRAPH_AXIS_W) - 4;
+    lbl_axis_top = graph_label(right, GRAPH_PAD - 4, LV_ALIGN_TOP_RIGHT, COLOR_AHEAD, "");
+    lbl_axis_mid = graph_label(right, 0, LV_ALIGN_RIGHT_MID, COLOR_AHEAD, "");
+    graph_label(right, -(GRAPH_PAD - 4), LV_ALIGN_BOTTOM_RIGHT, COLOR_AHEAD, "0");
+
+    /* 右：線の説明 */
+    const int32_t legend_x = SCREEN_W - 2 * MARGIN - GRAPH_LEGEND_W + 28;
+    graph_label(legend_x, -44, LV_ALIGN_LEFT_MID, COLOR_ACCENT, "WPM");
+    graph_label(legend_x, 0, LV_ALIGN_LEFT_MID, COLOR_AHEAD, "raw");
+    graph_label(legend_x, 44, LV_ALIGN_LEFT_MID, COLOR_WRONG, "errors");
+}
+
 void practice_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void))
 {
     quit_cb = quit;
@@ -302,15 +470,8 @@ void practice_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void)
     top_button(screen, SCREEN_W - MARGIN - 200, 200, LV_SYMBOL_CLOSE "  Quit", quit_button_cb);
 
     /* 文章の帯 */
-    lv_obj_t *tape = lv_obj_create(screen);
-    lv_obj_set_pos(tape, MARGIN, TAPE_Y);
-    lv_obj_set_size(tape, SCREEN_W - 2 * MARGIN, TAPE_H);
-    lv_obj_set_scrollable(tape, false);
-    lv_obj_set_style_pad_all(tape, 0, 0);
-    lv_obj_set_style_border_width(tape, 0, 0);
-    lv_obj_set_style_radius(tape, 16, 0);
-    lv_obj_set_style_bg_color(tape, lv_palette_darken(LV_PALETTE_GREY, 4), 0);
-    lv_obj_set_style_clip_corner(tape, true, 0);
+    tape = panel(screen);
+    graph_create(screen);
 
     const int32_t half = (SCREEN_W - 2 * MARGIN) / 2;
     lv_obj_t *left = tape_half(tape, 0, half - CARET_W / 2);
@@ -362,15 +523,25 @@ void practice_demo_key(const char *what)
         on_key(KEYS_BACKSPACE);
     } else if (strcmp(what, "new") == 0) {
         on_key(KEYS_ENTER);
+    } else if (strcmp(what, "left") == 0) {
+        on_key(KEYS_LEFT);
+    } else if (strcmp(what, "right") == 0) {
+        on_key(KEYS_RIGHT);
     } else if (strcmp(what, "finish") == 0) {
         clock_skip_ms += (uint32_t)typetest_time_left_ms(&test, now_ms());
     }
+}
+
+char practice_demo_next_char(void)
+{
+    return test.pos < test.len ? test.text[test.pos] : 0;
 }
 
 void practice_poll(void)
 {
     keys_source_poll();
     typetest_tick(&test, now_ms());
+    sample_seconds();
     if (test.finished && !result_shown)
         finished();
     bool running = test.started && !test.finished;

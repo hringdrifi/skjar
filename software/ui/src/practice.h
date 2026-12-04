@@ -23,8 +23,11 @@ void practice_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void)
 /* 定期的に呼ぶ（10 ms ごとくらい） */
 void practice_poll(void);
 
-/* 確認用（type_main.c の --snapshot）：キーを打ったことにする。"next" は次の文字を正しく、"miss" は
- * 間違えて打つ。"bs" は Backspace、"new" は Enter（新しい文章）、"finish" は時間切れまで時計を進める */
+/* 確認用と録画（type_main.c の --snapshot と --record）：キーを打ったことにする。"next" は次の文字を
+ * 正しく、"miss" は間違えて打つ。"bs" は Backspace、"new" は Enter（新しい文章）、"left" / "right" は
+ * ← →（時間を選ぶ）、"finish" は時間切れまで時計を進める */
 void practice_demo_key(const char *what);
+/* 録画から：次に打つ文字（文章を打ち切っていれば 0） */
+char practice_demo_next_char(void);
 
 #endif /* SKJAR_PRACTICE_H */

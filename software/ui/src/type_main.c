@@ -11,6 +11,12 @@
  *
  * 使い方：skjar-type [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]
  *                    [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]
+ *                    [--record <mp4>]
+ *
+ * --record：紹介の動画用。決まった打ち方（15 秒の回を 1 つ、間違いと打ち直しを少し）で自分を動かし、
+ *   画面（1920 × 480）を 1 コマずつ ffmpeg に渡して動画にする（skjar-ui の recorder.c と同じやり方。
+ *   時計は録画の中だけで進めるので、何度撮っても同じ長さになる）。レンダリングにはめ込むのは
+ *   tools/make_type_demo.py。
  */
 #include <signal.h>
 #include <stdio.h>
@@ -21,10 +27,14 @@
 #include <direct.h>
 #define MKDIR(p) _mkdir(p)
 #define SEP "\\"
+#define POPEN(c) _popen((c), "wb")
+#define PCLOSE(p) _pclose(p)
 #else
 #include <sys/stat.h>
 #define MKDIR(p) mkdir((p), 0755)
 #define SEP "/"
+#define POPEN(c) popen((c), "w")
+#define PCLOSE(p) pclose(p)
 #endif
 
 #if defined(SKJAR_UI_FBDEV)
@@ -54,6 +64,7 @@ typedef struct {
     const char *config_path;    /* 時間と最高の記録のファイル。NULL なら skjar-ui の設定と同じフォルダの type.conf */
     const char *snapshot;       /* 確認用：少し打った画面を BMP に書いて終わる */
     int finished;               /* --snapshot で、時間切れの結果の画面を書く */
+    const char *record;         /* 紹介の動画用：決まった打ち方で動かして、画面を動画にして終わる */
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -74,7 +85,8 @@ static void usage(const char *argv0)
 {
     fprintf(stderr,
             "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]\n"
-            "          [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]\n", argv0);
+            "          [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]\n"
+            "          [--record <mp4>]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -96,6 +108,7 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--config") == 0 && v) { opt.config_path = v; i++; }
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
         else if (strcmp(a, "--finished") == 0) { opt.finished = 1; }
+        else if (strcmp(a, "--record") == 0 && v) { opt.record = v; i++; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -310,6 +323,96 @@ static int run_snapshot(void)
     return write_snapshot(opt.snapshot);
 }
 
+/* ---- 紹介の動画用：決まった打ち方で動かして、画面を動画にする ---- */
+
+#define RECORD_FPS      30
+#define RECORD_LEAD_MS  1800    /* 打ち始めるまで */
+#define RECORD_RUN_MS   15000   /* 15 秒の回 */
+#define RECORD_TAIL_MS  4500    /* 結果を見せる時間 */
+
+static uint32_t record_clock_ms;
+
+static uint32_t record_tick(void)
+{
+    return record_clock_ms;
+}
+
+/* 次の 1 打までの間（ms）。約 75 WPM（1 打 160 ms）を中心に、決まった乱数で揺らす。
+ * 単語の頭（空白の次）は少し長く */
+static uint32_t record_gap(uint32_t *rng, bool word_start)
+{
+    *rng = *rng * 1664525u + 1013904223u;
+    uint32_t jitter = (*rng >> 16) % 110;     /* 0〜109 */
+    return 105 + jitter + (word_start ? 70 : 0);
+}
+
+static int run_record(void)
+{
+    char cmd[900];
+    snprintf(cmd, sizeof cmd,
+             "ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgr0 -s %dx%d -r %d -i - "
+             "-c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -movflags +faststart \"%s\"",
+             SCREEN_W, SCREEN_H, RECORD_FPS, opt.record);
+    FILE *pipe = POPEN(cmd);
+    if (!pipe) {
+        fprintf(stderr, "record: cannot start ffmpeg\n");
+        return 1;
+    }
+
+    lv_tick_set_cb(record_tick);
+    practice_demo_key("left");      /* 初期値の 30 秒から、15 秒の回に */
+
+    const uint32_t end_ms = RECORD_LEAD_MS + RECORD_RUN_MS + RECORD_TAIL_MS;
+    const uint32_t frames = end_ms * RECORD_FPS / 1000u;
+    uint32_t rng = 20261204u;
+    uint32_t next_key_ms = RECORD_LEAD_MS;
+    int typed = 0;
+    int fix = 0;                    /* 間違えたあと：1 なら次は Backspace、2 なら打ち直し */
+    int result = 0;
+    for (uint32_t f = 0; f < frames && !result; f++) {
+        record_clock_ms = f * 1000u / RECORD_FPS;
+        while (next_key_ms <= record_clock_ms && record_clock_ms < RECORD_LEAD_MS + RECORD_RUN_MS + 200) {
+            char next = practice_demo_next_char();
+            if (fix == 1) {
+                practice_demo_key("bs");
+                fix = 2;
+            } else if (typed == 23 || typed == 61) {
+                practice_demo_key("miss");      /* 2 回、間違えてすぐ直す */
+                fix = 1;
+                typed++;
+            } else if (typed == 44) {
+                practice_demo_key("miss");      /* 1 回は、直さずに進む */
+                typed++;
+            } else {
+                practice_demo_key("next");
+                fix = 0;
+                typed++;
+            }
+            /* 間違いに気づくまでは少し間が空く */
+            next_key_ms += fix == 1 ? 330 : record_gap(&rng, next == ' ');
+        }
+        practice_poll();
+        lv_timer_handler();
+
+        lv_draw_buf_t *shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_XRGB8888);
+        if (!shot) {
+            fprintf(stderr, "record: snapshot failed at frame %u\n", (unsigned)f);
+            result = 1;
+            break;
+        }
+        for (int y = 0; y < SCREEN_H; y++)
+            fwrite(shot->data + (size_t)y * shot->header.stride, 1, SCREEN_W * 4, pipe);
+        lv_draw_buf_destroy(shot);
+    }
+    if (PCLOSE(pipe) != 0) {
+        fprintf(stderr, "record: ffmpeg failed\n");
+        result = 1;
+    }
+    if (!result)
+        fprintf(stderr, "record: wrote %s (%.1f s)\n", opt.record, end_ms / 1000.0);
+    return result;
+}
+
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
@@ -330,12 +433,14 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    /* 確認用の画面の写しでは、記録のファイルを読み書きしない */
-    practice_create(lv_screen_active(), opt.snapshot ? NULL : config_file(), request_quit);
+    /* 確認用の画面の写しと録画では、記録のファイルを読み書きしない */
+    practice_create(lv_screen_active(), opt.snapshot || opt.record ? NULL : config_file(), request_quit);
 
     int result = 0;
     if (opt.snapshot) {
         result = run_snapshot();
+    } else if (opt.record) {
+        result = run_record();
     } else {
         lv_timer_create(poll_cb, 10, NULL);
         /* 窓を閉じると表示がなくなる（Windows のドライバ） */
