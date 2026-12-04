@@ -3,7 +3,8 @@
  * （サイバーデッキモード）から起動し、画面いっぱいに出す。Esc か Quit のボタンで終わり、コンソールに戻る。
  *
  * コンソールでは物理キーが CM0 に届いている（HID over I²C）ので、RP2040 とのやり取り（UART）は使わない。
- * 画面の中身は practice.c、採点は typetest.c、キーは keys_source.c。
+ * 画面の中身は practice.c、採点は typetest.c、キーは keys_source.c（software/ui/src/ にあり、タッチ UI と
+ * 共有する platform.c、settings.c と同じく、当面そこから使う）。
  *
  * 実機（fbdev）：skjar-ui と同じく /dev/fb0 に描き、90° 回して 1920 × 480 の横長で使う。skjar-ui が
  *   出ている間は起動しない（同じ画面に 2 つ描かないよう、フレームバッファのロックを skjar-ui と取り合う）。
@@ -13,7 +14,7 @@
  *                    [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]
  *                    [--record <mp4>]
  *
- * --record：紹介の動画用。決まった打ち方（15 秒の回を 1 つ、間違いと打ち直しを少し）で自分を動かし、
+ * --record：紹介の動画用。決まった打ち方（30 秒の回を 1 つ、間違いと打ち直しを少し）で自分を動かし、
  *   画面（1920 × 480）を 1 コマずつ ffmpeg に渡して動画にする（skjar-ui の recorder.c と同じやり方。
  *   時計は録画の中だけで進めるので、何度撮っても同じ長さになる）。レンダリングにはめ込むのは
  *   tools/make_type_demo.py。
@@ -327,7 +328,7 @@ static int run_snapshot(void)
 
 #define RECORD_FPS      30
 #define RECORD_LEAD_MS  1800    /* 打ち始めるまで */
-#define RECORD_RUN_MS   15000   /* 15 秒の回 */
+#define RECORD_RUN_MS   30000   /* 30 秒の回（初期値。行が何度か折り返すところまで見せる） */
 #define RECORD_TAIL_MS  4500    /* 結果を見せる時間 */
 
 static uint32_t record_clock_ms;
@@ -360,7 +361,6 @@ static int run_record(void)
     }
 
     lv_tick_set_cb(record_tick);
-    practice_demo_key("left");      /* 初期値の 30 秒から、15 秒の回に */
 
     const uint32_t end_ms = RECORD_LEAD_MS + RECORD_RUN_MS + RECORD_TAIL_MS;
     const uint32_t frames = end_ms * RECORD_FPS / 1000u;
@@ -376,12 +376,12 @@ static int run_record(void)
             if (fix == 1) {
                 practice_demo_key("bs");
                 fix = 2;
-            } else if (typed == 23 || typed == 61) {
-                practice_demo_key("miss");      /* 2 回、間違えてすぐ直す */
+            } else if (typed == 23 || typed == 61 || typed == 131) {
+                practice_demo_key("miss");      /* 3 回、間違えてすぐ直す */
                 fix = 1;
                 typed++;
-            } else if (typed == 44) {
-                practice_demo_key("miss");      /* 1 回は、直さずに進む */
+            } else if (typed == 44 || typed == 100) {
+                practice_demo_key("miss");      /* 2 回は、直さずに進む */
                 typed++;
             } else {
                 practice_demo_key("next");

@@ -14,11 +14,16 @@
 #define MARGIN          24
 #define TOP_Y           20
 #define TOP_H           76
-#define TAPE_Y          140
-#define TAPE_H          160
-#define TAPE_BACK       56      /* 線の左に出す、打った文字の数（はみ出したぶんは切れる） */
-#define TAPE_AHEAD      72      /* 線の右に出す、これから打つ文字の数 */
-#define CARET_W         4
+#define TAPE_Y          112     /* 文章（終わったらグラフ）の枠。3 行（150 px）の上下に余白を取る */
+#define TAPE_H          222
+#define TEXT_W          1400    /* 文章の 1 行の幅（これを超える単語は次の行へ） */
+#define TEXT_X          ((SCREEN_W - 2 * MARGIN - TEXT_W) / 2)
+#define ROWS            3       /* 一度に見える行の数 */
+#define ROW_H           50
+#define ROW_Y           ((TAPE_H - ROWS * ROW_H) / 2)
+#define LINES_MAX       256     /* 4096 文字を 1 行 16 文字に折っても足りる */
+#define LINE_CHARS_MAX  160     /* 1 行の文字の数の上の限り（描くときのバッファ用） */
+#define TEXT_FONT       (&lv_font_montserrat_40)
 #define REFRESH_MS      100     /* 打っている間、残り時間と WPM を描き直す間隔 */
 #define TIMES           4
 #define SECONDS_MAX     120     /* いちばん長い回の秒数（1 秒ごとの記録の数） */
@@ -46,7 +51,11 @@ static bool new_best;
 static uint32_t last_refresh_ms;
 static uint32_t clock_skip_ms;      /* 確認用：時計を先へ進めたぶん（practice_demo_key の finish） */
 
-static lv_obj_t *lbl_typed, *lbl_ahead, *lbl_time, *lbl_status, *caret, *time_selector;
+static lv_obj_t *lbl_row[ROWS], *lbl_rest, *lbl_time, *lbl_status, *caret, *time_selector;
+
+/* 文章を行に折ったもの。k 行目は line_start[k] から line_start[k + 1] の手前まで */
+static int16_t line_start[LINES_MAX + 1];
+static int line_count;
 
 /* 1 秒ごとの記録（終わったあとのグラフ用）。k 番目は、打ち始めて k 秒から k+1 秒まで */
 static uint8_t sec_keys[SECONDS_MAX];       /* その 1 秒に打った文字の数（間違いも含む） */
@@ -110,9 +119,43 @@ static uint32_t new_seed(void)
     return (uint32_t)time(NULL) * 2654435761u ^ lv_tick_get() ^ (++n << 16);
 }
 
+/* 文章の from から to の手前までの幅（px）。字の間の詰め（カーニング）は、次の字まで見て合わせる */
+static int32_t text_width(int from, int to)
+{
+    int32_t w = 0;
+    for (int i = from; i < to; i++)
+        w += lv_font_get_glyph_width(TEXT_FONT, (uint32_t)test.text[i],
+                                     i + 1 < test.len ? (uint32_t)test.text[i + 1] : 0);
+    return w;
+}
+
+/* 文章を行に折る（単語の途中では折らない）。行の終わりの空白はその行に入れる：空白を打つと次の行に移る */
+static void layout_lines(void)
+{
+    int start = 0, break_at = 0;
+    int32_t w = 0;
+    line_count = 0;
+    line_start[0] = 0;
+    for (int i = 0; i < test.len; i++) {
+        char c = test.text[i];
+        w += lv_font_get_glyph_width(TEXT_FONT, (uint32_t)c, i + 1 < test.len ? (uint32_t)test.text[i + 1] : 0);
+        bool full = w > TEXT_W || i - start >= LINE_CHARS_MAX - 1;
+        if (c != ' ' && full && break_at > start && line_count < LINES_MAX - 1) {
+            line_start[++line_count] = (int16_t)break_at;
+            start = break_at;
+            i = start - 1;      /* 次の行に送った単語を、行の頭から測り直す */
+            w = 0;
+        } else if (c == ' ') {
+            break_at = i + 1;
+        }
+    }
+    line_start[++line_count] = (int16_t)test.len;
+}
+
 static void restart(void)
 {
     typetest_reset(&test, durations[duration_index], new_seed());
+    layout_lines();
     memset(sec_keys, 0, sizeof sec_keys);
     memset(sec_wrong, 0, sizeof sec_wrong);
     memset(sec_wpm, 0, sizeof sec_wpm);
@@ -196,38 +239,58 @@ static void on_key(uint32_t key)
     }
 }
 
-/* 線の左：打った文字。合っていれば白、間違いは赤で「打つはずだった文字」を出す（空白は _）。
+/* 文章の from から to の手前までを、ラベルに出す。打った文字は、合っていれば白、間違いは赤で
+ * 「打つはずだった文字」を出す（空白は _）。まだ打っていない文字は、ラベルの色（灰色）のまま。
  * ラベルの色の指定（#RRGGBB 文字#）を使う。文章は小文字と空白だけなので、# は出てこない */
-static void draw_typed(void)
+static void draw_span(lv_obj_t *label, int from, int to)
 {
-    char buf[TAPE_BACK * 12 + 1];
+    char buf[LINE_CHARS_MAX * 12 + 1];
     size_t n = 0;
-    int from = test.pos > TAPE_BACK ? test.pos - TAPE_BACK : 0;
-    bool in_wrong = false;
-    for (int i = from; i < test.pos; i++) {
-        bool wrong = test.mark[i] == TYPETEST_WRONG;
-        if (wrong && !in_wrong)
-            n += (size_t)snprintf(buf + n, sizeof buf - n, "#" WRONG_HEX " ");
-        else if (!wrong && in_wrong)
-            buf[n++] = '#';
-        in_wrong = wrong;
-        buf[n++] = (wrong && test.text[i] == ' ') ? '_' : test.text[i];
+    int in = TYPETEST_UNTYPED;      /* いま開いている色 */
+    for (int i = from; i < to && i - from < LINE_CHARS_MAX; i++) {
+        int mark = test.mark[i];
+        if (mark != in) {
+            if (in != TYPETEST_UNTYPED)
+                buf[n++] = '#';
+            if (mark != TYPETEST_UNTYPED)
+                n += (size_t)snprintf(buf + n, sizeof buf - n, "#%s ", mark == TYPETEST_WRONG ? WRONG_HEX : "FFFFFF");
+            in = mark;
+        }
+        buf[n++] = (mark == TYPETEST_WRONG && test.text[i] == ' ') ? '_' : test.text[i];
     }
-    if (in_wrong)
+    if (in != TYPETEST_UNTYPED)
         buf[n++] = '#';
     buf[n] = '\0';
-    lv_label_set_text(lbl_typed, buf);
+    lv_label_set_text(label, buf);
 }
 
-static void draw_ahead(void)
+/* 文章：ワープロのように、左から右へ打ち、行の終わりで次の行に移る。見えるのは 3 行で、打っている行の
+ * 1 つ前の行から（1 行目を打っている間だけ、打っている行がいちばん上）。
+ * 打っている行は、打ったところまでと、その先を別のラベルにする。1 つのラベルで色を替えると、
+ * 替え目で字の間の詰めが変わり、打つたびに先の文字が 1〜2 px 揺れる */
+static void draw_text(void)
 {
-    char buf[TAPE_AHEAD + 1];
-    int n = test.len - test.pos;
-    if (n > TAPE_AHEAD)
-        n = TAPE_AHEAD;
-    memcpy(buf, test.text + test.pos, (size_t)n);
-    buf[n] = '\0';
-    lv_label_set_text(lbl_ahead, buf);
+    int cur = 0;
+    while (cur + 1 < line_count && test.pos >= line_start[cur + 1])
+        cur++;
+    int first = cur > 0 ? cur - 1 : 0;
+    for (int r = 0; r < ROWS; r++) {
+        int line = first + r;
+        if (line >= line_count)
+            lv_label_set_text(lbl_row[r], "");
+        else
+            draw_span(lbl_row[r], line_start[line], line == cur ? test.pos : line_start[line + 1]);
+    }
+
+    int32_t x = TEXT_X + text_width(line_start[cur], test.pos);
+    int32_t y = ROW_Y + (cur - first) * ROW_H;
+    draw_span(lbl_rest, test.pos, line_start[cur + 1]);
+    lv_obj_set_pos(lbl_rest, x, y);
+
+    /* 打つ位置：次に打つ文字に重ねる四角 */
+    int32_t w = test.pos < test.len ? text_width(test.pos, test.pos + 1) : 0;
+    lv_obj_set_size(caret, w < 16 ? 16 : w, ROW_H - 6);
+    lv_obj_set_pos(caret, x, y + 3);
 }
 
 /* 終わったあとのグラフ：横が時間（1 秒ごと）、縦が速さ。
@@ -275,15 +338,13 @@ static void draw(void)
     typetest_result_t r;
     typetest_result(&test, now, &r);
 
-    draw_typed();
-    draw_ahead();
+    draw_text();
 
     int left_s = (typetest_time_left_ms(&test, now) + 999) / 1000;
     lv_label_set_text_fmt(lbl_time, "%d:%02d", left_s / 60, left_s % 60);
     lv_obj_set_style_text_color(lbl_time, test.started && !test.finished ? COLOR_ACCENT : COLOR_AHEAD, 0);
-    lv_obj_set_style_bg_color(caret, test.finished ? COLOR_AHEAD : COLOR_ACCENT, 0);
 
-    /* 終わったら、文章の帯の場所にグラフを出す */
+    /* 終わったら、文章の場所にグラフを出す */
     if (test.finished)
         draw_graph();
     lv_obj_set_hidden(tape, test.finished);
@@ -352,15 +413,13 @@ static void top_button(lv_obj_t *parent, int32_t x, int32_t w, const char *label
     lv_obj_center(l);
 }
 
-/* 帯の半分。中身（1 行の文字）がはみ出したぶんは、この箱で切れる */
-static lv_obj_t *tape_half(lv_obj_t *tape, int32_t x, int32_t w)
+static lv_obj_t *text_label(void)
 {
-    lv_obj_t *o = lv_obj_create(tape);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_pos(o, x, 0);
-    lv_obj_set_size(o, w, TAPE_H);
-    lv_obj_set_scrollable(o, false);
-    return o;
+    lv_obj_t *l = lv_label_create(tape);
+    lv_label_set_recolor(l, true);
+    lv_obj_set_style_text_font(l, TEXT_FONT, 0);
+    lv_obj_set_style_text_color(l, COLOR_AHEAD, 0);
+    return l;
 }
 
 static lv_obj_t *panel(lv_obj_t *screen)
@@ -413,7 +472,7 @@ static lv_obj_t *graph_chart(bool lines)
     return c;
 }
 
-/* 終わったあとのグラフ（始めは隠しておく）。文章の帯と同じ場所、同じ大きさ */
+/* 終わったあとのグラフ（始めは隠しておく）。文章と同じ場所、同じ大きさ */
 static void graph_create(lv_obj_t *screen)
 {
     graph = panel(screen);
@@ -469,36 +528,27 @@ void practice_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void)
     top_button(screen, SCREEN_W - MARGIN - 200 - 16 - 280, 280, LV_SYMBOL_REFRESH "  New words", restart_cb);
     top_button(screen, SCREEN_W - MARGIN - 200, 200, LV_SYMBOL_CLOSE "  Quit", quit_button_cb);
 
-    /* 文章の帯 */
+    /* 文章 */
     tape = panel(screen);
     graph_create(screen);
 
-    const int32_t half = (SCREEN_W - 2 * MARGIN) / 2;
-    lv_obj_t *left = tape_half(tape, 0, half - CARET_W / 2);
-    lbl_typed = lv_label_create(left);
-    lv_label_set_recolor(lbl_typed, true);
-    lv_obj_set_style_text_font(lbl_typed, &lv_font_montserrat_40, 0);
-    lv_obj_set_style_text_color(lbl_typed, COLOR_TYPED, 0);
-    lv_obj_align(lbl_typed, LV_ALIGN_RIGHT_MID, -2, 0);
-
-    lv_obj_t *right = tape_half(tape, half + CARET_W / 2, half - CARET_W / 2);
-    lbl_ahead = lv_label_create(right);
-    lv_obj_set_style_text_font(lbl_ahead, &lv_font_montserrat_40, 0);
-    lv_obj_set_style_text_color(lbl_ahead, COLOR_AHEAD, 0);
-    lv_obj_align(lbl_ahead, LV_ALIGN_LEFT_MID, 2, 0);
-
-    /* 打つ位置の線（真ん中から動かない） */
+    /* 打つ位置の四角（文字の下に敷くので、ラベルより先に作る） */
     caret = lv_obj_create(tape);
     lv_obj_remove_style_all(caret);
-    lv_obj_set_size(caret, CARET_W, 64);
-    lv_obj_set_style_bg_opa(caret, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(caret, CARET_W / 2, 0);
-    lv_obj_align(caret, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_bg_color(caret, COLOR_ACCENT, 0);
+    lv_obj_set_style_bg_opa(caret, LV_OPA_70, 0);
+    lv_obj_set_style_radius(caret, 3, 0);
+
+    for (int r = 0; r < ROWS; r++) {
+        lbl_row[r] = text_label();
+        lv_obj_set_pos(lbl_row[r], TEXT_X, ROW_Y + r * ROW_H);
+    }
+    lbl_rest = text_label();
 
     /* 下の段：いまの成績（終わったら結果）と、キーの案内 */
     lbl_status = lv_label_create(screen);
     lv_obj_set_style_text_font(lbl_status, &lv_font_montserrat_40, 0);
-    lv_obj_align(lbl_status, LV_ALIGN_TOP_MID, 0, TAPE_Y + TAPE_H + 34);
+    lv_obj_align(lbl_status, LV_ALIGN_TOP_MID, 0, TAPE_Y + TAPE_H + 16);
 
     lv_obj_t *note = lv_label_create(screen);
     lv_obj_set_style_text_font(note, &lv_font_montserrat_14, 0);

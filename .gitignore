@@ -54,6 +54,8 @@ firmware/**/target/
 # タッチ UI のビルド結果と、CMake が取ってくる依存（LVGL）
 software/ui/build*/
 software/ui/.deps/
+# コンソールから起動するアプリの、紹介の動画などの出力
+software/apps/*/build*/
 
 # 隠し機能の動画（作品の著作権のため、リポジトリに入れない）
 *.skm

@@ -2,17 +2,18 @@
 """打鍵練習のアプリ（skjar-type）の紹介の動画を作る：本体のレンダリングの画面に、アプリの画面をはめ込む。
 
     py tools/make_type_demo.py                # build-demo/type_render.mp4 と type_render.webp を作る
-    py tools/make_type_demo.py --glare 1.0    # 画面への映り込みを、レンダリングと同じ強さにする
+                                              # （software/apps/type/ で走らせる）
     py tools/make_type_demo.py --still 9      # 9 秒のところの 1 コマだけ（build-demo/type_render.png）
 
 やること：
-  1. build-windows/skjar-type.exe --record で、アプリの画面（1920 × 480）の動画を撮る
-     （先に py tools/build_windows.py でビルドしておく）
-  2. 1 コマずつ、docs/images/render.png の画面の四隅に合わせて台形に変形し、レンダリングに重ねる
-  3. 本体のまわりを切り出して、mp4 と、README に貼れる動く WebP にする
+  1. software/ui/build-windows/skjar-type.exe --record で、アプリの画面（1920 × 480）の動画を撮る
+     （先に software/ui で py tools/build_windows.py を走らせてビルドしておく）
+  2. 1 コマずつ、レンダリング（docs/images/render_blank.png）の画面の四隅に合わせて台形に変形し、
+     レンダリングに掛け合わせる
+  3. mp4 と、README に貼れる動く WebP にする
 
-レンダリングの画面にはもともと右側に光の映り込みがある。そのまま重ねると右の 3 割ほどの文字が
-読めないので、既定では映り込みを弱めて重ねる（--glare。1.0 でレンダリングと同じ）。
+レンダリングは、画面を真っ白に光らせて撮ったもの。白い画面にアプリの画面を掛け合わせる
+（白 × 画面の色）ので、レンダリングの画面の明るさのむら（端が少し暗い、など）がそのまま残る。
 
 要るもの：ffmpeg（PATH に）、Python の numpy と Pillow。
 出力先の build-demo/ は Git に入れない。
@@ -23,26 +24,24 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
-UI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = os.path.dirname(os.path.dirname(UI))
-RENDER = os.path.join(REPO, "docs", "images", "render.png")
-OUT = os.path.join(UI, "build-demo")
-EXE = os.path.join(UI, "build-windows", "skjar-type.exe")
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # software/apps/type
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(APP)))
+RENDER = os.path.join(REPO, "docs", "images", "render_blank.png")
+OUT = os.path.join(APP, "build-demo")
+EXE = os.path.join(REPO, "software", "ui", "build-windows", "skjar-type.exe")
 
 SCREEN_W, SCREEN_H = 1920, 480
 FPS = 30
 
-# render.png（2048 × 1536）の中の、画面の四隅（左上、右上、右下、左下）。画像から測った
-QUAD = [(486.3, 475.0), (1562.0, 475.0), (1575.6, 676.8), (472.0, 677.0)]
-# 切り出す範囲（左、上、幅、高さ）。本体とそのまわり
-CROP = (320, 330, 1408, 792)
-# 映り込みの縁（斜めの線）が通る点（x, y）を 2 つ。この線より右が明るい
-GLARE_EDGE = ((1394.0, 466.0), (1276.0, 688.0))
-GLARE_EDGE_WIDTH = 11.0     # 縁のぼけ（px）
-GLARE_TOP, GLARE_BOTTOM = 155.0, 141.0   # 足される明るさ（0〜255）。画面の上の端と下の端で
-AMBIENT = 14.0              # 消えている画素でも見える、ガラスの明るさ
+# レンダリング（1920 × 1080）の中の、画面の四隅（左上、右上、右下、左下）。白い画面の縁を、明るさが
+# 半分になるところで 1 列ずつ拾い、4 本の直線に当てはめて交点を出した（当てはめのずれは 0.15 px 以下）
+QUAD = [(305.54, 132.61), (1613.43, 132.61), (1644.29, 431.16), (274.67, 431.19)]
+# 切り出す範囲（左、上、幅、高さ）。いまは全体
+CROP = (0, 0, 1920, 1080)
+WHITE = 240.0               # レンダリングの白い画面のいちばん明るいところ（0〜255）
+AMBIENT = 6.0               # 消えている画素でも見える、ガラスの明るさ
 SUPER = 3                   # 変形はこの倍率で作ってから縮める（文字のぎざぎざを減らす）
 
 
@@ -57,39 +56,41 @@ def homography(src, dst):
 
 
 class Compositor:
-    def __init__(self, glare):
-        base = Image.open(RENDER).convert("RGB")
+    def __init__(self, render):
+        base = Image.open(render).convert("RGB")
         cx, cy, cw, ch = CROP
-        self.base = np.asarray(base.crop((cx, cy, cx + cw, cy + ch)), np.float32)
-        self.size = (cw, ch)
-        # 出力（切り出したあと、SUPER 倍）の座標 → アプリの画面の座標。PIL の PERSPECTIVE はこの向き
-        quad = [((x - cx) * SUPER, (y - cy) * SUPER) for x, y in QUAD]
+        self.out = np.asarray(base.crop((cx, cy, cx + cw, cy + ch))).copy()
+        # 画面を囲む四角（少し広め）。変形と重ねるのは、この中だけ（全体でやると遅い）
+        xs = [x - cx for x, _ in QUAD]
+        ys = [y - cy for _, y in QUAD]
+        self.x0, self.y0 = max(int(min(xs)) - 3, 0), max(int(min(ys)) - 3, 0)
+        x1, y1 = min(int(max(xs)) + 4, cw), min(int(max(ys)) + 4, ch)
+        self.box = (x1 - self.x0, y1 - self.y0)
+        self.base = self.out[self.y0:y1, self.x0:x1].astype(np.float32)
+        # 出力（四角の中、SUPER 倍）の座標 → アプリの画面の座標。PIL の PERSPECTIVE はこの向き
+        quad = [((x - cx - self.x0) * SUPER, (y - cy - self.y0) * SUPER) for x, y in QUAD]
         src = [(0, 0), (SCREEN_W, 0), (SCREEN_W, SCREEN_H), (0, SCREEN_H)]
         self.coeffs = tuple(homography(quad, src).reshape(9)[:8])
-        self.big = (cw * SUPER, ch * SUPER)
+        self.big = (self.box[0] * SUPER, self.box[1] * SUPER)
         mask = Image.new("L", (SCREEN_W, SCREEN_H), 255)
-        self.alpha = self._warp(mask)[..., None] / 255.0
-
-        # 映り込み：斜めの線より右に、明るさを足す
-        ys, xs = np.mgrid[0:ch, 0:cw].astype(np.float32)
-        xs += cx; ys += cy
-        (x0, y0), (x1, y1) = GLARE_EDGE
-        edge_x = x0 + (ys - y0) * (x1 - x0) / (y1 - y0)
-        t = np.clip((xs - edge_x) / GLARE_EDGE_WIDTH + 0.5, 0, 1)
-        t = t * t * (3 - 2 * t)
-        top, bottom = QUAD[0][1], QUAD[2][1]
-        level = GLARE_TOP + (GLARE_BOTTOM - GLARE_TOP) * np.clip((ys - top) / (bottom - top), 0, 1)
-        self.added = (AMBIENT + glare * t * level)[..., None]
+        # 1 px 太らせる：縁の画素に、レンダリングの白い画面が細い線になって残らないように
+        alpha = Image.fromarray(self._warp(mask).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
+        self.alpha = np.asarray(alpha, np.float32)[..., None] / 255.0
+        # 白い画面の明るさ（むら）。画面の中では、これにアプリの画面の色を掛ける
+        self.shade = np.clip(self.base / WHITE, 0, 1)
+        self.size = (cw, ch)
 
     def _warp(self, img):
         big = img.transform(self.big, Image.PERSPECTIVE, self.coeffs, Image.BICUBIC)
-        return np.asarray(big.resize(self.size, Image.LANCZOS), np.float32)
+        return np.asarray(big.resize(self.box, Image.LANCZOS), np.float32)
 
     def frame(self, rgb_bytes):
         screen = Image.frombuffer("RGB", (SCREEN_W, SCREEN_H), rgb_bytes, "raw", "RGB", 0, 1)
-        lit = self._warp(screen) + self.added
-        out = self.alpha * lit + (1 - self.alpha) * self.base
-        return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+        lit = (self._warp(screen) + AMBIENT) * self.shade
+        part = self.alpha * lit + (1 - self.alpha) * self.base
+        bw, bh = self.box
+        self.out[self.y0:self.y0 + bh, self.x0:self.x0 + bw] = np.clip(part + 0.5, 0, 255).astype(np.uint8)
+        return self.out
 
 
 def run(cmd, **kw):
@@ -101,8 +102,7 @@ def run(cmd, **kw):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--glare", type=float, default=0.35,
-                    help="画面への映り込みの強さ（0 = なし、1 = レンダリングと同じ。既定 0.35）")
+    ap.add_argument("--render", default=RENDER, help="画面を白く光らせた、本体のレンダリング")
     ap.add_argument("--still", type=float, metavar="SEC", help="この秒数の 1 コマだけを PNG にする")
     ap.add_argument("--width", type=int, default=960, help="WebP の幅（既定 960）")
     ap.add_argument("--keep-screen", action="store_true", help="画面の動画があれば、撮り直さない")
@@ -112,10 +112,10 @@ def main():
     screen_mp4 = os.path.join(OUT, "type_screen.mp4")
     if not (args.keep_screen and os.path.exists(screen_mp4)):
         if not os.path.exists(EXE):
-            sys.exit(f"{EXE} がない。先に py tools/build_windows.py")
+            sys.exit(f"{EXE} がない。先に software/ui で py tools/build_windows.py")
         run([EXE, "--record", screen_mp4])
 
-    comp = Compositor(args.glare)
+    comp = Compositor(args.render)
     w, h = comp.size
     dec_cmd = ["ffmpeg", "-loglevel", "error"]
     if args.still is not None:

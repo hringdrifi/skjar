@@ -18,11 +18,10 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
 | サイバーデッキモードへ（System の Open console で UI を閉じる。コンソールで `skjar` と打つと戻る）、CPU のグラフ、RP2040 の UF2、電源を切る（System） | 実装した。UF2 と電源は長押し |
-| 打鍵練習のアプリ（`skjar-type`。タッチ UI とは別の実行ファイルで、コンソールから起動する）：決まった時間（15 / 30 / 60 / 120 秒）、流れてくる英単語を物理キーで打ち、WPM・Raw・正確さを出す | 実装した（[src/type_main.c](src/type_main.c)。下の「打鍵練習（skjar-type）」）。Windows の窓で起動し、画面の写し（`--snapshot`）で、打つ・間違いの表示・打ち直し・時間切れの結果・最高の記録を確かめた（2026-12-04）。aarch64 Linux 向け（fbdev）はコンパイルまで。実機では未確認 |
 | 技適の表示とライセンス（System の「Regulatory & licenses」と、「PC につないで」のお知らせのボタン）：内蔵の CM0 の技適マーク・記号 R・番号（電磁的表示）と、ライセンス・出典の一覧と原文。天気のウィジェットに Open-Meteo の出典 | 実装した（[src/about.c](src/about.c)。[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。Windows の窓で、開く・閉じる・項目を選ぶを確かめた。技適は CM0 の個体の表示とアンテナを現物で確かめた（2026-12-03）ので、「PROVISIONAL」は出さない |
 | PC につないでいないとき（RP2040 から `USB,0`）に「Connect SKJAR to a PC」と Open console のボタンを重ねて出す。`--start boot` では、PC がなければ UI を出さずにコンソールへ | 実装した。標準入力の `USB,0` / `USB,1` で確かめた |
 | RP2040 との UART（[docs/protocol.md](../../docs/protocol.md) の 1 章。形式は案） | 実装した。RP2040 側も [firmware/rp2040/](../../firmware/rp2040/) にある |
-| 確認したこと | Windows の窓で起動し、画面とボタンが動く。レイヤーの切り替え、USER キーでタブを開く、`ACT` で戻るを、標準入力から確かめた。テスト 4 つは Windows で通る。aarch64 Linux 向け（fbdev）はコンパイルとリンクまで。実機と、Linux の SDL の窓はまだ |
+| 確認したこと | Windows の窓で起動し、画面とボタンが動く。レイヤーの切り替え、USER キーでタブを開く、`ACT` で戻るを、標準入力から確かめた。テスト 3 つは Windows で通る。aarch64 Linux 向け（fbdev）はコンパイルとリンクまで。実機と、Linux の SDL の窓はまだ |
 
 - 記号のラベルは US 配列のもの。PC 側が JIS 配列だと、Shift を使う記号（`@` など）は別の文字になる。
 - 文字は、ニュースの電光掲示板のほかは英数字だけ。LVGL の Montserrat には日本語の字形がない。電光掲示板だけ、日本語の TTF フォントを読んで描く（下の「Widget strip」）。
@@ -48,16 +47,12 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/sysinfo.c](src/sysinfo.c) | CPU・メモリ・温度 |
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
 | [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
-| [src/type_main.c](src/type_main.c) | 打鍵練習のアプリ（`skjar-type`）の起動、描画先、メインループ |
-| [src/practice.c](src/practice.c) | 打鍵練習の画面 |
-| [src/typetest.c](src/typetest.c) | 打鍵練習の中身（単語、文章を作る、採点。LVGL を使わない） |
-| [src/keys_source.c](src/keys_source.c) | 打鍵練習で、物理キーの文字を読む（Linux はキーボードの evdev、PC の窓は窓に打ったキー） |
+| [src/keys_source.c](src/keys_source.c) | コンソールから起動するアプリ用：物理キーの文字を読む（Linux はキーボードの evdev、PC の窓は窓に打ったキー）。skjar-ui は使わない |
 | [src/widgets.c](src/widgets.c) | Widget strip（スワイプでの切り替え、ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） |
 | [lv_conf.h](lv_conf.h) | LVGL の設定 |
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
 | [tests/trackpad_test.c](tests/trackpad_test.c) | トラックパッドの判定のテスト |
 | [tests/keylabel_test.c](tests/keylabel_test.c) | キーの表示のテスト |
-| [tests/typetest_test.c](tests/typetest_test.c) | 打鍵練習の採点のテスト |
 | [tools/fake_rp2040.py](tools/fake_rp2040.py) | RP2040 の代わりに UART のやり取りをする道具（Linux 用） |
 | [tools/make_movie.py](tools/make_movie.py) | 隠し機能の動画を作る（手元の動画 → .skm と .wav。ffmpeg を使う） |
 | [tools/fetch_news.py](tools/fetch_news.py) | ニュースの見出しを RSS / Atom から取ってきて `news.txt` にする（Python の標準ライブラリだけ） |
@@ -104,7 +99,7 @@ build-windows\skjar-ui.exe
 ```
 
 - 初回は LVGL を `.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
-- 打鍵練習のアプリ（`build-windows\skjar-type.exe`）も一緒にできる（下の「打鍵練習（skjar-type）」）。
+- コンソールから起動するアプリ（[software/apps/](../apps/)）も一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe`）。LVGL を 1 回だけコンパイルするため、ビルドは 1 本にしている（`CMakeLists.txt` も同じ）。
 - 窓は 1920 × 480。画面に収まらないときは `--zoom 75` や `--zoom 50` で縮める（Windows の拡大率の設定には従わない）。
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：
@@ -149,48 +144,6 @@ Keys タブの、ヘッダーとタッチキーの間の帯（1920 × 80 px）�
 ```bat
 python tools/fetch_news.py
 ```
-
-## 打鍵練習（skjar-type）
-
-決まった時間、流れてくる英単語を物理キーで打って、速さと正確さを見るアプリ。タッチ UI（`skjar-ui`）とは別の実行ファイルで、タッチ UI と一緒にビルドされ、`cmake --install` で一緒に入る。
-
-- **コンソール（サイバーデッキモード）から起動する。** タッチ UI からは System タブの「Open console」でコンソールに出て、ログインして打つ：
-
-```sh
-skjar-type
-```
-
-- 画面いっぱいに出る。**Esc**（か画面の Quit）で終わり、コンソールに戻る。タッチ UI に戻るには、コンソールで `skjar`。
-- タッチ UI が出ている間は起動しない（同じ画面に 2 つ描かないように断る）。UI が出ている間、物理キーは PC に行っていて、CM0 には届かない。
-- 上の段で時間（15 / 30 / 60 / 120 秒）を選ぶ（**← →** か、画面のボタン。打っている途中は ← → で変わらない）。最初の 1 打で時計が動き出し、時間が来たら結果を出す。
-- 文章は 1 行の帯で、打つ位置（オレンジの線）は真ん中から動かない。線の左が打った文字（間違いは赤で、打つはずだった文字。空白の間違いは `_`）、右がこれから打つ文字。
-- 1 打で 1 文字進む（間違えても進む）。**Backspace** で 1 文字戻って打ち直す。**Enter**（か New words）で、新しい文章にしてやり直す。
-- 結果：
-  - **WPM**：終わったときに合っている文字の数 ÷ 5 ÷ 分
-  - **raw**：打った文字の数（間違いも含む）÷ 5 ÷ 分
-  - **accuracy**：合っていた打鍵 ÷ すべての打鍵（あとで直しても、間違えた打鍵は数える）
-- 終わると、文章の帯の場所にグラフが出る（横が時間で 1 秒ごと、縦が速さ）。Enter（か New words）で帯に戻る。
-  - **WPM**（オレンジの線）：始めからそこまでの平均。右の端が結果の WPM
-  - **raw**（灰色の線）：その前後 3 秒に打った文字の数から出した速さ（間違いも含む）
-  - **errors**（赤い点）：間違えた秒
-- 選んだ時間と、秒数ごとの最高の WPM（正確さが 80% 以上の回だけ）は、`ui.conf` と同じフォルダの `type.conf` に覚える（`time=30`、`best_30=62` のように。`--config <path>` で別のファイルにできる）。タッチ UI は root で動くので、ログインしたユーザーで動かす `skjar-type` とはフォルダが違う（`~/.config/skjar/type.conf`）。
-- 単語はよく使う英単語の小文字だけで、記号・数字・大文字は出ない。
-- キーは Linux のキーボード（evdev）から読み、動いている間は独り占めする（打った文字が起動元のシェルに入らないように）。そのため Ctrl+C では止まらない（Esc で終わる）。文字にするのは US 配列。
-- `/dev/fb0`、`/dev/input/event*`、`/dev/tty1` を開くので、ユーザーが `video` と `input` のグループに入っていること（Raspberry Pi OS の最初のユーザーは入っている）。
-- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（下の「起動のオプション」）。`--snapshot <bmp>` は確認用で、少し打った画面（`--finished` を付けると時間切れの結果）を BMP に書いて終わる。`--record <mp4>` は紹介の動画用で、決まった打ち方（15 秒の回を 1 つ）で自分を動かし、画面を動画にして終わる（ffmpeg が要る）。
-- **紹介の動画：** 本体のレンダリング（[docs/images/render.png](../../docs/images/render.png)）の画面に、`--record` の動画をはめ込む。`build-demo/type_render.mp4` と、動く WebP ができる（`build-demo/` は Git に入れない）。レンダリングの右側の光の映り込みは、文字が読めるように弱めて重ねる（`--glare 1.0` でレンダリングと同じ）。Python の numpy と Pillow が要る。
-
-```bat
-py tools\make_type_demo.py
-```
-
-- **Windows で試す：** 窓を選んで、PC のキーボードで打つ（日本語入力は切っておく）。
-
-```bat
-build-windows\skjar-type.exe --zoom 75
-```
-
-- 無操作で画面を消す機能はない（タッチ UI の機能なので）。出したまま放っておかない。
 
 ## デモ動画
 
@@ -253,7 +206,6 @@ py tools/make_movie.py 手元の動画.mp4 movie
 - パネルの向き（`--rotate`）と、タッチの向きが画面と合うか
 - フレームバッファの色の深さ（16 か 32 ビット。LVGL が合わせる）と、描き換えの速さ。Pi 4B では初期値が 16 ビットで、Picture のグラデーションに縞が出た。`cmdline.txt` に `video=DSI-1:480x1920-32@60` を足して 32 ビットにすると消え、動きも滑らかなまま（2026-11-12）。CM0 で 32 ビットのときの速さは未確認
 - バックライトのデバイスの名前と、`max_brightness`
-- 打鍵練習のアプリ（`skjar-type`）：コンソールから起動して打てるか、終わるとコンソールが戻るか（[docs/open-items.md](../../docs/open-items.md)）
 - 無操作で画面を消したあと、戻るか（FBIOBLANK、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか

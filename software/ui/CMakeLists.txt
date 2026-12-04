@@ -71,26 +71,20 @@ if(SKJAR_UI_BACKEND STREQUAL "windows")
     target_link_libraries(skjar-ui PRIVATE user32 gdi32 winmm)
 endif()
 
-# 打鍵練習のアプリ（コンソールから起動する、別の実行ファイル。src/type_main.c）
-add_executable(skjar-type
-    src/type_main.c
-    src/practice.c
-    src/typetest.c
-    src/keys_source.c
-    src/platform.c
-    src/settings.c)
-if(NOT MSVC)
-    target_compile_options(skjar-type PRIVATE -Wall -Wextra)
-endif()
-target_link_libraries(skjar-type PRIVATE lvgl::lvgl)
-if(SKJAR_UI_BACKEND STREQUAL "windows")
-    target_link_libraries(skjar-type PRIVATE user32 gdi32 winmm)
-endif()
+install(TARGETS skjar-ui RUNTIME DESTINATION bin)
 
-install(TARGETS skjar-ui skjar-type RUNTIME DESTINATION bin)
+enable_testing()
+
+# コンソールから起動するアプリ（software/apps/<名前>/。1 つずつ別の実行ファイル skjar-<名前>）。
+# LVGL はここで 1 回だけ用意して、アプリのフォルダを取り込む。共有するコードと lv_conf.h は、当面
+# このフォルダにある（SKJAR_UI_DIR）
+set(SKJAR_UI_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(SKJAR_APPS type)
+foreach(app ${SKJAR_APPS})
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../apps/${app} ${CMAKE_CURRENT_BINARY_DIR}/apps/${app})
+endforeach()
 
 # UART の行の組み立てと読み取りのテスト（ctest で走らせる）
-enable_testing()
 add_executable(link-test tests/link_test.c src/link.c src/serial_port.c src/platform.c)
 if(NOT MSVC)
     target_compile_options(link-test PRIVATE -Wall -Wextra)
@@ -113,9 +107,3 @@ add_executable(keylabel-test tests/keylabel_test.c src/keylabel.c)
 target_link_libraries(keylabel-test PRIVATE lvgl::lvgl)
 add_test(NAME keylabel COMMAND keylabel-test)
 
-# 打鍵練習の採点のテスト
-add_executable(typetest-test tests/typetest_test.c src/typetest.c)
-if(NOT MSVC)
-    target_compile_options(typetest-test PRIVATE -Wall -Wextra)
-endif()
-add_test(NAME typetest COMMAND typetest-test)
