@@ -25,11 +25,17 @@ skjar-type
 - 単語はよく使う英単語の小文字だけで、記号・数字・大文字は出ない。
 - キーは Linux のキーボード（evdev）から読み、動いている間は独り占めする（打った文字が起動元のシェルに入らないように）。そのため Ctrl+C では止まらない（Esc で終わる）。文字にするのは US 配列。
 - `/dev/fb0`、`/dev/input/event*`、`/dev/tty1` を開くので、ユーザーが `video` と `input` のグループに入っていること（Raspberry Pi OS の最初のユーザーは入っている）。
-- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--snapshot <bmp>` は確認用で、少し打った画面（`--finished` を付けると時間切れの結果）を BMP に書いて終わる。`--record <mp4>` は紹介の動画用で、決まった打ち方（30 秒の回を 1 つ）で自分を動かし、画面を動画にして終わる（ffmpeg が要る）。
+- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--snapshot <bmp>` は確認用で、少し打った画面（`--finished` を付けると時間切れの結果）を BMP に書いて終わる。`--record <mp4>` は紹介の動画用で、決まった打ち方（30 秒の回を 1 つ）で自分を動かし、画面を動画にして終わる（ffmpeg が要る）。`--keylog <txt>` を付けると、打ったキーと時刻も書く（下の 3D の動画で使う）。
 - **紹介の動画：** 画面を白く光らせた本体のレンダリング（[docs/images/render_blank.png](../../../docs/images/render_blank.png)）の画面に、`--record` の動画をはめ込む。このフォルダの `build-demo/type_render.mp4` と、動く WebP ができる（`build-demo/` は Git に入れない）。先に下の「ビルド」で `skjar-type.exe` を作っておく。Python の numpy と Pillow が要る。
 
 ```bat
 py tools\make_type_demo.py
+```
+
+- **紹介の動画（3D 版）：** KiCad の基板の 3D（DISP2 など確認用の部品は外す）を Three.js で描き、画面に `--record` の動画を貼って、打ったキーを押し下げ、打鍵の音を付ける。下を走らせるとブラウザでページが開く。▶ Play で音つきで動き、マウスで視点を回せる。**Export mp4** で `build-demo/type_3d.mp4`（1920 × 1080、30 fps、音つき）ができる（書き出しの間はタブを前に出しておく）。KiCad 10 と ffmpeg が要り、Three.js はネットから読む。PCB を変えたら `--glb`、文章を変えたいときは `--record` を付けて作り直す。
+
+```bat
+py tools\make_type_3d.py
 ```
 
 - **Windows で試す：** 窓を選んで、PC のキーボードで打つ（日本語入力は切っておく）。
@@ -60,6 +66,7 @@ py tools\build_windows.py --test
 | [src/typetest.c](src/typetest.c) | 中身（単語、文章を作る、採点。LVGL を使わない） |
 | [tests/typetest_test.c](tests/typetest_test.c) | 採点のテスト |
 | [tools/make_type_demo.py](tools/make_type_demo.py) | 紹介の動画（レンダリングの画面にはめ込む） |
+| [tools/make_type_3d.py](tools/make_type_3d.py)、[tools/type_3d.html](tools/type_3d.html) | 紹介の動画の 3D 版（KiCad の 3D、キーの押し下げと音） |
 | [CMakeLists.txt](CMakeLists.txt) | ビルドの設定（software/CMakeLists.txt から取り込まれる） |
 
 タッチ UI やほかのアプリと共有するコードは、[software/common/](../../common/) のものを使う：[keys_source.c](../../common/src/keys_source.c)（物理キーの文字を読む。Linux はキーボードの evdev、PC の窓は窓に打ったキー）、[platform.c](../../common/src/platform.c)、[settings.c](../../common/src/settings.c)、[lv_conf.h](../../common/lv_conf.h)。
