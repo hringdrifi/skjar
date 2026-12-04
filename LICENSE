@@ -25,6 +25,14 @@ other documents published by their respective owners) are NOT included
 in this repository. docs/references/README.md only links to their
 original sources and summarizes the facts used in the design.
 
+Exception: the files under software/apps/doom/ are licensed under the
+GNU General Public License, version 2 or (at your option) any later
+version (GPL-2.0-or-later), not MIT. They are patches and scripts for
+Crispy Doom (https://github.com/fabiangreffrath/crispy-doom), which is
+GPL-2.0-or-later; the code the patches add becomes part of it. Crispy
+Doom itself and the game data are NOT included in this repository.
+See LICENSES/GPL-2.0-or-later.txt and software/apps/doom/README.md.
+
 Exception: the 3D models under hardware/pcb/lib/3dmodels/koktoh/ are
 the work of koktoh (https://github.com/koktoh/keyswitch_model) and are
 redistributed unmodified under the author's CC BY-NC-SA license. They

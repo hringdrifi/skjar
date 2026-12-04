@@ -91,6 +91,7 @@ firmware/                 ファームウェア（MIT）
 └─ rp2040/                キーボードと電源管理
 software/                 CM0 側のソフトウェア（MIT）
 ├─ ui/                    専用 UI
+├─ apps/                  コンソールから起動するアプリ（apps/doom/ だけ GPL-2.0-or-later）
 └─ os/                    OS の設定とイメージ作成
 ```
 
@@ -105,5 +106,7 @@ software/                 CM0 側のソフトウェア（MIT）
 | ハードウェア（回路図、基板、ケースの設計データ） | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
 | ソフトウェア（ファームウェア、UI、スクリプト） | [MIT](LICENSES/MIT.txt) |
 | 文書（この README と docs/ 以下） | [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt) |
+
+例外：[software/apps/doom/](software/apps/doom/)（Crispy Doom 用のパッチとスクリプト）は [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt) です。
 
 詳しくは [LICENSE](LICENSE) を見てください。

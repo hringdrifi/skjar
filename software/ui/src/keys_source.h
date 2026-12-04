@@ -1,5 +1,6 @@
 /*
- * 物理キーの文字を読む（打鍵練習のアプリ skjar-type 用。practice.c）。
+ * 物理キーの文字を読む（コンソールから起動するアプリ用。いまは打鍵練習の skjar-type
+ * ＝ software/apps/type/src/practice.c）。
  *
  * skjar-type はコンソール（サイバーデッキモード）から起動するので、物理キーは HID over I²C で
  * CM0 の Linux に届いている（docs/protocol.md の 2 章）。

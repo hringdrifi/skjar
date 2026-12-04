@@ -1,9 +1,10 @@
 # skjar-agent：Claude Code と Codex を使うアプリ（コンソールから起動する、別の実行ファイル。src/agent_main.c。
 # エージェントの本体は PC で動く。README.md）。
 #
-# 単独ではビルドしない。software/ui/CMakeLists.txt が LVGL を用意してから、このフォルダを取り込む
-# （LVGL のビルドを 1 回で済ませるため）。キーの読み取り・時刻・設定は、タッチ UI のソースを使う。
-set(SKJAR_UI_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../ui/src)
+# 単独ではビルドしない：software/ui/CMakeLists.txt が LVGL を用意して、このフォルダを取り込む
+# （CM0 で LVGL を 1 回だけコンパイルするため）。
+# タッチ UI と共有するコード（platform.c、settings.c、keys_source.c）と lv_conf.h は、当面
+# software/ui/ にある（SKJAR_UI_DIR）。
 
 add_executable(skjar-agent
     src/agent_main.c
@@ -11,10 +12,10 @@ add_executable(skjar-agent
     src/agent_link.c
     src/agent_proc.c
     src/json.c
-    ${SKJAR_UI_SRC}/keys_source.c
-    ${SKJAR_UI_SRC}/platform.c
-    ${SKJAR_UI_SRC}/settings.c)
-target_include_directories(skjar-agent PRIVATE ${SKJAR_UI_SRC})
+    ${SKJAR_UI_DIR}/src/keys_source.c
+    ${SKJAR_UI_DIR}/src/platform.c
+    ${SKJAR_UI_DIR}/src/settings.c)
+target_include_directories(skjar-agent PRIVATE ${SKJAR_UI_DIR}/src)
 if(NOT MSVC)
     target_compile_options(skjar-agent PRIVATE -Wall -Wextra)
 endif()

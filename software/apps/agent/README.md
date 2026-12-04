@@ -22,7 +22,7 @@ CM0：skjar-agent ── SSH の標準入出力（1 行 1 JSON） ── PC：sk
 | [src/agent_link.c](src/agent_link.c) | ブリッジとの行のやり取り（[protocol.md](protocol.md)） |
 | [src/agent_proc.c](src/agent_proc.c) | ブリッジを子プロセスで動かす（パイプ。Linux と Windows） |
 | [src/json.c](src/json.c) | 小さな JSON の読み書き（LVGL を使わない） |
-| [software/ui/src/](../../ui/src/) の `keys_source.c`、`platform.c`、`settings.c` | キーの読み取り、時刻、設定のフォルダ。タッチ UI・`skjar-type` と共通（[software/README.md](../../README.md) の「アプリの置き方」） |
+| [software/ui/src/](../../ui/src/) の `keys_source.c`、`platform.c`、`settings.c` | キーの読み取り、時刻、設定のフォルダ。タッチ UI・`skjar-type` と共通（[software/README.md](../../README.md) の「コンソールから起動するアプリ（apps/）」） |
 
 ## CM0 のアプリ（skjar-agent）
 

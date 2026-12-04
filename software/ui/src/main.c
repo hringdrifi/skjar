@@ -1,12 +1,13 @@
 /*
  * SKJÁR のタッチ UI（試作）。
  *
- * 実機（fbdev）：/dev/fb0 に描き、タッチは evdev から読む。パネルは 480 × 1920 の縦長なので、
- *   LVGL の中で 90° 回して 1920 × 480 の横長として使う。
+ * 実機（fbdev）：DRM / KMS にページフリップで描き（display_drm.c。ティアリングしない）、使えなければ
+ *   /dev/fb0 に描く。タッチは evdev から読む。パネルは 480 × 1920 の縦長なので、LVGL の中で 90° 回して
+ *   1920 × 480 の横長として使う。
  * PC（sdl）：Linux / WSL で 1920 × 480 の窓を開き、マウスでタッチの代わりをする。
  * PC（windows）：Windows で同じ窓を開く（Win32）。
  *
- * 使い方：skjar-ui [--link <tty か COMn か ->] [--rotate 0|90|180|270] [--fb <path>]
+ * 使い方：skjar-ui [--link <tty か COMn か ->] [--rotate 0|90|180|270] [--drm <path か off>] [--fb <path>]
  *                  [--touch <path>] [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <skm>]
  *                  [--start boot|manual] [--no-poweroff]
  *
@@ -39,6 +40,9 @@
 #include "lvgl.h"
 
 #include "backlight.h"
+#if defined(SKJAR_UI_FBDEV)
+#include "display_drm.h"
+#endif
 #include "link.h"
 #include "platform.h"
 #include "recorder.h"
@@ -49,6 +53,7 @@ typedef struct {
     const char *link_path;
     int rotate;
     const char *fb_path;
+    const char *drm_path;       /* DRM のカード。NULL なら探す。"off" ならフレームバッファに描く */
     const char *touch_path;     /* NULL なら /dev/input を探す */
     const char *vt_path;        /* グラフィックモードにする仮想端末。NULL なら触らない */
     int zoom;                   /* 窓の大きさ（%）。PC の窓だけ */
@@ -80,7 +85,8 @@ static uint32_t now_ms(void)
 static void usage(const char *argv0)
 {
     fprintf(stderr,
-            "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]\n"
+            "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--drm <path|off>] [--fb <path>]\n"
+            "          [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <skm>]\n"
             "          [--font <ttf>] [--start boot|manual] [--no-poweroff]\n"
             "          [--record <mp4> --demo <script>]\n", argv0);
@@ -105,6 +111,7 @@ static int parse_args(int argc, char **argv)
         if (strcmp(a, "--link") == 0 && v) { opt.link_path = v; i++; }
         else if (strcmp(a, "--rotate") == 0 && v) { opt.rotate = atoi(v); i++; }
         else if (strcmp(a, "--fb") == 0 && v) { opt.fb_path = v; i++; }
+        else if (strcmp(a, "--drm") == 0 && v) { opt.drm_path = v; i++; }
         else if (strcmp(a, "--touch") == 0 && v) { opt.touch_path = v; i++; }
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
@@ -315,11 +322,14 @@ static void watchdog_ping(void)
     sendto(fd, msg, sizeof msg - 1, 0, (struct sockaddr *)&addr, addr_len);
 }
 
-/* パネルの表示を止める・戻す（無操作で画面を消すとき。ui.c の「画面を消す」）。フレームバッファの
- * FBIOBLANK で頼むと、DRM のドライバがパネルを止め（バックライトも消える）、戻すときに初期化し直す。
+/* パネルの表示を止める・戻す（無操作で画面を消すとき。ui.c の「画面を消す」）。DRM に描いているときは
+ * DPMS で、フレームバッファに描いているときは FBIOBLANK で頼む。どちらも、DRM のドライバがパネルを止め
+ * （バックライトも消える）、戻すときに初期化し直す。
  * LCD の電源は別に RP2040 が切る（UART の LCD）。TODO（実機）：電源を入れ直したパネルが、これで戻るか */
 static void screen_power(bool on)
 {
+    if (display_drm_power(on))
+        return;
     int fd = open(opt.fb_path, O_RDWR | O_CLOEXEC);
     if (fd < 0) {
         fprintf(stderr, "screen: cannot open %s: %s\n", opt.fb_path, strerror(errno));
@@ -369,12 +379,19 @@ static int create_display(void)
     lv_tick_set_cb(now_ms);
     if (!lock_framebuffer())
         return -1;
-    lv_display_t *disp = lv_linux_fbdev_create();
-    if (!disp)
-        return -1;
-    if (lv_linux_fbdev_set_file(disp, opt.fb_path) != LV_RESULT_OK) {
-        fprintf(stderr, "cannot open %s\n", opt.fb_path);
-        return -1;
+    /* まず DRM（ページフリップ）。使えなければフレームバッファ（動く絵がティアリングする） */
+    lv_display_t *disp = NULL;
+    if (!opt.drm_path || strcmp(opt.drm_path, "off") != 0)
+        disp = display_drm_create(opt.drm_path);
+    if (!disp) {
+        fprintf(stderr, "display: drawing to %s (no page flipping, moving pictures may tear)\n", opt.fb_path);
+        disp = lv_linux_fbdev_create();
+        if (!disp)
+            return -1;
+        if (lv_linux_fbdev_set_file(disp, opt.fb_path) != LV_RESULT_OK) {
+            fprintf(stderr, "cannot open %s\n", opt.fb_path);
+            return -1;
+        }
     }
     /* DPI は PC（SDL / Windows）と同じ初期値にする。fbdev のドライバはパネルの物理的な幅から DPI を出し
      * （8.8″ は約 220）、標準のテーマはそれに合わせて余白や角の丸みを大きくするので、ボタンの中身が縮んで
@@ -482,6 +499,9 @@ int main(int argc, char **argv)
     if (lv_display_get_default() != NULL)
         ui_screen_restore();
     link_close();
+#if defined(SKJAR_UI_FBDEV)
+    display_drm_close();    /* 先に画面をコンソールに返す（そのあとで文字のモードに戻すと、コンソールが描き直す） */
+#endif
     restore_console();
     return 0;
 }

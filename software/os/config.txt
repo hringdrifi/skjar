@@ -31,7 +31,8 @@ dtoverlay=skjar-keyboard
 dtparam=i2c_arm=on
 dtoverlay=i2c-rtc,pcf8563
 
-# --- Audio: TLV320DAC3100 over I2S (GPIO18 / 19 / 21), reset on GPIO22, headphone detect on GPIO17
+# --- Audio: TLV320DAC3100 and the ICS-43434 microphone over I2S (GPIO18 / 19 / 20 / 21), reset on GPIO22,
+#     headphone detect on GPIO17. Needs the snd-soc-skjar driver (software/os/drivers/skjar-sound, DKMS)
 dtparam=i2s=on
 dtparam=audio=off
 dtoverlay=skjar-audio
