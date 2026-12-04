@@ -71,7 +71,23 @@ if(SKJAR_UI_BACKEND STREQUAL "windows")
     target_link_libraries(skjar-ui PRIVATE user32 gdi32 winmm)
 endif()
 
-install(TARGETS skjar-ui RUNTIME DESTINATION bin)
+# 打鍵練習のアプリ（コンソールから起動する、別の実行ファイル。src/type_main.c）
+add_executable(skjar-type
+    src/type_main.c
+    src/practice.c
+    src/typetest.c
+    src/keys_source.c
+    src/platform.c
+    src/settings.c)
+if(NOT MSVC)
+    target_compile_options(skjar-type PRIVATE -Wall -Wextra)
+endif()
+target_link_libraries(skjar-type PRIVATE lvgl::lvgl)
+if(SKJAR_UI_BACKEND STREQUAL "windows")
+    target_link_libraries(skjar-type PRIVATE user32 gdi32 winmm)
+endif()
+
+install(TARGETS skjar-ui skjar-type RUNTIME DESTINATION bin)
 
 # UART の行の組み立てと読み取りのテスト（ctest で走らせる）
 enable_testing()
@@ -96,3 +112,10 @@ add_test(NAME trackpad COMMAND trackpad-test)
 add_executable(keylabel-test tests/keylabel_test.c src/keylabel.c)
 target_link_libraries(keylabel-test PRIVATE lvgl::lvgl)
 add_test(NAME keylabel COMMAND keylabel-test)
+
+# 打鍵練習の採点のテスト
+add_executable(typetest-test tests/typetest_test.c src/typetest.c)
+if(NOT MSVC)
+    target_compile_options(typetest-test PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME typetest COMMAND typetest-test)
