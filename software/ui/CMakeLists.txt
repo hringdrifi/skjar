@@ -1,64 +1,29 @@
-cmake_minimum_required(VERSION 3.16)
-project(skjar_ui C)
-
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-
-# 描画先：fbdev（実機）、sdl（Linux / WSL の窓）、windows（Windows の窓）。lv_conf.h も参照
-if(WIN32)
-    set(SKJAR_UI_BACKEND "windows" CACHE STRING "Display backend: fbdev, sdl or windows")
-else()
-    set(SKJAR_UI_BACKEND "fbdev" CACHE STRING "Display backend: fbdev, sdl or windows")
+# タッチ UI（skjar-ui）とそのテスト。単独ではビルドしない：software/CMakeLists.txt が LVGL を用意して、
+# このフォルダを取り込む。アプリと共有するコード（platform.c、settings.c）は software/common/src/ にある
+# （SKJAR_COMMON_DIR）。
+if(NOT TARGET lvgl)
+    message(FATAL_ERROR "Build from software/ (cmake -S software), not from software/ui/")
 endif()
-set_property(CACHE SKJAR_UI_BACKEND PROPERTY STRINGS fbdev sdl windows)
-
-# LVGL の CMake は、依存ライブラリ（SDL2、libevdev）を CONFIG_LV_USE_* で探す。lv_conf.h とそろえる
-set(CONFIG_LV_USE_SDL OFF CACHE BOOL "" FORCE)
-set(CONFIG_LV_USE_EVDEV OFF CACHE BOOL "" FORCE)
-if(SKJAR_UI_BACKEND STREQUAL "sdl")
-    add_compile_definitions(SKJAR_UI_SDL=1)
-    set(CONFIG_LV_USE_SDL ON CACHE BOOL "" FORCE)
-elseif(SKJAR_UI_BACKEND STREQUAL "windows")
-    add_compile_definitions(SKJAR_UI_WINDOWS=1)
-elseif(SKJAR_UI_BACKEND STREQUAL "fbdev")
-    add_compile_definitions(SKJAR_UI_FBDEV=1)
-    set(CONFIG_LV_USE_EVDEV ON CACHE BOOL "" FORCE)
-else()
-    message(FATAL_ERROR "SKJAR_UI_BACKEND must be fbdev, sdl or windows")
-endif()
-
-set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
-set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
-set(LV_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
-set(LV_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)
-set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h" CACHE PATH "" FORCE)
-
-include(FetchContent)
-FetchContent_Declare(lvgl
-    GIT_REPOSITORY https://github.com/lvgl/lvgl.git
-    GIT_TAG        v9.6.0
-    GIT_SHALLOW    TRUE)
-FetchContent_MakeAvailable(lvgl)
 
 add_executable(skjar-ui
     src/main.c
     src/ui.c
     src/link.c
     src/serial_port.c
-    src/platform.c
+    ${SKJAR_COMMON_DIR}/src/platform.c
     src/trackpad.c
     src/touch_source.c
     src/keylabel.c
     src/icons.c
     src/background.c
     src/movie.c
-    src/settings.c
+    ${SKJAR_COMMON_DIR}/src/settings.c
     src/sysinfo.c
     src/backlight.c
     src/widgets.c
     src/recorder.c
     src/about.c)
+target_include_directories(skjar-ui PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(skjar-ui PRIVATE -Wall -Wextra)
 endif()
@@ -77,19 +42,9 @@ endif()
 
 install(TARGETS skjar-ui RUNTIME DESTINATION bin)
 
-enable_testing()
-
-# コンソールから起動するアプリ（software/apps/<名前>/。1 つずつ別の実行ファイル skjar-<名前>）。
-# LVGL はここで 1 回だけ用意して、アプリのフォルダを取り込む。共有するコードと lv_conf.h は、当面
-# このフォルダにある（SKJAR_UI_DIR）
-set(SKJAR_UI_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set(SKJAR_APPS type)
-foreach(app ${SKJAR_APPS})
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../apps/${app} ${CMAKE_CURRENT_BINARY_DIR}/apps/${app})
-endforeach()
-
 # UART の行の組み立てと読み取りのテスト（ctest で走らせる）
-add_executable(link-test tests/link_test.c src/link.c src/serial_port.c src/platform.c)
+add_executable(link-test tests/link_test.c src/link.c src/serial_port.c ${SKJAR_COMMON_DIR}/src/platform.c)
+target_include_directories(link-test PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(link-test PRIVATE -Wall -Wextra)
 endif()

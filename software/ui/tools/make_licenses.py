@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """UI の「Regulatory & licenses」に出す、他者のライセンスの原文を C の文字列にする。
 
-    py tools/make_licenses.py            # .deps/lvgl（build_windows.py が取ってくる LVGL）から読む
+    py tools/make_licenses.py            # software/.deps/lvgl（build_windows.py が取ってくる LVGL）から読む
     py tools/make_licenses.py --lvgl <LVGL のフォルダ>
 
 src/licenses.inc を書き直す（できたファイルもリポジトリに入れる。ビルドではこのスクリプトを走らせない）。
@@ -80,7 +80,7 @@ def c_string(s):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lvgl", default=os.path.join(UI, ".deps", "lvgl"))
+    ap.add_argument("--lvgl", default=os.path.join(os.path.dirname(UI), ".deps", "lvgl"))
     args = ap.parse_args()
     fl = os.path.join(args.lvgl, "scripts", "generators", "built_in_font", "font_license")
 

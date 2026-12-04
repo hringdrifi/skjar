@@ -38,7 +38,7 @@ FORECAST = "https://api.open-meteo.com/v1/forecast"
 
 
 def default_out():
-    """The folder of ui.conf (software/ui/src/settings.c)."""
+    """The folder of ui.conf (software/common/src/settings.c)."""
     if os.name == "nt":
         folder = os.path.join(os.environ.get("APPDATA", "."), "skjar")
     else:

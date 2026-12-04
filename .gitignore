@@ -51,7 +51,10 @@ __pycache__/
 # Rust のビルド結果
 firmware/**/target/
 
-# タッチ UI のビルド結果と、CMake が取ってくる依存（LVGL）
+# タッチ UI とアプリのビルド結果と、取ってくる依存（LVGL）。ビルドは software/ でする
+# （software/ui/ のものは、ビルドの根が software/ui/ だった頃の残り）
+software/build*/
+software/.deps/
 software/ui/build*/
 software/ui/.deps/
 # コンソールから起動するアプリの、紹介の動画などの出力

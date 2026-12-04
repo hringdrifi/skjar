@@ -1,16 +1,16 @@
-# 打鍵練習のアプリ（skjar-type）。単独ではビルドしない：software/ui/CMakeLists.txt が LVGL を用意して、
+# 打鍵練習のアプリ（skjar-type）。単独ではビルドしない：software/CMakeLists.txt が LVGL を用意して、
 # このフォルダを取り込む（CM0 で LVGL を 1 回だけコンパイルするため）。
-# タッチ UI と共有するコード（platform.c、settings.c、keys_source.c）と lv_conf.h は、当面
-# software/ui/ にある（SKJAR_UI_DIR）。
+# タッチ UI やほかのアプリと共有するコード（platform.c、settings.c、keys_source.c）と lv_conf.h は
+# software/common/ にある（SKJAR_COMMON_DIR）。
 
 add_executable(skjar-type
     src/type_main.c
     src/practice.c
     src/typetest.c
-    ${SKJAR_UI_DIR}/src/keys_source.c
-    ${SKJAR_UI_DIR}/src/platform.c
-    ${SKJAR_UI_DIR}/src/settings.c)
-target_include_directories(skjar-type PRIVATE ${SKJAR_UI_DIR}/src)
+    ${SKJAR_COMMON_DIR}/src/keys_source.c
+    ${SKJAR_COMMON_DIR}/src/platform.c
+    ${SKJAR_COMMON_DIR}/src/settings.c)
+target_include_directories(skjar-type PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(skjar-type PRIVATE -Wall -Wextra)
 endif()

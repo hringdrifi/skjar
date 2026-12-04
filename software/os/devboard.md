@@ -106,10 +106,10 @@ sudo raspi-config nonint do_serial_cons 1
 sudo raspi-config nonint do_serial_hw 0
 ```
 
-UI（[software/ui/README.md](../ui/README.md) の「ビルド」。Zero 2 W は `-j2`）：
+UI とアプリ（[software/README.md](../README.md) の「ビルド」。Zero 2 W は `-j2`）：
 
 ```sh
-cd software/ui
+cd software
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 sudo cmake --install build --prefix /usr/local

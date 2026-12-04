@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Record the SKJÁR demo video: the touch UI driven by tools/demo/script.txt, made into three videos.
 
-    py tools/make_demo.py                      # after py tools/build_windows.py
-    py tools/make_demo.py --exe build-sdl/skjar-ui --out build-demo
+    py tools/make_demo.py                      # after py ../tools/build_windows.py (the build is in software/)
+    py tools/make_demo.py --exe ../build-sdl/skjar-ui --out build-demo
     py tools/make_demo.py --reuse              # keep the recording, remake only the framed videos
 
 Writes to --out (default build-demo/, ignored by git):
@@ -47,7 +47,8 @@ def duration(path):
 
 
 def main():
-    default_exe = os.path.join(UI, "build-windows", "skjar-ui.exe") if os.name == "nt" else os.path.join(UI, "build-sdl", "skjar-ui")
+    sw = os.path.dirname(UI)    # software/：ビルドはここでする
+    default_exe = os.path.join(sw, "build-windows", "skjar-ui.exe") if os.name == "nt" else os.path.join(sw, "build-sdl", "skjar-ui")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--exe", default=default_exe, help="the UI built for the PC (default: %(default)s)")
     ap.add_argument("--demo", default=os.path.join(DEMO, "script.txt"), help="the script")
