@@ -57,7 +57,7 @@
 KiCad が書き出す基板の STEP（`kicad-cli pcb export step`）と同じ座標にしてある。重ねて読み込めば、そのまま基板と位置が合う。
 
 - X は KiCad の x、Y は KiCad の y の符号を逆にしたもの、Z は基板の裏面が 0。
-- KiCad の 3D 表示には、基板の (0, 0) に置いたフットプリント `Skjar:SKJAR_Case`（CASE1）で出している。`generated/skjar-case-onepiece.step` をそのまま読むので（基板の裏の SMT スタッドは、H1〜H8 のフットプリントが自分の 3D モデルで出す）、作り直せば表示も変わる（KiCad を開いたままなら、3D ビューアで再読み込みする）。
+- KiCad の 3D 表示には、基板の (0, 0) に置いたフットプリント `Skjar:SKJAR_Case`（CASE1）で出している。Fusion のモデル `skjar-case.step` をそのまま読むので（2026-12-04 から。前は `generated/skjar-case-onepiece.step`。基板の裏の SMT スタッドは、H1〜H8 のフットプリントが自分の 3D モデルで出す）、Fusion から書き出し直せば表示も変わる（KiCad を開いたままなら、3D ビューアで再読み込みする）。`make_case.py` の出力は表示には使わない。
 - 基板が水平の向きで描いてある。机に置いた向きで見るときは、X 軸のまわりに −3.0° 回す（手前が下がる）。
 
 ## 主な寸法

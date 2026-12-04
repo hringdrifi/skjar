@@ -1048,7 +1048,7 @@
 		(layer "F.Cu")
 		(uuid "3140e748-9b8f-4e1c-9c63-e475c24ee0af")
 		(at 0 0)
-		(descr "3D view of the SKJAR case (one piece, hardware/case/make_case.py) (the SMT standoffs under the board are drawn by the H<n> footprints). Place at (0, 0), rotation 0, on the front. The case outline is drawn on the board layer User.1 (Case), which make_case.py reads. The models assume a 1.2 mm board")
+		(descr "3D view of the SKJAR case (one piece, the Fusion model hardware/case/skjar-case.step) (the SMT standoffs under the board are drawn by the H<n> footprints). Place at (0, 0), rotation 0, on the front. The case outline is drawn on the board layer User.1 (Case), which make_case.py reads. The models assume a 1.2 mm board")
 		(tags "SKJAR case 3D")
 		(property "Reference" "CASE1"
 			(at 148.43 10 0)
@@ -1100,7 +1100,7 @@
 		(attr board_only exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/../case/generated/skjar-case-onepiece.step"
+		(model "${KIPRJMOD}/../case/skjar-case.step"
 			(offset
 				(xyz 0 0 -1.2)
 			)
