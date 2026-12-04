@@ -73,8 +73,18 @@ endif()
 
 install(TARGETS skjar-ui RUNTIME DESTINATION bin)
 
-# UART の行の組み立てと読み取りのテスト（ctest で走らせる）
 enable_testing()
+
+# コンソールから起動するアプリ（software/apps/<名前>/。1 つずつ別の実行ファイル skjar-<名前>）。
+# LVGL はここで 1 回だけ用意して、アプリのフォルダを取り込む。共有するコードと lv_conf.h は、当面
+# このフォルダにある（SKJAR_UI_DIR）
+set(SKJAR_UI_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(SKJAR_APPS type)
+foreach(app ${SKJAR_APPS})
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../apps/${app} ${CMAKE_CURRENT_BINARY_DIR}/apps/${app})
+endforeach()
+
+# UART の行の組み立てと読み取りのテスト（ctest で走らせる）
 add_executable(link-test tests/link_test.c src/link.c src/serial_port.c src/platform.c)
 if(NOT MSVC)
     target_compile_options(link-test PRIVATE -Wall -Wextra)
@@ -96,3 +106,4 @@ add_test(NAME trackpad COMMAND trackpad-test)
 add_executable(keylabel-test tests/keylabel_test.c src/keylabel.c)
 target_link_libraries(keylabel-test PRIVATE lvgl::lvgl)
 add_test(NAME keylabel COMMAND keylabel-test)
+

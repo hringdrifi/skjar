@@ -47,6 +47,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/sysinfo.c](src/sysinfo.c) | CPU・メモリ・温度 |
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
 | [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
+| [src/keys_source.c](src/keys_source.c) | コンソールから起動するアプリ用：物理キーの文字を読む（Linux はキーボードの evdev、PC の窓は窓に打ったキー）。skjar-ui は使わない |
 | [src/widgets.c](src/widgets.c) | Widget strip（スワイプでの切り替え、ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） |
 | [lv_conf.h](lv_conf.h) | LVGL の設定 |
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
@@ -98,6 +99,7 @@ build-windows\skjar-ui.exe
 ```
 
 - 初回は LVGL を `.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
+- コンソールから起動するアプリ（[software/apps/](../apps/)）も一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe`）。LVGL を 1 回だけコンパイルするため、ビルドは 1 本にしている（`CMakeLists.txt` も同じ）。
 - 窓は 1920 × 480。画面に収まらないときは `--zoom 75` や `--zoom 50` で縮める（Windows の拡大率の設定には従わない）。
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：

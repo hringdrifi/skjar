@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""タッチ UI を Windows 向けにビルドする（CMake も Visual Studio も要らない）。
+"""タッチ UI と、コンソールから起動するアプリ（software/apps/）を Windows 向けにビルドする
+（CMake も Visual Studio も要らない）。
 
 C コンパイラには zig（PyPI の ziglang）を使う。LVGL は .deps/lvgl に取ってくる（git が要る）。
 
     py -m pip install ziglang
-    py tools/build_windows.py            # build-windows/skjar-ui.exe と、テストの exe を作る
-    py tools/build_windows.py --test     # 作ったあとテスト（link-test、trackpad-test、keylabel-test）を走らせる
+    py tools/build_windows.py            # build-windows/ に skjar-ui.exe、アプリ（skjar-<名前>.exe）、テストの exe を作る
+    py tools/build_windows.py --test     # 作ったあとテスト（タッチ UI とアプリのもの）を走らせる
     build-windows\\skjar-ui.exe --zoom 75
 
 2 回目からは、変わったファイルだけをコンパイルし直す。
@@ -20,18 +21,30 @@ from concurrent.futures import ThreadPoolExecutor
 LVGL_TAG = "v9.6.0"  # CMakeLists.txt と同じ版
 
 UI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APPS = os.path.join(os.path.dirname(UI), "apps")
 LVGL = os.path.join(UI, ".deps", "lvgl")
 OUT = os.path.join(UI, "build-windows")
 OBJ = os.path.join(OUT, "obj")
 
 ZIG = [sys.executable, "-m", "ziglang", "cc", "-target", "x86_64-windows-gnu"]
 DEFS = ["-DSKJAR_UI_WINDOWS=1", "-DLV_CONF_INCLUDE_SIMPLE", "-D_CRT_SECURE_NO_WARNINGS"]
-INCS = ["-I", UI, "-I", LVGL, "-I", os.path.join(LVGL, "include"), "-I", os.path.join(LVGL, "include", "lvgl")]
+INCS = ["-I", UI, "-I", os.path.join(UI, "src"), "-I", LVGL, "-I", os.path.join(LVGL, "include"), "-I", os.path.join(LVGL, "include", "lvgl")]
 CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
 LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
 UI_SOURCES = ["main.c", "ui.c", "link.c", "serial_port.c", "platform.c", "trackpad.c", "touch_source.c", "keylabel.c", "settings.c", "icons.c", "background.c", "movie.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c"]
+# アプリが使う、src/ の共有のコード（skjar-ui は使わないもの）
+SHARED_ONLY_SOURCES = ["keys_source.c"]
+
+# コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
+#   sources：アプリの src/ のファイル、shared：software/ui/src/ から使うファイル、
+#   tests：（アプリの tests/ のファイル, そのテストに要るアプリの src/ のファイル）
+APP_LIST = [
+    {"name": "type", "sources": ["type_main.c", "practice.c", "typetest.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("typetest_test.c", ["typetest.c"])]},
+]
 
 
 def fetch_lvgl():
@@ -54,8 +67,9 @@ def compile_one(src, warn):
     rel = os.path.relpath(src, os.path.dirname(UI)).replace(os.sep, "_").replace(".", "_")
     obj = os.path.join(OBJ, rel + ".o")
     headers_newer = os.path.getmtime(os.path.join(UI, "lv_conf.h"))
-    if os.path.exists(obj) and os.path.getmtime(obj) >= max(os.path.getmtime(src), headers_newer) \
-            and not src.startswith(os.path.join(UI, "src")):
+    # 自分のソース（src/）は、ヘッダーの変更を追わないので毎回コンパイルし直す
+    own = src.startswith(os.path.join(UI, "src")) or (src.startswith(APPS) and os.sep + "src" + os.sep in src)
+    if os.path.exists(obj) and os.path.getmtime(obj) >= max(os.path.getmtime(src), headers_newer) and not own:
         return obj, 0, ""
     flags = ["-Wall", "-Wextra"] if warn else ["-w"]
     r = subprocess.run(ZIG + CFLAGS + flags + ["-c", src, "-o", obj], capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -82,34 +96,54 @@ def main():
     os.makedirs(OBJ, exist_ok=True)
 
     lv = lvgl_sources()
-    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES]
+    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + SHARED_ONLY_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
             os.path.join(UI, "tests", "keylabel_test.c")]
-    print(f"compiling {len(lv)} LVGL files and {len(ui) + len(test)} SKJAR files ...")
+    apps = []
+    for app in APP_LIST:
+        d = os.path.join(APPS, app["name"])
+        apps += [os.path.join(d, "src", f) for f in app["sources"]]
+        apps += [os.path.join(d, "tests", t) for t, _ in app["tests"]]
+    mine = ui + test + apps
+    print(f"compiling {len(lv)} LVGL files and {len(mine)} SKJAR files ...")
     with ThreadPoolExecutor(args.j) as ex:
         res_lv = list(ex.map(lambda s: compile_one(s, False), lv))
-        res_ui = list(ex.map(lambda s: compile_one(s, True), ui + test))
+        res_ui = list(ex.map(lambda s: compile_one(s, True), mine))
 
     failed = False
-    for src, (obj, rc, err) in zip(lv + ui + test, res_lv + res_ui):
+    for src, (obj, rc, err) in zip(lv + mine, res_lv + res_ui):
         if err.strip():
-            print(f"== {os.path.relpath(src, UI)}\n{err}")
+            print(f"== {os.path.relpath(src, os.path.dirname(UI))}\n{err}")
         failed |= rc != 0
     if failed:
         sys.exit("compile failed")
 
     lv_objs = [o for o, _, _ in res_lv]
-    ui_objs = {os.path.basename(s): o for s, (o, _, _) in zip(ui + test, res_ui)}
+    objs = dict(zip(mine, (o for o, _, _ in res_ui)))
+    ui_objs = {os.path.basename(s): objs[s] for s in ui + test}
     link(lv_objs + [ui_objs[f] for f in UI_SOURCES], os.path.join(OUT, "skjar-ui.exe"))
     link([ui_objs["link_test.c"], ui_objs["link.c"], ui_objs["serial_port.c"], ui_objs["platform.c"]],
          os.path.join(OUT, "link-test.exe"))
     link([ui_objs["trackpad_test.c"], ui_objs["trackpad.c"]], os.path.join(OUT, "trackpad-test.exe"))
     link([ui_objs["keylabel_test.c"], ui_objs["keylabel.c"]], os.path.join(OUT, "keylabel-test.exe"))
     print(f"built {os.path.join(OUT, 'skjar-ui.exe')}")
+    tests = ["link-test.exe", "trackpad-test.exe", "keylabel-test.exe"]
+
+    for app in APP_LIST:
+        d = os.path.join(APPS, app["name"])
+        src = [objs[os.path.join(d, "src", f)] for f in app["sources"]]
+        exe = os.path.join(OUT, f"skjar-{app['name']}.exe")
+        link(lv_objs + src + [ui_objs[f] for f in app["shared"]], exe)
+        print(f"built {exe}")
+        for t, needs in app["tests"]:
+            name = t[:-len("_test.c")] + "-test.exe"
+            link([objs[os.path.join(d, "tests", t)]] + [objs[os.path.join(d, "src", f)] for f in needs],
+                 os.path.join(OUT, name))
+            tests.append(name)
 
     if args.test:
         rc = 0
-        for t in ("link-test.exe", "trackpad-test.exe", "keylabel-test.exe"):
+        for t in tests:
             rc |= subprocess.run([os.path.join(OUT, t)]).returncode
         sys.exit(rc)
 
