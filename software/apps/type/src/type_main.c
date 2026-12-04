@@ -12,12 +12,15 @@
  *
  * 使い方：skjar-type [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]
  *                    [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]
- *                    [--record <mp4>]
+ *                    [--record <mp4> [--keylog <txt>]]
  *
  * --record：紹介の動画用。決まった打ち方（30 秒の回を 1 つ、間違いと打ち直しを少し）で自分を動かし、
  *   画面（1920 × 480）を 1 コマずつ ffmpeg に渡して動画にする（skjar-ui の recorder.c と同じやり方。
  *   時計は録画の中だけで進めるので、何度撮っても同じ長さになる）。レンダリングにはめ込むのは
  *   tools/make_type_demo.py。
+ * --keylog：--record のとき、打ったキーを 1 打 1 行で書く（「時刻 ms  種類  文字」。種類は key・miss・bs、
+ *   文字は打つはずだった文字で、空白は space）。3D の動画（tools/make_type_3d.py）で、キーの押し下げと
+ *   音を画面に合わせるのに使う。
  */
 #include <signal.h>
 #include <stdio.h>
@@ -66,6 +69,7 @@ typedef struct {
     const char *snapshot;       /* 確認用：少し打った画面を BMP に書いて終わる */
     int finished;               /* --snapshot で、時間切れの結果の画面を書く */
     const char *record;         /* 紹介の動画用：決まった打ち方で動かして、画面を動画にして終わる */
+    const char *keylog;         /* --record で打ったキーを書くファイル */
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -87,7 +91,7 @@ static void usage(const char *argv0)
     fprintf(stderr,
             "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]\n"
             "          [--zoom <percent>] [--config <path>] [--snapshot <bmp> [--finished]]\n"
-            "          [--record <mp4>]\n", argv0);
+            "          [--record <mp4> [--keylog <txt>]]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -110,6 +114,7 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
         else if (strcmp(a, "--finished") == 0) { opt.finished = 1; }
         else if (strcmp(a, "--record") == 0 && v) { opt.record = v; i++; }
+        else if (strcmp(a, "--keylog") == 0 && v) { opt.keylog = v; i++; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -360,6 +365,13 @@ static int run_record(void)
         return 1;
     }
 
+    FILE *log = NULL;
+    if (opt.keylog && !(log = fopen(opt.keylog, "w"))) {
+        fprintf(stderr, "record: cannot write %s\n", opt.keylog);
+        PCLOSE(pipe);
+        return 1;
+    }
+
     lv_tick_set_cb(record_tick);
 
     const uint32_t end_ms = RECORD_LEAD_MS + RECORD_RUN_MS + RECORD_TAIL_MS;
@@ -373,21 +385,28 @@ static int run_record(void)
         record_clock_ms = f * 1000u / RECORD_FPS;
         while (next_key_ms <= record_clock_ms && record_clock_ms < RECORD_LEAD_MS + RECORD_RUN_MS + 200) {
             char next = practice_demo_next_char();
+            const char *kind;
             if (fix == 1) {
-                practice_demo_key("bs");
+                kind = "bs";
                 fix = 2;
             } else if (typed == 23 || typed == 61 || typed == 131) {
-                practice_demo_key("miss");      /* 3 回、間違えてすぐ直す */
+                kind = "miss";                  /* 3 回、間違えてすぐ直す */
                 fix = 1;
                 typed++;
             } else if (typed == 44 || typed == 100) {
-                practice_demo_key("miss");      /* 2 回は、直さずに進む */
+                kind = "miss";                  /* 2 回は、直さずに進む */
                 typed++;
             } else {
-                practice_demo_key("next");
+                kind = "next";
                 fix = 0;
                 typed++;
             }
+            if (log) {
+                char ch[2] = {next, 0};
+                fprintf(log, "%u %s %s\n", (unsigned)next_key_ms, strcmp(kind, "next") == 0 ? "key" : kind,
+                        next == ' ' ? "space" : next ? ch : "-");
+            }
+            practice_demo_key(kind);
             /* 間違いに気づくまでは少し間が空く */
             next_key_ms += fix == 1 ? 330 : record_gap(&rng, next == ' ');
         }
@@ -404,6 +423,8 @@ static int run_record(void)
             fwrite(shot->data + (size_t)y * shot->header.stride, 1, SCREEN_W * 4, pipe);
         lv_draw_buf_destroy(shot);
     }
+    if (log)
+        fclose(log);
     if (PCLOSE(pipe) != 0) {
         fprintf(stderr, "record: ffmpeg failed\n");
         result = 1;
