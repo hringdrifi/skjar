@@ -87,26 +87,7 @@ if(SKJAR_UI_BACKEND STREQUAL "windows")
     target_link_libraries(skjar-type PRIVATE user32 gdi32 winmm)
 endif()
 
-# Claude Code と Codex を使うアプリ（コンソールから起動する、別の実行ファイル。src/agent_main.c。
-# エージェントの本体は PC で動く。software/agent/）
-add_executable(skjar-agent
-    src/agent_main.c
-    src/agent_view.c
-    src/agent_link.c
-    src/agent_proc.c
-    src/json.c
-    src/keys_source.c
-    src/platform.c
-    src/settings.c)
-if(NOT MSVC)
-    target_compile_options(skjar-agent PRIVATE -Wall -Wextra)
-endif()
-target_link_libraries(skjar-agent PRIVATE lvgl::lvgl)
-if(SKJAR_UI_BACKEND STREQUAL "windows")
-    target_link_libraries(skjar-agent PRIVATE user32 gdi32 winmm)
-endif()
-
-install(TARGETS skjar-ui skjar-type skjar-agent RUNTIME DESTINATION bin)
+install(TARGETS skjar-ui skjar-type RUNTIME DESTINATION bin)
 
 # UART の行の組み立てと読み取りのテスト（ctest で走らせる）
 enable_testing()
@@ -139,9 +120,6 @@ if(NOT MSVC)
 endif()
 add_test(NAME typetest COMMAND typetest-test)
 
-# skjar-agent：JSON と、ブリッジからの行の読み取りのテスト（子プロセスは、テストの中のにせもの）
-add_executable(agent-link-test tests/agent_link_test.c src/agent_link.c src/json.c)
-if(NOT MSVC)
-    target_compile_options(agent-link-test PRIVATE -Wall -Wextra)
-endif()
-add_test(NAME agent-link COMMAND agent-link-test)
+# コンソールから起動するアプリ（software/apps/<名前>/。software/README.md）。LVGL をここで用意してあるので、
+# 同じビルドに取り込む（アプリごとに LVGL をビルドし直さない）。実行ファイルとテストは、アプリの側で決める
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../apps/agent ${CMAKE_CURRENT_BINARY_DIR}/apps/agent)

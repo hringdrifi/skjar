@@ -18,7 +18,6 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
 | サイバーデッキモードへ（System の Open console で UI を閉じる。コンソールで `skjar` と打つと戻る）、CPU のグラフ、RP2040 の UF2、電源を切る（System） | 実装した。UF2 と電源は長押し |
-| Claude Code と Codex を使うアプリ（`skjar-agent`。タッチ UI とは別の実行ファイルで、コンソールから起動する）：PC のセッションの一覧、続きからの再開、プロンプトの送信、応答の表示、承認 | 実装した（[src/agent_main.c](src/agent_main.c)。下の「Claude Code と Codex（skjar-agent）」）。Windows の窓で、PC のブリッジにつないで、Codex のセッションの再開・送信・承認まで確かめた（2026-12-04）。aarch64 Linux 向け（fbdev）はコンパイルまで。実機と SSH 越しは未確認 |
 | 打鍵練習のアプリ（`skjar-type`。タッチ UI とは別の実行ファイルで、コンソールから起動する）：決まった時間（15 / 30 / 60 / 120 秒）、流れてくる英単語を物理キーで打ち、WPM・Raw・正確さを出す | 実装した（[src/type_main.c](src/type_main.c)。下の「打鍵練習（skjar-type）」）。Windows の窓で起動し、画面の写し（`--snapshot`）で、打つ・間違いの表示・打ち直し・時間切れの結果・最高の記録を確かめた（2026-12-04）。aarch64 Linux 向け（fbdev）はコンパイルまで。実機では未確認 |
 | 技適の表示とライセンス（System の「Regulatory & licenses」と、「PC につないで」のお知らせのボタン）：内蔵の CM0 の技適マーク・記号 R・番号（電磁的表示）と、ライセンス・出典の一覧と原文。天気のウィジェットに Open-Meteo の出典 | 実装した（[src/about.c](src/about.c)。[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。Windows の窓で、開く・閉じる・項目を選ぶを確かめた。技適は CM0 の個体の表示とアンテナを現物で確かめた（2026-12-03）ので、「PROVISIONAL」は出さない |
 | PC につないでいないとき（RP2040 から `USB,0`）に「Connect SKJAR to a PC」と Open console のボタンを重ねて出す。`--start boot` では、PC がなければ UI を出さずにコンソールへ | 実装した。標準入力の `USB,0` / `USB,1` で確かめた |
@@ -50,11 +49,6 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
 | [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
 | [src/type_main.c](src/type_main.c) | 打鍵練習のアプリ（`skjar-type`）の起動、描画先、メインループ |
-| [src/agent_main.c](src/agent_main.c) | エージェントのアプリ（`skjar-agent`）の起動、描画先、メインループ |
-| [src/agent_view.c](src/agent_view.c) | エージェントのアプリの画面（一覧、会話、承認） |
-| [src/agent_link.c](src/agent_link.c) | ブリッジとの行のやり取り（[software/agent/protocol.md](../agent/protocol.md)） |
-| [src/agent_proc.c](src/agent_proc.c) | ブリッジを子プロセスで動かす（パイプ。Linux と Windows） |
-| [src/json.c](src/json.c) | 小さな JSON の読み書き（LVGL を使わない） |
 | [src/practice.c](src/practice.c) | 打鍵練習の画面 |
 | [src/typetest.c](src/typetest.c) | 打鍵練習の中身（単語、文章を作る、採点。LVGL を使わない） |
 | [src/keys_source.c](src/keys_source.c) | 打鍵練習で、物理キーの文字を読む（Linux はキーボードの evdev、PC の窓は窓に打ったキー） |
@@ -111,7 +105,7 @@ build-windows\skjar-ui.exe
 
 - 初回は LVGL を `.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
 - 打鍵練習のアプリ（`build-windows\skjar-type.exe`）も一緒にできる（下の「打鍵練習（skjar-type）」）。
-- エージェントのアプリ（`build-windows\skjar-agent.exe`）も一緒にできる（下の「Claude Code と Codex（skjar-agent）」）。
+- コンソールから起動するアプリ（[software/apps/](../apps/)）も一緒にできる。いまは `build-windows\skjar-agent.exe`（[software/apps/agent/](../apps/agent/)）。
 - 窓は 1920 × 480。画面に収まらないときは `--zoom 75` や `--zoom 50` で縮める（Windows の拡大率の設定には従わない）。
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：
@@ -199,62 +193,6 @@ build-windows\skjar-type.exe --zoom 75
 
 - 無操作で画面を消す機能はない（タッチ UI の機能なので）。出したまま放っておかない。
 
-## Claude Code と Codex（skjar-agent）
-
-PC で動く Claude Code と Codex を、SKJÁR から使うアプリ。エージェントの本体は PC で動き、このアプリは表示と入力だけを受け持つ（全体は [software/agent/](../agent/)）。`skjar-type` と同じく、タッチ UI とは別の実行ファイルで、一緒にビルドされ、`cmake --install` で一緒に入る。
-
-- **コンソール（サイバーデッキモード）から起動する。** PC のブリッジを SSH で起動するので、先に PC の準備（[software/agent/README.md](../agent/README.md)）と、下の「CM0 の準備」を済ませておく：
-
-```sh
-skjar-agent
-```
-
-- **一覧の画面：** PC にあるセッションが新しい順に並ぶ（PC の CLI やデスクトップアプリで始めたものも出る）。
-  - **Tab**（か画面のボタン）で Claude と Codex を切り替える。**↑ ↓** で選び、**Enter**（か Open）で続きから再開する。画面では、選んである行をもう一度叩いても開く。
-  - **N**（か New）で新しいセッションを始める。作業フォルダは、選んであるセッションと同じフォルダ（左に名前が出る）。
-  - **R** で読み直す（ブリッジが切れていたら、つなぎ直す）。**Esc**（か Quit）で終わり、コンソールに戻る。
-- **会話の画面：** これまでのやり取り（新しいほうから 30 個）が出て、下の欄に打って **Enter**（か Send）で送る。
-  - 応答は届いた分から出る。コマンドの実行やファイルの編集は、灰色の 1 行で出る（終わると印が付き、失敗は赤）。
-  - **↑ ↓**（か指）で会話を上下に送る。上へ送ると、新しい行を追いかけるのをやめる（いちばん下に戻すと、また追いかける）。
-  - **Esc**：ターンの途中なら止める（画面の Stop も同じ）。そうでなければ一覧に戻る。
-- **承認：** コマンドの実行やファイルの変更の許可を求められると、右に枠が出る。**Y** 許可、**S** このセッションでは同じものを聞かない、**N** 拒否（画面のボタンでも）。枠が出ている間、ほかのキーは受けない。答えるまでターンは進まない。
-- 打てるのは英数字と記号だけ（CM0 に日本語の入力はない）。表示は日本語も出す。日本語のフォント（TTF）を起動時に読む（`fonts-ipafont-gothic` など。Widget strip の News と同じ場所を探す。`--font <ttf>` か `agent.conf` の `font=` で指定できる）。見つからなければ、日本語は出ない。
-- Markdown はそのまま出す（見出しや表の整形はしない）。
-- キーは `skjar-type` と同じく evdev から読み、動いている間は独り占めする（Ctrl+C では止まらない。US 配列）。`video` と `input` のグループも同じ。
-- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ。`--bridge <command>` はブリッジを起動するコマンド、`--config <path>` は設定のファイル。確認用：`--snapshot <bmp>` は画面を BMP に書いて終わる（`--demo <list|chat|approval>` を付けると、ブリッジにつながずに決まった場面を出す。付けなければ、つないで `--after <ms>` だけ動かしてから書く）。`--keys <keys>` は、キーを順に打ったことにする（`\n` Enter、`\t` Tab、`\e` Esc、`\u` `\d` ↑ ↓、`\w` 待つ）。
-
-### CM0 の準備
-
-1. PC に SSH の鍵で入れるようにする（パスワードを聞かれると、つながらない）。`~/.ssh/config` に PC を書いておくとよい：
-
-   ```
-   Host pc
-       HostName 192.168.1.20
-       User me
-       BatchMode yes
-       ServerAliveInterval 15
-   ```
-
-2. ブリッジを起動するコマンドを、`~/.config/skjar/agent.conf` に書く（`--bridge`、環境変数 `SKJAR_AGENT_BRIDGE` でもよい）：
-
-   ```
-   bridge=ssh pc skjar-agent-bridge
-   ```
-
-3. 日本語のフォントを入れる：
-
-   ```sh
-   sudo apt install fonts-ipafont-gothic
-   ```
-
-### Windows で試す
-
-同じ PC のブリッジを、SSH を通さずに直接起動して試せる（窓を選んで、PC のキーボードで打つ。日本語入力は切っておく）：
-
-```bat
-build-windows\skjar-agent.exe --zoom 75 --bridge "node ..\agent\bridge\src\main.js"
-```
-
 ## デモ動画
 
 紹介用のデモ動画を、UI 自身に撮らせる。窓を撮るのではなく、UI が台本（[tools/demo/script.txt](tools/demo/script.txt)）どおりに動き、画面を 1 コマずつ ffmpeg に渡す。動画の中の時間は UI が自分で進めるので、マウスを使わず、何度撮っても同じ動画になる。
@@ -317,7 +255,6 @@ py tools/make_movie.py 手元の動画.mp4 movie
 - フレームバッファの色の深さ（16 か 32 ビット。LVGL が合わせる）と、描き換えの速さ。Pi 4B では初期値が 16 ビットで、Picture のグラデーションに縞が出た。`cmdline.txt` に `video=DSI-1:480x1920-32@60` を足して 32 ビットにすると消え、動きも滑らかなまま（2026-11-12）。CM0 で 32 ビットのときの速さは未確認
 - バックライトのデバイスの名前と、`max_brightness`
 - 打鍵練習のアプリ（`skjar-type`）：コンソールから起動して打てるか、終わるとコンソールが戻るか（[docs/open-items.md](../../docs/open-items.md)）
-- エージェントのアプリ（`skjar-agent`）：SSH 越しにブリッジにつながるか、日本語が出るか、長い応答で描画が遅れないか（[docs/open-items.md](../../docs/open-items.md)）
 - 無操作で画面を消したあと、戻るか（FBIOBLANK、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか

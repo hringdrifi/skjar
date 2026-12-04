@@ -1,5 +1,5 @@
 /*
- * ブリッジ（software/agent/bridge）を子プロセスで動かし、標準入出力をパイプでつなぐ（skjar-agent 用）。
+ * ブリッジ（software/apps/agent/bridge）を子プロセスで動かし、標準入出力をパイプでつなぐ（skjar-agent 用）。
  * 実機では `ssh <PC> skjar-agent-bridge`、PC の窓で試すときは `node .../bridge/src/main.js` など。
  * 子プロセスの標準エラーは、このアプリの標準エラーにそのまま出る。動かせるのは 1 つだけ。
  */

@@ -1,6 +1,6 @@
 # エージェントのブリッジのプロトコル
 
-CM0 のクライアントと、PC のブリッジ（[bridge/](bridge/)）の間のやり取り。RP2040 との UART（[docs/protocol.md](../../docs/protocol.md)）とは別のもの。
+CM0 のクライアントと、PC のブリッジ（[bridge/](bridge/)）の間のやり取り。RP2040 との UART（[docs/protocol.md](../../../docs/protocol.md)）とは別のもの。
 
 - クライアントが `ssh <PC> skjar-agent-bridge` を子プロセスとして起動し、その標準入出力を使う。
 - 1 行に 1 つの JSON（UTF-8、改行は `\n`）。クライアントからの行は `op`、ブリッジからの行は `ev` で種類を表す。

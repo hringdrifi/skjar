@@ -1,11 +1,12 @@
 /*
- * skjar-agent：PC で動く Claude Code と Codex を、SKJÁR から使うアプリ（software/agent/）。
+ * skjar-agent：PC で動く Claude Code と Codex を、SKJÁR から使うアプリ（software/apps/agent/）。
  * skjar-type と同じく、タッチ UI（skjar-ui）とは別の実行ファイルで、コンソール（サイバーデッキモード）
- * から起動し、画面いっぱいに出す。一覧の画面で Esc か Quit のボタンで終わり、コンソールに戻る。
+ * から起動し、画面いっぱいに出す。ビルドはタッチ UI と一緒（software/ui/CMakeLists.txt が取り込む）。一覧の画面で Esc か Quit のボタンで終わり、コンソールに戻る。
  *
- * エージェントの本体は PC で動く。このアプリは、PC のブリッジ（software/agent/bridge）を SSH で起動し、
- * 標準入出力で行をやり取りして、表示と入力だけを受け持つ（software/agent/protocol.md）。
- * 画面の中身は agent_view.c、行のやり取りは agent_link.c、子プロセスは agent_proc.c、キーは keys_source.c。
+ * エージェントの本体は PC で動く。このアプリは、PC のブリッジ（software/apps/agent/bridge）を SSH で起動し、
+ * 標準入出力で行をやり取りして、表示と入力だけを受け持つ（software/apps/agent/protocol.md）。
+ * 画面の中身は agent_view.c、行のやり取りは agent_link.c、子プロセスは agent_proc.c。キー（keys_source.c）と
+ * 時刻・設定のフォルダ（platform.c、settings.c）は、タッチ UI のソース（software/ui/src）を使う。
  *
  * 実機（fbdev）：skjar-ui と同じく /dev/fb0 に描き、90° 回して 1920 × 480 の横長で使う。skjar-ui が
  *   出ている間は起動しない（フレームバッファのロックを取り合う）。

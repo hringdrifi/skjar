@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 LVGL_TAG = "v9.6.0"  # CMakeLists.txt と同じ版
 
 UI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APPS = os.path.join(os.path.dirname(UI), "apps")  # コンソールから起動するアプリ（software/apps/<名前>/）
 LVGL = os.path.join(UI, ".deps", "lvgl")
 OUT = os.path.join(UI, "build-windows")
 OBJ = os.path.join(OUT, "obj")
@@ -36,7 +37,9 @@ UI_SOURCES = ["main.c", "ui.c", "link.c", "serial_port.c", "platform.c", "trackp
 # 打鍵練習のアプリ（skjar-type）。platform.c と settings.c は skjar-ui と共通
 TYPE_ONLY_SOURCES = ["type_main.c", "practice.c", "typetest.c", "keys_source.c"]
 TYPE_SOURCES = TYPE_ONLY_SOURCES + ["platform.c", "settings.c"]
-# エージェントのアプリ（skjar-agent）。keys_source.c は skjar-type と、platform.c と settings.c は skjar-ui と共通
+# エージェントのアプリ（skjar-agent。software/apps/agent/src）。keys_source.c は skjar-type と、
+# platform.c と settings.c は skjar-ui と共通
+AGENT = os.path.join(APPS, "agent")
 AGENT_ONLY_SOURCES = ["agent_main.c", "agent_view.c", "agent_link.c", "agent_proc.c", "json.c"]
 AGENT_SOURCES = AGENT_ONLY_SOURCES + ["keys_source.c", "platform.c", "settings.c"]
 
@@ -62,9 +65,10 @@ def compile_one(src, warn):
     obj = os.path.join(OBJ, rel + ".o")
     headers_newer = os.path.getmtime(os.path.join(UI, "lv_conf.h"))
     if os.path.exists(obj) and os.path.getmtime(obj) >= max(os.path.getmtime(src), headers_newer) \
-            and not src.startswith(os.path.join(UI, "src")):
+            and src.startswith(LVGL):   # SKJAR のソースは、ヘッダの変更を追わないので毎回コンパイルする
         return obj, 0, ""
-    flags = ["-Wall", "-Wextra"] if warn else ["-w"]
+    # SKJAR のソース：アプリ（software/apps/）は、タッチ UI のソース（キーの読み取り、時刻、設定）のヘッダも使う
+    flags = ["-Wall", "-Wextra", "-I", os.path.join(UI, "src")] if warn else ["-w"]
     r = subprocess.run(ZIG + CFLAGS + flags + ["-c", src, "-o", obj], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return obj, r.returncode, r.stderr
 
@@ -89,10 +93,11 @@ def main():
     os.makedirs(OBJ, exist_ok=True)
 
     lv = lvgl_sources()
-    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + TYPE_ONLY_SOURCES + AGENT_ONLY_SOURCES]
+    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + TYPE_ONLY_SOURCES] \
+        + [os.path.join(AGENT, "src", f) for f in AGENT_ONLY_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
             os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "typetest_test.c"),
-            os.path.join(UI, "tests", "agent_link_test.c")]
+            os.path.join(AGENT, "tests", "agent_link_test.c")]
     print(f"compiling {len(lv)} LVGL files and {len(ui) + len(test)} SKJAR files ...")
     with ThreadPoolExecutor(args.j) as ex:
         res_lv = list(ex.map(lambda s: compile_one(s, False), lv))

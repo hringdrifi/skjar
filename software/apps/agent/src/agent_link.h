@@ -1,5 +1,5 @@
 /*
- * ブリッジとの行のやり取り（skjar-agent 用。仕様は software/agent/protocol.md）。
+ * ブリッジとの行のやり取り（skjar-agent 用。仕様は software/apps/agent/protocol.md）。
  * 受けた行を読んで、出来事ごとの関数を呼ぶ。送る行を組み立てる。
  * 子プロセスの扱いは agent_proc.c。行の読み取り（agent_link_handle_line）は、子プロセスなしで試せる。
  */

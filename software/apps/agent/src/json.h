@@ -1,5 +1,5 @@
 /*
- * 小さな JSON の読み書き（skjar-agent がブリッジとやり取りする行のため。software/agent/protocol.md）。
+ * 小さな JSON の読み書き（skjar-agent がブリッジとやり取りする行のため。software/apps/agent/protocol.md）。
  *
  * 木は作らない。1 行の文字列の中を指すポインタ（値の先頭）で扱い、欲しいメンバーをその場で探す。
  * 壊れた入力では NULL や false を返す。

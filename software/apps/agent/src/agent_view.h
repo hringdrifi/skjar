@@ -1,5 +1,5 @@
 /*
- * skjar-agent の画面。PC で動く Claude Code と Codex を、SKJÁR から使う（software/agent/）。
+ * skjar-agent の画面。PC で動く Claude Code と Codex を、SKJÁR から使う（software/apps/agent/）。
  *
  * 2 つの画面を行き来する：
  *   一覧：PC にあるセッションを新しい順に並べる。Claude と Codex を切り替え、選んで続きから再開するか、
