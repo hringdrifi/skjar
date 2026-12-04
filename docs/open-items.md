@@ -113,7 +113,7 @@
   - 今より弱い電源を B につないだときは、CC_B を見て先回りで負荷を落とすと決めた（[design-decisions.md](design-decisions.md) の 2.4）。USB-A → C の変換ケーブルで、後追いの対処（`PWR_ST` の割り込みで LCD を切る）が間に合うかを実物で確かめる
 - [x] CM0 の USB ブート要求のキーの組み合わせ（SW102 の代わり）：Esc を押しながら USB を挿す（2026-11-17。firmware/rp2040/src/power.rs）。基板で確かめる
 - [ ] タッチ UI の試作（LVGL、[software/ui/](../software/ui/)）を実機で確かめる：パネルとタッチの向き、描き換えの速さと CPU の負荷、バックライトのデバイス
-- [ ] UI の描く先を DRM / KMS のページフリップにした（2026-12-04。フレームバッファでは動画のティアリングが激しかった。software/ui/src/display_drm.c）。Pi 4B と DSI のパネルでビルドが通り、動画のティアリングが消えた（2026-12-04）。残り：Console で UI を閉じたときにコンソールが戻るか、Plymouth の起動画面から UI に切り替わるか、Zero 2 W での動画の重さ
+- [ ] UI の描く先を DRM / KMS のページフリップにした（2026-12-04。フレームバッファでは動画のティアリングが激しかった。software/ui/src/display_drm.c）。Pi 4B と DSI のパネルでビルドが通り、動画のティアリングが消えた。Console で UI を閉じるとコンソールが戻り、Plymouth の起動画面からも UI に切り替わる（2026-12-04）。残り：Zero 2 W での動画の重さ
 - [ ] 無操作で画面を消す（[design-decisions.md](design-decisions.md) の 4 章。2026-12-04 に UI と RP2040 に入れた。Windows の窓でだけ確かめた）を実機で確かめる：
   - DRM の DPMS（UI が DRM に描くようにした 2026-12-04 から。`--drm off` のときは FBIOBLANK）でパネルとバックライトが消え、戻るか（Pi 4B と DSI のパネルで試せる。ここでは叩いても戻るはず）
   - `LCD_EN` で電源を切ったパネルが、電源を入れ直して DPMS を戻すだけで映るか（ドライバが初期化し直すか）。`LCD,1` から表示を戻すまでの待ち（いまは仮に 300 ms。software/ui/src/ui.c の `SCREEN_POWER_UP_MS`）
