@@ -31,7 +31,11 @@ typedef struct {
     int shown_widget;                   /* Widget strip に出していたもの（次の起動でも同じものから） */
     char news_feeds[160];               /* News のジャンル（fetch_news.py の名前をカンマで。空なら主要ニュース） */
     char weather_city[48];              /* Weather の場所（英語の地名。空なら fetch_weather.py の初期値の東京） */
+    int screen_off_s;                   /* 触らず、打たずにこの秒数がたったら画面を消す。0 なら消さない */
 } settings_t;
+
+/* 画面を消すまでの秒数の上限（1 日） */
+#define SETTINGS_SCREEN_OFF_MAX_S 86400
 
 /* path が NULL なら上の場所を使う */
 void settings_load(const char *path);

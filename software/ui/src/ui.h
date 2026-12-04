@@ -9,6 +9,7 @@
 typedef struct {
     void (*poweroff)(void);     /* 電源を切るボタンと、RP2040 からの SHUTDOWN */
     void (*open_console)(void); /* サイバーデッキモードへ：UI を閉じて、コンソールに戻る */
+    void (*screen_power)(bool on);  /* パネルの表示を止める（false）・戻す（true）。NULL なら何もしない */
     const char *background_png;     /* 背景の画像（PNG）。NULL なら描いた絵を使う（background.h） */
     const char *movie_path;         /* 隠し機能の動画（.skm。movie.h） */
     const char *font_path;          /* 日本語のフォント（ニュースの電光掲示板）。NULL なら探す（widgets.h） */
@@ -25,8 +26,11 @@ void ui_set_touch_label(int layer, int index, const char *code);
 /* USER キー（link の user_key から）：U0〜U3 でタブを開く */
 void ui_user_key(int id, bool pressed);
 
-/* 文字や機能のキーが押された（link の activity から）：設定によって元のタブに戻る */
+/* 文字や機能のキーが押された（link の activity から）：設定によって元のタブに戻る。画面を消していたら点ける */
 void ui_activity(void);
+
+/* 画面を消しているなら、待たずにすぐ戻す（UI を終わるとき） */
+void ui_screen_restore(void);
 
 /* 録画（recorder.c）から：台本どおりに見せる操作。ui_demo_start のあとは、指を読まない */
 void ui_demo_start(void);

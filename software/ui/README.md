@@ -16,6 +16,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Picture を選ぶ | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | トラックパッド（Pad）：1 本指で移動・叩いてクリック・叩いてすぐ動かしてドラッグ、2 本指でスクロール・叩いて右クリック、3 本指で叩いて中クリック、スクロールの帯、L / M / R ボタン | 実装した。UART の `PTR` / `WHEEL` で RP2040 に送る。実機（Linux）ではタッチパネルの evdev からマルチタッチを読む。実機のパネルでは未確認 |
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
+| 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
 | サイバーデッキモードへ（System の Open console で UI を閉じる。コンソールで `skjar` と打つと戻る）、CPU のグラフ、RP2040 の UF2、電源を切る（System） | 実装した。UF2 と電源は長押し |
 | 技適の表示とライセンス（System の「Regulatory & licenses」と、「PC につないで」のお知らせのボタン）：内蔵の CM0 の技適マーク・記号 R・番号（電磁的表示）と、ライセンス・出典の一覧と原文。天気のウィジェットに Open-Meteo の出典 | 実装した（[src/about.c](src/about.c)。[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。Windows の窓で、開く・閉じる・項目を選ぶを確かめた。技適は CM0 の個体の表示とアンテナを現物で確かめた（2026-12-03）ので、「PROVISIONAL」は出さない |
 | PC につないでいないとき（RP2040 から `USB,0`）に「Connect SKJAR to a PC」と Open console のボタンを重ねて出す。`--start boot` では、PC がなければ UI を出さずにコンソールへ | 実装した。標準入力の `USB,0` / `USB,1` で確かめた |
@@ -192,7 +193,7 @@ py tools/make_movie.py 手元の動画.mp4 movie
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
 | `--background <png>` | 起動時に描くオーロラ風の絵 | 背景の画像（Look が Picture のとき）。1920 × 480 だと描き換えが軽い。ほかの大きさは画面を覆うように拡大・縮小する |
 | `--movie <skm>` | 設定のフォルダの `movie.skm` | 隠し機能の動画 |
-| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（元のタブに戻るか、見た目、Widget strip に出すもの）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
+| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（元のタブに戻るか、見た目、Widget strip に出すもの、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
 | `--font <ttf>` | 決まった場所を探す（上の「Widget strip」） | ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC。TTC は 1 つ目の書体） |
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |
@@ -203,6 +204,7 @@ py tools/make_movie.py 手元の動画.mp4 movie
 - パネルの向き（`--rotate`）と、タッチの向きが画面と合うか
 - フレームバッファの色の深さ（16 か 32 ビット。LVGL が合わせる）と、描き換えの速さ。Pi 4B では初期値が 16 ビットで、Picture のグラデーションに縞が出た。`cmdline.txt` に `video=DSI-1:480x1920-32@60` を足して 32 ビットにすると消え、動きも滑らかなまま（2026-11-12）。CM0 で 32 ビットのときの速さは未確認
 - バックライトのデバイスの名前と、`max_brightness`
+- 無操作で画面を消したあと、戻るか（FBIOBLANK、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか
 - トラックパッドの速さ・加速・スクロールの量（`trackpad.c` の先頭の定数）

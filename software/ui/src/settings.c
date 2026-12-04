@@ -16,7 +16,7 @@
 #define SEP "/"
 #endif
 
-static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN };
+static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN, .screen_off_s = 15 * 60 };
 static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ */
 static char dir_path[512];
 
@@ -90,6 +90,12 @@ void settings_load(const char *path)
             snprintf(current.news_feeds, sizeof current.news_feeds, "%s", val);
         } else if (strcmp(key, "weather_city") == 0) {
             snprintf(current.weather_city, sizeof current.weather_city, "%s", val);
+        } else if (strcmp(key, "screen_off") == 0) {
+            /* 秒。0 は消さない。System タブで選べる値のほかも書ける（試すときの 10 など） */
+            char *end;
+            long v = strtol(val, &end, 10);
+            if (end != val && *end == '\0' && v >= 0 && v <= SETTINGS_SCREEN_OFF_MAX_S)
+                current.screen_off_s = (int)v;
         }
     }
     fclose(f);
@@ -144,6 +150,7 @@ void settings_save(void)
         fprintf(f, "news_feeds=%s\n", current.news_feeds);
     if (current.weather_city[0])
         fprintf(f, "weather_city=%s\n", current.weather_city);
+    fprintf(f, "screen_off=%d\n", current.screen_off_s);
     fclose(f);
 }
 

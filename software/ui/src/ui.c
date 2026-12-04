@@ -272,6 +272,9 @@ static chip_t cpu_chip(lv_obj_t *parent)
 static void show_tab(int tab, bool by_key);
 static void release_all_keys(void);
 static lv_obj_t *pc_notice;   /* 「PC につないでください」 */
+static void screen_idle_check(void);
+static void screen_wake(void);
+static void screen_key_seen(void);
 
 /* ---- 隠し機能：時計を 5 回叩くと動画（movie.h） ---- */
 
@@ -422,6 +425,7 @@ static void tick_1s(lv_timer_t *t)
     (void)t;
     update_clock();
     update_sysinfo();
+    screen_idle_check();
 }
 
 /* ---- Keys：タッチキー ---- */
@@ -738,6 +742,18 @@ static void bl_slider_cb(lv_event_t *e)
     backlight_set_level(lv_slider_get_value(lv_event_get_target_obj(e)));
 }
 
+/* 画面を消すまでの時間（秒。0 は消さない）。並びは下の screen_off_map と同じ */
+static const int screen_off_choices[] = { 0, 5 * 60, 15 * 60, 30 * 60 };
+
+static void screen_off_selector_cb(lv_event_t *e)
+{
+    uint32_t id = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
+    if (id < COUNT(screen_off_choices)) {
+        settings()->screen_off_s = screen_off_choices[id];
+        settings_save();
+    }
+}
+
 static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
 {
     *panel = plain_box(parent);
@@ -784,6 +800,24 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_add_event_cb(bl_slider, bl_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
     bl_note = lv_label_create(row);
     lv_label_set_text(bl_note, "");
+
+    /* 触らず、打たずにいたら画面を消すまでの時間（残像と消費電力のため。下の「画面を消す」）。
+     * ui.conf に選べない値（試すときの 10 秒など）が書いてあれば、どれも選ばれていない表示になる */
+    lv_obj_t *off_title = lv_label_create(row);
+    lv_label_set_text(off_title, LV_SYMBOL_EYE_CLOSE "  Screen off");
+    static const char *screen_off_map[] = { "Never", "5 min", "15 min", "30 min", "" };
+    lv_obj_t *off = lv_buttonmatrix_create(row);
+    lv_buttonmatrix_set_map(off, screen_off_map);
+    lv_buttonmatrix_set_button_ctrl_all(off, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
+    lv_buttonmatrix_set_one_checked(off, true);
+    lv_obj_set_size(off, 520, LV_PCT(100));
+    lv_obj_set_style_pad_all(off, 0, 0);
+    for (uint32_t i = 0; i < COUNT(screen_off_choices); i++)
+        if (settings()->screen_off_s == screen_off_choices[i])
+            lv_buttonmatrix_set_button_ctrl(off, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_obj_add_event_cb(off, screen_off_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    glass_matrix(off);
+    press_look(off, LV_PART_ITEMS | LV_STATE_PRESSED);
 }
 
 /* ---- System ---- */
@@ -1048,12 +1082,15 @@ static void show_tab(int tab, bool by_key)
 
 void ui_user_key(int id, bool pressed)
 {
+    if (pressed)
+        screen_key_seen();
     if (pressed && id >= 0 && id < TAB_COUNT)
         show_tab(id, true);
 }
 
 void ui_activity(void)
 {
+    screen_key_seen();
     widgets_key_activity();     /* Widget strip の Typing が数える */
     /* Keys では戻らない（打っている最中なので） */
     if (active_tab == TAB_KEYS || active_tab == return_tab)
@@ -1097,11 +1134,129 @@ void ui_demo_look(int look)
     apply_look(settings()->look);
 }
 
+/* ---- 画面を消す ----
+ *
+ * 触らず、打たずに設定の時間がたったら、画面を消す（同じ絵を出し続けたときの液晶の残像と、消費電力のため）。
+ * バックライトを消すだけでは画素は同じ絵で動き続けるので、表示そのものを止める：
+ *   消す：黒い面で覆う → バックライト 0 → パネルの表示を止める（actions.screen_power。実機は FBIOBLANK）
+ *         → RP2040 に LCD の電源を切ってもらう（UART の LCD,0。docs/protocol.md の 1.3）
+ *   戻す：LCD,1 → 電源が立つのを待つ → 表示を戻す → バックライト → 黒い面を消す
+ * 戻すきっかけは、キー（RP2040 の ACT と USER）と、画面を叩くこと。LCD の電源を切るとタッチパネルも
+ * 止まるので、実機ではキーで戻す（叩いて戻せるのは、LCD の電源を切れない試作機と PC の窓）。
+ * 戻すのに叩いた指は、離れるまでどのボタンも押さない。
+ * RP2040 は LCD が消えている間、物理キーだけで打てるキーマップにする（docs/protocol.md の 2.6） */
+
+#define SCREEN_POWER_UP_MS 300  /* LCD,1 を送ってから表示を戻すまで。TODO（実機）：パネルが立ち上がる時間で決める */
+
+static lv_obj_t *screen_cover;      /* 消している間、画面を覆う黒い面。NULL なら点いている */
+static lv_timer_t *screen_wake_timer;
+static uint32_t last_key_ms;        /* 最後にキーが押された時刻（lv_tick） */
+
+static void screen_cover_pressed(lv_event_t *e)
+{
+    (void)e;
+    screen_wake();
+}
+
+static void screen_off(void)
+{
+    if (screen_cover)
+        return;
+    fprintf(stderr, "screen: off\n");
+    release_all_keys();
+    widgets_release();
+    trackpad_reset();
+    /* いちばん上の層に置く（「PC につないで」や Regulatory & licenses の画面よりも上） */
+    screen_cover = lv_obj_create(lv_layer_sys());
+    lv_obj_remove_style_all(screen_cover);
+    lv_obj_set_size(screen_cover, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(screen_cover, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(screen_cover, lv_color_black(), 0);
+    lv_obj_set_clickable(screen_cover, true);
+    lv_obj_add_event_cb(screen_cover, screen_cover_pressed, LV_EVENT_PRESSED, NULL);
+    lv_refr_now(NULL);      /* 黒を描いてから止める */
+    backlight_set_on(false);
+    if (actions.screen_power)
+        actions.screen_power(false);
+    link_send_lcd(false);
+}
+
+static void screen_show(void)
+{
+    if (screen_wake_timer) {
+        lv_timer_delete(screen_wake_timer);
+        screen_wake_timer = NULL;
+    }
+    if (!screen_cover)
+        return;
+    if (actions.screen_power)
+        actions.screen_power(true);
+    backlight_set_on(true);
+    lv_obj_delete(screen_cover);
+    screen_cover = NULL;
+    /* 戻すのに叩いた指が、下のボタンやタッチキーを押さないように */
+    for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i))
+        lv_indev_wait_release(i);
+    wait_release = true;
+    lv_display_trigger_activity(lv_display_get_default());
+    last_key_ms = lv_tick_get();
+    fprintf(stderr, "screen: on\n");
+}
+
+static void screen_wake_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    screen_show();
+}
+
+static void screen_wake(void)
+{
+    if (!screen_cover || screen_wake_timer)
+        return;
+    link_send_lcd(true);
+    screen_wake_timer = lv_timer_create(screen_wake_timer_cb, SCREEN_POWER_UP_MS, NULL);
+}
+
+/* キーが押された（ACT、USER）：無操作の時間を数え直し、消していたら戻す */
+static void screen_key_seen(void)
+{
+    last_key_ms = lv_tick_get();
+    screen_wake();
+}
+
+/* 1 秒ごと：設定の時間、指もキーもなければ消す */
+static void screen_idle_check(void)
+{
+    int limit_s = settings()->screen_off_s;
+    if (screen_cover || limit_s <= 0 || demo_mode)
+        return;
+    if (movie_playing()) {      /* 隠し機能の動画を見ている間は消さない */
+        lv_display_trigger_activity(lv_display_get_default());
+        return;
+    }
+    uint32_t touch_idle = lv_display_get_inactive_time(NULL);
+    uint32_t key_idle = lv_tick_elaps(last_key_ms);
+    uint32_t idle = touch_idle < key_idle ? touch_idle : key_idle;
+    if (idle >= (uint32_t)limit_s * 1000u)
+        screen_off();
+}
+
+void ui_screen_restore(void)
+{
+    if (!screen_cover)
+        return;
+    link_send_lcd(true);
+    platform_sleep_ms(SCREEN_POWER_UP_MS);
+    screen_show();
+}
+
 static void input_timer_cb(lv_timer_t *t)
 {
     (void)t;
     if (labels_dirty)
         refresh_labels();
+    if (screen_cover)
+        return;     /* 消している間は、タッチキーもトラックパッドも読まない */
     /* 動画を流している間は、指を読まない。止めたあとは、止めるのに叩いた指が離れるまで待つ */
     static bool was_playing;
     if (movie_playing()) {
@@ -1223,6 +1378,12 @@ void ui_show_link_state(const link_state_t *s)
     /* RP2040 とのつながり：切れているときだけ出す */
     chip_set(&chip_link, COLOR_BAD, LV_SYMBOL_WARNING "  RP2040");
     lv_obj_set_hidden(chip_link.box, s->connected);
+
+    /* 画面を消している間に RP2040 とつながり直した：RP2040 は HELLO で LCD を入れ直すので、もう一度切ってもらう */
+    static bool was_connected;
+    if (s->connected && !was_connected && screen_cover && !screen_wake_timer)
+        link_send_lcd(false);
+    was_connected = s->connected;
 
     /* レイヤー：0 以外は目立つ色に（タッチキーの中身が変わっている） */
     if (s->layer >= 0)

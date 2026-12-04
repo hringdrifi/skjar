@@ -66,9 +66,11 @@ int backlight_effective(void)
     return level < limit ? level : limit;
 }
 
+static bool lit = true;
+
 static void apply(void)
 {
-    int v = backlight_effective();
+    int v = lit ? backlight_effective() : 0;
     if (max_brightness <= 0 || v == written)
         return;
     FILE *f = fopen(brightness_path, "w");
@@ -97,6 +99,15 @@ void backlight_set_level(int l)
 void backlight_set_limit(int l)
 {
     limit = clamp255(l);
+    apply();
+}
+
+void backlight_set_on(bool on)
+{
+    lit = on;
+    /* 点けるときは、同じ値でも書き直す（パネルの電源を入れ直すと、ドライバが値を変えていることがある） */
+    if (on)
+        written = -1;
     apply();
 }
 

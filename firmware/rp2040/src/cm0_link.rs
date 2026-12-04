@@ -196,6 +196,8 @@ fn ui_gone(why: &str) {
     });
     if was {
         info!("cm0_link: UI gone ({})", why);
+        // UI が画面を消したまま（`LCD,0`）いなくなっても、コンソールや次の UI が見えるように入れ直す
+        power::lcd_request(true);
     }
     reports::release_touch();
     release_touch_keys();
@@ -442,6 +444,8 @@ fn handle_line(line: &[u8]) {
             reports::release_touch();
             release_touch_keys();
             // UI が出た：PC があればすぐ USB に。返事の OUT で、UI は残るか閉じるかを決める
+            // 新しい UI は画面が点いているつもりで始まる（前の UI が `LCD,0` のまま落ちていても）
+            power::lcd_request(true);
             power::cm0_seen();
             ui_seen();
             send(Msg::State);

@@ -17,6 +17,9 @@ bool backlight_open(void);
 void backlight_set_level(int level);
 void backlight_set_limit(int limit);
 
+/* 画面を消している間は 0 を書く（false）。戻すと、好みの明るさと上限の低い方に戻る */
+void backlight_set_on(bool on);
+
 int backlight_level(void);
 int backlight_effective(void);
 
