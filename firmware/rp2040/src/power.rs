@@ -273,6 +273,8 @@ impl Power {
         info!("power: CM0 on");
         self.board.set_cm0(true);
         STATUS.lock(|s| s.borrow_mut().cm0_seen = None);
+        // 起動の画面が見えるように。前に UI が `LCD,0` で消したままでも、入れ直す
+        self.lcd_wanted = true;
         self.cm0 = Cm0::Starting(now);
     }
 

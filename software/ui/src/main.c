@@ -25,6 +25,7 @@
 #if defined(SKJAR_UI_FBDEV)
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/fb.h>
 #include <linux/kd.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -231,6 +232,7 @@ static int create_display(void)
 
 static void restore_console(void) {}
 static void watchdog_ping(void) {}
+static void screen_power(bool on) { (void)on; }    /* 窓は、UI が黒い面で覆うだけ */
 
 #elif defined(SKJAR_UI_WINDOWS)
 
@@ -247,6 +249,7 @@ static int create_display(void)
 
 static void restore_console(void) {}
 static void watchdog_ping(void) {}
+static void screen_power(bool on) { (void)on; }    /* 窓は、UI が黒い面で覆うだけ */
 
 #else /* fbdev */
 
@@ -310,6 +313,21 @@ static void watchdog_ping(void)
     last_ms = now;
     static const char msg[] = "WATCHDOG=1";
     sendto(fd, msg, sizeof msg - 1, 0, (struct sockaddr *)&addr, addr_len);
+}
+
+/* パネルの表示を止める・戻す（無操作で画面を消すとき。ui.c の「画面を消す」）。フレームバッファの
+ * FBIOBLANK で頼むと、DRM のドライバがパネルを止め（バックライトも消える）、戻すときに初期化し直す。
+ * LCD の電源は別に RP2040 が切る（UART の LCD）。TODO（実機）：電源を入れ直したパネルが、これで戻るか */
+static void screen_power(bool on)
+{
+    int fd = open(opt.fb_path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        fprintf(stderr, "screen: cannot open %s: %s\n", opt.fb_path, strerror(errno));
+        return;
+    }
+    if (ioctl(fd, FBIOBLANK, on ? FB_BLANK_UNBLANK : FB_BLANK_POWERDOWN) != 0)
+        fprintf(stderr, "screen: FBIOBLANK %s failed: %s\n", on ? "unblank" : "powerdown", strerror(errno));
+    close(fd);
 }
 
 static void touch_found(lv_indev_t *indev, lv_evdev_type_t type, void *user)
@@ -430,6 +448,7 @@ int main(int argc, char **argv)
         .movie_path = movie_path,
         .font_path = opt.font,
         .open_console = open_console,
+        .screen_power = screen_power,
     };
     /* 録画：時計を録画の時計にしてから画面を作る（タイマーや動きが、録画の時計で進むように） */
     if (opt.record && (!opt.demo || !recorder_open(opt.demo, opt.record, 30))) {
@@ -459,6 +478,9 @@ int main(int argc, char **argv)
 
     if (to_console)
         fprintf(stderr, "closed for the console\n");
+    /* 画面を消したまま終わらない（次に出るコンソールや UI が見えなくなる） */
+    if (lv_display_get_default() != NULL)
+        ui_screen_restore();
     link_close();
     restore_console();
     return 0;
