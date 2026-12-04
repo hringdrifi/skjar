@@ -5,10 +5,11 @@
  *
  * The codec drives BCLK and LRCLK from a 12 MHz MCLK; the Pi and the
  * microphone only receive them. The stock simple-audio-card cannot do
- * this board, for two reasons (rpi-6.12.y):
+ * this board, for two reasons (rpi-6.12.y, rpi-6.18.y):
  *
- *  - it allows one codec per link, so the DAC and the microphone cannot
- *    share the I2S of the Pi;
+ *  - it allows one codec per link (so does audio-graph-card, and the
+ *    Pi kernel has no audio-graph-card2), so the DAC and the microphone
+ *    cannot share the I2S of the Pi;
  *  - the DAC has no capture stream, so on a capture-only stream ASoC
  *    never calls its hw_params (no PLL setup) and DAPM never powers its
  *    clock tree: the codec puts no BCLK on the bus and the microphone

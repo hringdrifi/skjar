@@ -6,9 +6,9 @@ SKJÁR のサウンドカード「skjar」のマシンドライバ（`snd-soc-sk
 
 ## なぜ自作するか
 
-rpi-6.12.y のソースで確かめた（2026-12-04）。
+rpi-6.12.y と rpi-6.18.y（試作の Pi 4B は 6.18.60）のソースで確かめた（2026-12-04）。
 
-- **`simple-audio-card` は 1 つのリンクにコーデックを 1 個しか持てない**（`simple-card.c` の `li->num[li->link].codecs = 1`）。CM0 の I²S は 1 本なので、DAC とマイクを同じリンクに並べる必要がある。複数のコーデックを持てる `audio-graph-card` / `audio-graph-card2` は、Raspberry Pi のカーネル設定（bcmrpi / bcm2709 / bcm2711 の defconfig）でビルドされていない
+- **`simple-audio-card` は 1 つのリンクにコーデックを 1 個しか持てない**（`simple-card.c` の `li->num[li->link].codecs = 1`）。CM0 の I²S は 1 本なので、DAC とマイクを同じリンクに並べる必要がある。Raspberry Pi のカーネルにモジュールで入っている `audio-graph-card` も同じ（`audio-graph-card.c` の `li->num[li->link].codecs = 1`）。複数のコーデックを持てる `audio-graph-card2` は入っていない（6.18.60 の Pi 4B で `modinfo` して確認）
 - **DAC3100 は、再生していないと BCLK / WCLK を出さない。** コーデックがマスターのときに足されるルートは `AIF IN` → `Activate I2S clocks` だけ（`tlv320aic31xx.c` の `common31xx_cm_audio_map`。ADC を持つ AIC31xx には `AIF OUT` 側もあるが、DAC31xx にはない）。PLL と BCLK の分周比を決めるのも DAC 自身の `hw_params` だけで、ASoC は録音のときに録音できないコーデックの `hw_params` を飛ばす（`soc-pcm.c` の `__soc_pcm_hw_params`）
 
 ## このドライバがすること
