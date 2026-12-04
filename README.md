@@ -107,6 +107,6 @@ software/                 CM0 側のソフトウェア（MIT）
 | ソフトウェア（ファームウェア、UI、スクリプト） | [MIT](LICENSES/MIT.txt) |
 | 文書（この README と docs/ 以下） | [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt) |
 
-例外：[software/apps/doom/](software/apps/doom/)（Crispy Doom 用のパッチとスクリプト）は GPL-2.0-or-later です。
+例外：[software/apps/doom/](software/apps/doom/)（Crispy Doom 用のパッチとスクリプト）は [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt) です。
 
 詳しくは [LICENSE](LICENSE) を見てください。

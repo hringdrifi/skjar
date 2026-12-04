@@ -4,7 +4,7 @@ SKJÁR のパネル（480 × 1920 を横長に使う）で Doom を動かす。�
 
 本体は [Crispy Doom](https://github.com/fabiangreffrath/crispy-doom) 7.2 で、リポジトリには入れず、ビルドのときに取得する。ここにあるのは、取得したソースに足すパッチと、ビルド・起動のスクリプトだけ。
 
-**ライセンス：** このフォルダは [GPL-2.0-or-later](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)（Crispy Doom と同じ。パッチが足すコードは Crispy Doom の一部になるため）。`software/` のほかの部分（MIT）とは違う。ゲームのデータ（WAD）は含まない。
+**ライセンス：** このフォルダは [GPL-2.0-or-later](../../../LICENSES/GPL-2.0-or-later.txt)（Crispy Doom と同じ。パッチが足すコードは Crispy Doom の一部になるため）。`software/` のほかの部分（MIT）とは違う。ゲームのデータ（WAD）は含まない。
 
 | ファイル | 内容 |
 |---|---|

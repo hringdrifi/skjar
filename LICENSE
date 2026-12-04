@@ -31,7 +31,7 @@ version (GPL-2.0-or-later), not MIT. They are patches and scripts for
 Crispy Doom (https://github.com/fabiangreffrath/crispy-doom), which is
 GPL-2.0-or-later; the code the patches add becomes part of it. Crispy
 Doom itself and the game data are NOT included in this repository.
-See software/apps/doom/README.md.
+See LICENSES/GPL-2.0-or-later.txt and software/apps/doom/README.md.
 
 Exception: the 3D models under hardware/pcb/lib/3dmodels/koktoh/ are
 the work of koktoh (https://github.com/koktoh/keyswitch_model) and are

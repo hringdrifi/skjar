@@ -1,6 +1,6 @@
 # software
 
-CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MIT.txt)（[apps/doom/](apps/doom/) だけ GPL-2.0-or-later）。
+CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MIT.txt)（[apps/doom/](apps/doom/) だけ [GPL-2.0-or-later](../LICENSES/GPL-2.0-or-later.txt)）。
 
 | フォルダ | 内容 |
 |---|---|
