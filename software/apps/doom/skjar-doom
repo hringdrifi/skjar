@@ -1,0 +1,93 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# skjar-doom：SKJÁR のパネルで Doom（Crispy Doom）を動かす。コンソールから起動する（UI は閉じておく）。
+#
+#   skjar-doom [--triple] [<IWAD>] [Crispy Doom の引数...]
+#
+#   --triple ：3 画面モード。視野 90° の絵を左・正面・右の 3 枚並べて、パネルの全幅に 270° を出す
+#              （crispy_triple.py）。付けなければ 21:9（視野 約 121°）
+#   <IWAD>   ：ゲームのデータ（doom1.wad など）。省くと Crispy Doom が探す
+#              （apt の freedoom なら /usr/share/games/doom にあり、そのまま見つかる）
+#
+# 環境変数（なければ右の値）：
+#   SKJAR_ROTATE=90 ：絵の向き。UI の --rotate と同じ。逆さまなら 270。HDMI のモニターなら 0
+#   AUDIODEV        ：音を出す ALSA のデバイス（例：plughw:1,0）。なければ default
+#
+# 設定は ~/.config/skjar/ の下（sudo で動かしたときは /root/.config/skjar/。UI と同じ場所）：
+#   doom.conf         当時の Doom からある項目（移動のキーなど）
+#   doom-extra.conf   後から足された項目（ワイド、武器の前・次のキーなど）
+#   doom-triple.conf  --triple のときに doom-extra.conf の代わりに使う
+# なければ下の内容で作る。メニューから終了すると Crispy Doom が全項目を書き足すので、変えるときは
+# そこを書き換える。キーの値はスキャンコード（例：Q = 16、E = 18、W = 17、A = 30、S = 31、D = 32）。
+# 項目がどちらのファイルのものかを間違えると、読まれずに消える（2026-12-03、武器の前・次で確認）。
+# セーブは ~/.local/share/skjar/doom/。
+here=$(cd "$(dirname "$0")" && pwd)
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/skjar
+data=${XDG_DATA_HOME:-$HOME/.local/share}/skjar/doom
+
+# 本体：入れてあればそれ、なければリポジトリの中でビルドしたもの
+engine=${SKJAR_DOOM_ENGINE:-/usr/local/lib/skjar/doom/crispy-doom}
+[ -x "$engine" ] || engine=$here/build/crispy-doom/src/crispy-doom
+if [ ! -x "$engine" ]; then
+    echo "skjar-doom: 本体がない。software/apps/doom/build.sh でビルドする" >&2
+    exit 1
+fi
+
+mkdir -p "$conf" "$data"
+
+extra=$conf/doom-extra.conf
+if [ "$1" = "--triple" ]; then
+    shift
+    export SKJAR_TRIPLE=1
+    extra=$conf/doom-triple.conf
+fi
+
+if [ ! -f "$conf/doom.conf" ]; then
+    # タッチパネルを触っても視点が動かないよう、マウスは使わない。
+    # 移動は、実機の基本のレイヤーだけで遊べる割り当てにする（矢印キーは Space を押している間の
+    # レイヤーにしかない）：W / S で前後、A / D で横移動、J / L で旋回、K で撃つ。
+    # 開けるは Space、走るは Shift のまま（初期値）
+    cat > "$conf/doom.conf" <<'EOF'
+use_mouse                     0
+key_up                        17
+key_down                      31
+key_strafeleft                30
+key_straferight               32
+key_left                      36
+key_right                     38
+key_fire                      37
+EOF
+fi
+if [ ! -f "$extra" ]; then
+    # ワイド（crispy_widescreen）：
+    #   --triple なし：21:9（4。視野 約 121°、パネル上で幅 約 1120）。画面の比率に合わせる（1）と
+    #     全幅の 4:1（約 143°）になるが、端の絵が横に大きく伸びる（2026-12-03、4B とパネルで見て
+    #     4 にした）。3 は 16:9（約 106°）
+    #   --triple あり：画面の比率に合わせる（1）。3 画面には幅 320 × 3 が要る → 960 × 200
+    # 高解像度（crispy_hires）は切る：入れると 3 画面にならず、CM0 には重い。
+    # 武器の切り替え：Q で前、E で次
+    if [ -n "$SKJAR_TRIPLE" ]; then wide=1; else wide=4; fi
+    cat > "$extra" <<EOF
+fullscreen                    1
+aspect_ratio_correct          1
+crispy_widescreen             $wide
+crispy_hires                  0
+key_prevweapon                16
+key_nextweapon                18
+EOF
+fi
+
+# 最初の引数がファイルなら IWAD として渡す
+if [ -f "$1" ]; then
+    wad=$1
+    shift
+    set -- -iwad "$wad" "$@"
+fi
+
+export SKJAR_ROTATE="${SKJAR_ROTATE:-90}"
+export SDL_VIDEODRIVER=kmsdrm           # X も Wayland もなしで、画面に直接出す
+export SDL_AUDIODRIVER=alsa
+export SDL_TOUCH_MOUSE_EVENTS=0         # タッチをマウスの動きにしない
+
+exec "$engine" -config "$conf/doom.conf" -extraconfig "$extra" -savedir "$data/" "$@"

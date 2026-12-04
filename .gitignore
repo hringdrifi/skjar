@@ -57,6 +57,9 @@ software/ui/.deps/
 # コンソールから起動するアプリの、紹介の動画などの出力
 software/apps/*/build*/
 
+# skjar-doom：取得した Crispy Doom のソースとビルド結果
+software/apps/doom/build/
+
 # 隠し機能の動画（作品の著作権のため、リポジトリに入れない）
 *.skm
 movie.wav
