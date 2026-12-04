@@ -35,22 +35,19 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/display_drm.c](src/display_drm.c) | 実機の描画先：DRM / KMS のページフリップ（回して、表示していないバッファに写し、垂直帰線で入れ替える） |
 | [src/ui.c](src/ui.c) | 画面の中身。タッチキーの既定の割り当て（RP2040 から届くまでの表示）もここ |
 | [src/keylabel.c](src/keylabel.c) | キーの動作の符号（`TKL`）をキーの表示にする |
-| [src/settings.c](src/settings.c) | 設定（元のタブに戻るか）の保存 |
 | [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
 | [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気、技適マーク）を、起動時に描く |
 | [src/link.c](src/link.c) | RP2040 との UART のやり取り |
 | [src/serial_port.c](src/serial_port.c) | UART の線（Linux の tty、Windows の COM ポート） |
-| [src/platform.c](src/platform.c) | 時刻と待ち（Linux と Windows） |
 | [src/trackpad.c](src/trackpad.c) | トラックパッドの判定（指の数と重心から、動き・クリック・スクロール） |
 | [src/touch_source.c](src/touch_source.c) | 触れている指をすべて読む（Linux の evdev のマルチタッチ。ほかは LVGL のポインタ） |
 | [src/backlight.c](src/backlight.c) | `/sys/class/backlight` の明るさ |
 | [src/sysinfo.c](src/sysinfo.c) | CPU・メモリ・温度 |
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
 | [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
-| [src/keys_source.c](src/keys_source.c) | コンソールから起動するアプリ用：物理キーの文字を読む（Linux はキーボードの evdev、PC の窓は窓に打ったキー）。skjar-ui は使わない |
 | [src/widgets.c](src/widgets.c) | Widget strip（スワイプでの切り替え、ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） |
-| [lv_conf.h](lv_conf.h) | LVGL の設定 |
+| [../common/](../common/) | アプリと共有するコード：[platform.c](../common/src/platform.c)（時刻と待ち。Linux と Windows）、[settings.c](../common/src/settings.c)（設定のフォルダと保存）、[lv_conf.h](../common/lv_conf.h)（LVGL の設定） |
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
 | [tests/trackpad_test.c](tests/trackpad_test.c) | トラックパッドの判定のテスト |
 | [tests/keylabel_test.c](tests/keylabel_test.c) | キーの表示のテスト |
@@ -59,10 +56,11 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [tools/fetch_news.py](tools/fetch_news.py) | ニュースの見出しを RSS / Atom から取ってきて `news.txt` にする（Python の標準ライブラリだけ） |
 | [tools/make_demo.py](tools/make_demo.py) と [tools/demo/](tools/demo/) | デモ動画を撮る（台本、見本の設定・ニュース・天気） |
 | [tools/fetch_weather.py](tools/fetch_weather.py) | 天気を Open-Meteo から取ってきて `weather.txt` にする（Python の標準ライブラリだけ） |
-| [tools/build_windows.py](tools/build_windows.py) | Windows 向けのビルド（zig を使う） |
 | [tools/make_licenses.py](tools/make_licenses.py) | LVGL・フォントなどのライセンスの原文を `src/licenses.inc` にする（LVGL の版を上げたら走らせ直す） |
 
 ## ビルド
+
+ビルドは 1 つ上の [software/](../) でする（[CMakeLists.txt](../CMakeLists.txt)。コンソールから起動するアプリ（[apps/](../apps/)）も一緒にできる。LVGL を 1 回だけコンパイルするため）。**この節のコマンドは、`software/` のフォルダで打つ。**
 
 LVGL は CMake が取ってくる（`FetchContent`、v9.6.0）。
 
@@ -83,7 +81,7 @@ sudo cmake --install build --prefix /usr/local
 sudo apt install build-essential cmake git pkg-config libsdl2-dev
 cmake -B build-sdl -DSKJAR_UI_BACKEND=sdl
 cmake --build build-sdl -j
-python3 tools/fake_rp2040.py          # 疑似端末のパスが出る
+python3 ui/tools/fake_rp2040.py       # 疑似端末のパスが出る
 ./build-sdl/skjar-ui --link /dev/pts/N
 ```
 
@@ -95,12 +93,12 @@ CMake も Visual Studio も要らない。Python と git があればよい。C 
 
 ```bat
 py -m pip install ziglang
-py tools/build_windows.py --test
+py tools\build_windows.py --test
 build-windows\skjar-ui.exe
 ```
 
-- 初回は LVGL を `.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
-- コンソールから起動するアプリ（[software/apps/](../apps/)）も一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe` と、エージェントの `skjar-agent.exe`）。LVGL を 1 回だけコンパイルするため、ビルドは 1 本にしている（`CMakeLists.txt` も同じ）。
+- [tools/build_windows.py](../tools/build_windows.py) が作る。初回は LVGL を `software/.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
+- コンソールから起動するアプリも一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe` と、エージェントの `skjar-agent.exe`）。
 - 窓は 1920 × 480。画面に収まらないときは `--zoom 75` や `--zoom 50` で縮める（Windows の拡大率の設定には従わない）。
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：
@@ -131,7 +129,7 @@ Keys タブの、ヘッダーとタッチキーの間の帯（1920 × 80 px）�
 - **Weather：** 設定のフォルダの `weather.txt` を読んで、いまの天気と気温、今日の最高・最低・降水確率、3 時間おきの 4 つ先まで、あしたを出す。30 秒ごとにファイルが変わったかを見る。
   - 天気は [tools/fetch_weather.py](tools/fetch_weather.py) で取ってくる（Open-Meteo。API キー不要、個人利用は無料）。実機では systemd のタイマーで 30 分ごと（[software/os/systemd/skjar-weather.timer](../os/systemd/skjar-weather.timer)）。
   - **場所：** ウィジェットの左（アイコン・気温・地名）を叩くと、都市の一覧（日本の 14 都市と、ソウル・台北・ロンドン・ニューヨーク）が出る。選んだ場所は `ui.conf` に `weather_city=Sapporo` のように覚え、`fetch_weather.py` が読む（選んでいなければ東京）。一覧にない場所は、`ui.conf` に英語の地名で書けば、一覧の最後に出る。
-  - 選んだときは設定のフォルダに `weather.request` も書く。実機では [skjar-weather.path](../os/systemd/skjar-weather.path) がそれを見て、すぐに取り直す。Windows では UI が自分で `tools/fetch_weather.py` を動かす（PATH の `python`。exe の 1 つ上のフォルダの `tools/` を使う）。届くまでは「Waiting for the weather」と出し、選んでから 1 秒ごとにファイルを見る。60 秒たっても届かなければ、取れなかったこと（ネットや `fetch_weather.py` を確かめる）を出す。
+  - 選んだときは設定のフォルダに `weather.request` も書く。実機では [skjar-weather.path](../os/systemd/skjar-weather.path) がそれを見て、すぐに取り直す。Windows では UI が自分で `tools/fetch_weather.py` を動かす（PATH の `python`。exe の 1 つ上のフォルダの `ui/tools/` を使う）。届くまでは「Waiting for the weather」と出し、選んでから 1 秒ごとにファイルを見る。60 秒たっても届かなければ、取れなかったこと（ネットや `fetch_weather.py` を確かめる）を出す。
   - `fetch_weather.py --city` や `--lat` / `--lon` で場所を決めて取ると、ウィジェットで選んだ場所より優先する。
 - 最後に出していたウィジェットは `ui.conf` に `widget=weather` のように覚えておき、次の起動でもそれから出す。
 - **News：** 設定のフォルダ（`ui.conf` と同じ所）の `news.txt` の見出し（1 行に 1 つ）を、右から左へ流し続ける。30 秒ごとにファイルが変わったかを見て読み直す。左の札の時刻は、`news.txt` を書いた時刻。
@@ -151,8 +149,8 @@ python tools/fetch_news.py
 紹介用のデモ動画を、UI 自身に撮らせる。窓を撮るのではなく、UI が台本（[tools/demo/script.txt](tools/demo/script.txt)）どおりに動き、画面を 1 コマずつ ffmpeg に渡す。動画の中の時間は UI が自分で進めるので、マウスを使わず、何度撮っても同じ動画になる。
 
 ```bat
-py tools/build_windows.py
-py tools/make_demo.py
+py ..\tools\build_windows.py
+py tools\make_demo.py
 ```
 
 - `build-demo/` に 3 本できる（git の対象外）：`demo_16x9.mp4`（1920 × 1080。画面を真ん中に置き、上にタイトル、下に 1 行。`--title` / `--subtitle` で変える）、`demo_2.39.mp4`（1920 × 804、2.39:1。タイトルなしで、下に 1 行）、`demo_screen.mp4`（画面だけ、1920 × 480。編集の素材）。ffmpeg が要る。録画をそのままに枠の動画だけ作り直すときは `--reuse`。

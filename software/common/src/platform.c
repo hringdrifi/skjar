@@ -40,7 +40,7 @@ void platform_localtime(time_t t, struct tm *out)
 
 bool platform_run_tool(const char *script, const char *args)
 {
-    /* exe（build-windows\skjar-ui.exe）のフォルダの 1 つ上の tools\ */
+    /* exe（software\build-windows\skjar-ui.exe）のフォルダの 1 つ上の ui\tools\ */
     char dir[MAX_PATH];
     DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
     if (n == 0 || n >= sizeof dir)
@@ -50,7 +50,7 @@ bool platform_run_tool(const char *script, const char *args)
         return false;
     *sep = '\0';
     char tool[MAX_PATH + 64];
-    snprintf(tool, sizeof tool, "%s\\..\\tools\\%s", dir, script);
+    snprintf(tool, sizeof tool, "%s\\..\\ui\\tools\\%s", dir, script);
     if (GetFileAttributesA(tool) == INVALID_FILE_ATTRIBUTES) {
         fprintf(stderr, "tool: no %s\n", tool);
         return false;

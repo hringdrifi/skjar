@@ -92,6 +92,7 @@ firmware/                 ファームウェア（MIT）
 software/                 CM0 側のソフトウェア（MIT）
 ├─ ui/                    専用 UI
 ├─ apps/                  コンソールから起動するアプリ（apps/doom/ だけ GPL-2.0-or-later）
+├─ common/                専用 UI とアプリが共有するコード
 └─ os/                    OS の設定とイメージ作成
 ```
 

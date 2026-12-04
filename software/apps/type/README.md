@@ -35,21 +35,21 @@ py tools\make_type_demo.py
 - **Windows で試す：** 窓を選んで、PC のキーボードで打つ（日本語入力は切っておく）。
 
 ```bat
-..\..\ui\build-windows\skjar-type.exe --zoom 75
+..\..\build-windows\skjar-type.exe --zoom 75
 ```
 
 - 無操作で画面を消す機能はない（タッチ UI の機能なので）。出したまま放っておかない。
 
 ## ビルド
 
-LVGL をアプリごとにコンパイルしないよう、タッチ UI と 1 本のビルドで作る（[software/ui/CMakeLists.txt](../../ui/CMakeLists.txt) がこのフォルダを取り込む。Windows では [software/ui/tools/build_windows.py](../../ui/tools/build_windows.py)）。
+LVGL をアプリごとにコンパイルしないよう、タッチ UI と 1 本のビルドで作る（[software/CMakeLists.txt](../../CMakeLists.txt) がこのフォルダを取り込む。Windows では [software/tools/build_windows.py](../../tools/build_windows.py)。[software/README.md](../../README.md) の「ビルド」）。
 
 ```bat
-cd ..\..\ui
+cd ..\..
 py tools\build_windows.py --test
 ```
 
-`software/ui/build-windows/` に `skjar-type.exe` と、採点のテスト（`typetest-test.exe`）ができる。
+`software/build-windows/` に `skjar-type.exe` と、採点のテスト（`typetest-test.exe`）ができる。
 
 ## ファイル
 
@@ -60,9 +60,9 @@ py tools\build_windows.py --test
 | [src/typetest.c](src/typetest.c) | 中身（単語、文章を作る、採点。LVGL を使わない） |
 | [tests/typetest_test.c](tests/typetest_test.c) | 採点のテスト |
 | [tools/make_type_demo.py](tools/make_type_demo.py) | 紹介の動画（レンダリングの画面にはめ込む） |
-| [CMakeLists.txt](CMakeLists.txt) | ビルドの設定（software/ui/CMakeLists.txt から取り込まれる） |
+| [CMakeLists.txt](CMakeLists.txt) | ビルドの設定（software/CMakeLists.txt から取り込まれる） |
 
-タッチ UI と共有するコードは、当面 [software/ui/src/](../../ui/src/) にあるものを使う：[keys_source.c](../../ui/src/keys_source.c)（物理キーの文字を読む。Linux はキーボードの evdev、PC の窓は窓に打ったキー）、[platform.c](../../ui/src/platform.c)、[settings.c](../../ui/src/settings.c)、[lv_conf.h](../../ui/lv_conf.h)。
+タッチ UI やほかのアプリと共有するコードは、[software/common/](../../common/) のものを使う：[keys_source.c](../../common/src/keys_source.c)（物理キーの文字を読む。Linux はキーボードの evdev、PC の窓は窓に打ったキー）、[platform.c](../../common/src/platform.c)、[settings.c](../../common/src/settings.c)、[lv_conf.h](../../common/lv_conf.h)。
 
 ## 実機で確かめること
 

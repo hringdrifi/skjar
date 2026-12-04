@@ -22,11 +22,11 @@ CM0：skjar-agent ── SSH の標準入出力（1 行 1 JSON） ── PC：sk
 | [src/agent_link.c](src/agent_link.c) | ブリッジとの行のやり取り（[protocol.md](protocol.md)） |
 | [src/agent_proc.c](src/agent_proc.c) | ブリッジを子プロセスで動かす（パイプ。Linux と Windows） |
 | [src/json.c](src/json.c) | 小さな JSON の読み書き（LVGL を使わない） |
-| [software/ui/src/](../../ui/src/) の `keys_source.c`、`platform.c`、`settings.c` | キーの読み取り、時刻、設定のフォルダ。タッチ UI・`skjar-type` と共通（[software/README.md](../../README.md) の「コンソールから起動するアプリ（apps/）」） |
+| [software/common/src/](../../common/src/) の `keys_source.c`、`platform.c`、`settings.c` | キーの読み取り、時刻、設定のフォルダ。タッチ UI・`skjar-type` と共通（[software/README.md](../../README.md) の「コンソールから起動するアプリ（apps/）」） |
 
 ## CM0 のアプリ（skjar-agent）
 
-タッチ UI（`skjar-ui`）とは別の実行ファイル。ビルドはタッチ UI と一緒で（[software/ui/README.md](../../ui/README.md) の「ビルド」。LVGL を 1 回でビルドするため）、`cmake --install` で一緒に入る。
+タッチ UI（`skjar-ui`）とは別の実行ファイル。ビルドはタッチ UI と一緒で（[software/README.md](../../README.md) の「ビルド」。LVGL を 1 回でビルドするため）、`cmake --install` で一緒に入る。
 
 - **コンソール（サイバーデッキモード）から起動する。** PC のブリッジを SSH で起動するので、先に、下の「PC の準備」と「CM0 の準備」を済ませておく：
 
@@ -74,14 +74,14 @@ skjar-agent
 
 ### Windows で試す
 
-同じ PC のブリッジを、SSH を通さずに直接起動して試せる（窓を選んで、PC のキーボードで打つ。日本語入力は切っておく）。`software\ui` のフォルダで：
+同じ PC のブリッジを、SSH を通さずに直接起動して試せる（窓を選んで、PC のキーボードで打つ。日本語入力は切っておく）。`software` のフォルダで：
 
 ```bat
 py tools\build_windows.py
 ```
 
 ```bat
-build-windows\skjar-agent.exe --zoom 75 --bridge "node ..\apps\agent\bridge\src\main.js"
+build-windows\skjar-agent.exe --zoom 75 --bridge "node apps\agent\bridge\src\main.js"
 ```
 
 ## ブリッジ

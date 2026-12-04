@@ -6,8 +6,8 @@
     py tools/make_type_demo.py --still 9      # 9 秒のところの 1 コマだけ（build-demo/type_render.png）
 
 やること：
-  1. software/ui/build-windows/skjar-type.exe --record で、アプリの画面（1920 × 480）の動画を撮る
-     （先に software/ui で py tools/build_windows.py を走らせてビルドしておく）
+  1. software/build-windows/skjar-type.exe --record で、アプリの画面（1920 × 480）の動画を撮る
+     （先に software で py tools/build_windows.py を走らせてビルドしておく）
   2. 1 コマずつ、レンダリング（docs/images/render_blank.png）の画面の四隅に合わせて台形に変形し、
      レンダリングに掛け合わせる
   3. mp4 と、README に貼れる動く WebP にする
@@ -30,7 +30,7 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # software
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(APP)))
 RENDER = os.path.join(REPO, "docs", "images", "render_blank.png")
 OUT = os.path.join(APP, "build-demo")
-EXE = os.path.join(REPO, "software", "ui", "build-windows", "skjar-type.exe")
+EXE = os.path.join(REPO, "software", "build-windows", "skjar-type.exe")
 
 SCREEN_W, SCREEN_H = 1920, 480
 FPS = 30
@@ -112,7 +112,7 @@ def main():
     screen_mp4 = os.path.join(OUT, "type_screen.mp4")
     if not (args.keep_screen and os.path.exists(screen_mp4)):
         if not os.path.exists(EXE):
-            sys.exit(f"{EXE} がない。先に software/ui で py tools/build_windows.py")
+            sys.exit(f"{EXE} がない。先に software で py tools/build_windows.py")
         run([EXE, "--record", screen_mp4])
 
     comp = Compositor(args.render)

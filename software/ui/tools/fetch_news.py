@@ -50,7 +50,7 @@ REPLACE = {
 
 
 def default_out():
-    """The folder of ui.conf (software/ui/src/settings.c)."""
+    """The folder of ui.conf (software/common/src/settings.c)."""
     if os.name == "nt":
         base = os.environ.get("APPDATA", ".")
         folder = os.path.join(base, "skjar")

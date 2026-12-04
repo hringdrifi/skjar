@@ -1,7 +1,7 @@
 /*
  * skjar-agent：PC で動く Claude Code と Codex を、SKJÁR から使うアプリ（software/apps/agent/）。
  * skjar-type と同じく、タッチ UI（skjar-ui）とは別の実行ファイルで、コンソール（サイバーデッキモード）
- * から起動し、画面いっぱいに出す。ビルドはタッチ UI と一緒（software/ui/CMakeLists.txt が取り込む）。一覧の画面で Esc か Quit のボタンで終わり、コンソールに戻る。
+ * から起動し、画面いっぱいに出す。ビルドはタッチ UI と一緒（software/CMakeLists.txt が取り込む）。一覧の画面で Esc か Quit のボタンで終わり、コンソールに戻る。
  *
  * エージェントの本体は PC で動く。このアプリは、PC のブリッジ（software/apps/agent/bridge）を SSH で起動し、
  * 標準入出力で行をやり取りして、表示と入力だけを受け持つ（software/apps/agent/protocol.md）。
