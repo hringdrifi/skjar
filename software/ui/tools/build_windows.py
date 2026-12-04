@@ -4,8 +4,8 @@
 C コンパイラには zig（PyPI の ziglang）を使う。LVGL は .deps/lvgl に取ってくる（git が要る）。
 
     py -m pip install ziglang
-    py tools/build_windows.py            # build-windows/skjar-ui.exe と、テストの exe を作る
-    py tools/build_windows.py --test     # 作ったあとテスト（link-test、trackpad-test、keylabel-test）を走らせる
+    py tools/build_windows.py            # build-windows/skjar-ui.exe、skjar-type.exe と、テストの exe を作る
+    py tools/build_windows.py --test     # 作ったあとテスト（link-test、trackpad-test、keylabel-test、typetest-test）を走らせる
     build-windows\\skjar-ui.exe --zoom 75
 
 2 回目からは、変わったファイルだけをコンパイルし直す。
@@ -32,6 +32,9 @@ LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
 UI_SOURCES = ["main.c", "ui.c", "link.c", "serial_port.c", "platform.c", "trackpad.c", "touch_source.c", "keylabel.c", "settings.c", "icons.c", "background.c", "movie.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c"]
+# 打鍵練習のアプリ（skjar-type）。platform.c と settings.c は skjar-ui と共通
+TYPE_ONLY_SOURCES = ["type_main.c", "practice.c", "typetest.c", "keys_source.c"]
+TYPE_SOURCES = TYPE_ONLY_SOURCES + ["platform.c", "settings.c"]
 
 
 def fetch_lvgl():
@@ -82,9 +85,9 @@ def main():
     os.makedirs(OBJ, exist_ok=True)
 
     lv = lvgl_sources()
-    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES]
+    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + TYPE_ONLY_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
-            os.path.join(UI, "tests", "keylabel_test.c")]
+            os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "typetest_test.c")]
     print(f"compiling {len(lv)} LVGL files and {len(ui) + len(test)} SKJAR files ...")
     with ThreadPoolExecutor(args.j) as ex:
         res_lv = list(ex.map(lambda s: compile_one(s, False), lv))
@@ -105,11 +108,14 @@ def main():
          os.path.join(OUT, "link-test.exe"))
     link([ui_objs["trackpad_test.c"], ui_objs["trackpad.c"]], os.path.join(OUT, "trackpad-test.exe"))
     link([ui_objs["keylabel_test.c"], ui_objs["keylabel.c"]], os.path.join(OUT, "keylabel-test.exe"))
+    link([ui_objs["typetest_test.c"], ui_objs["typetest.c"]], os.path.join(OUT, "typetest-test.exe"))
+    link(lv_objs + [ui_objs[f] for f in TYPE_SOURCES], os.path.join(OUT, "skjar-type.exe"))
     print(f"built {os.path.join(OUT, 'skjar-ui.exe')}")
+    print(f"built {os.path.join(OUT, 'skjar-type.exe')}")
 
     if args.test:
         rc = 0
-        for t in ("link-test.exe", "trackpad-test.exe", "keylabel-test.exe"):
+        for t in ("link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "typetest-test.exe"):
             rc |= subprocess.run([os.path.join(OUT, t)]).returncode
         sys.exit(rc)
 
