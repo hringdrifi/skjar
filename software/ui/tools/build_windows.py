@@ -4,8 +4,9 @@
 C コンパイラには zig（PyPI の ziglang）を使う。LVGL は .deps/lvgl に取ってくる（git が要る）。
 
     py -m pip install ziglang
-    py tools/build_windows.py            # build-windows/skjar-ui.exe、skjar-type.exe と、テストの exe を作る
-    py tools/build_windows.py --test     # 作ったあとテスト（link-test、trackpad-test、keylabel-test、typetest-test）を走らせる
+    py tools/build_windows.py            # build-windows/skjar-ui.exe、skjar-type.exe、skjar-agent.exe と、テストの exe を作る
+    py tools/build_windows.py --test     # 作ったあとテスト（link-test、trackpad-test、keylabel-test、typetest-test、
+                                         # agent-link-test）を走らせる
     build-windows\\skjar-ui.exe --zoom 75
 
 2 回目からは、変わったファイルだけをコンパイルし直す。
@@ -35,6 +36,9 @@ UI_SOURCES = ["main.c", "ui.c", "link.c", "serial_port.c", "platform.c", "trackp
 # 打鍵練習のアプリ（skjar-type）。platform.c と settings.c は skjar-ui と共通
 TYPE_ONLY_SOURCES = ["type_main.c", "practice.c", "typetest.c", "keys_source.c"]
 TYPE_SOURCES = TYPE_ONLY_SOURCES + ["platform.c", "settings.c"]
+# エージェントのアプリ（skjar-agent）。keys_source.c は skjar-type と、platform.c と settings.c は skjar-ui と共通
+AGENT_ONLY_SOURCES = ["agent_main.c", "agent_view.c", "agent_link.c", "agent_proc.c", "json.c"]
+AGENT_SOURCES = AGENT_ONLY_SOURCES + ["keys_source.c", "platform.c", "settings.c"]
 
 
 def fetch_lvgl():
@@ -85,9 +89,10 @@ def main():
     os.makedirs(OBJ, exist_ok=True)
 
     lv = lvgl_sources()
-    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + TYPE_ONLY_SOURCES]
+    ui = [os.path.join(UI, "src", f) for f in UI_SOURCES + TYPE_ONLY_SOURCES + AGENT_ONLY_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
-            os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "typetest_test.c")]
+            os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "typetest_test.c"),
+            os.path.join(UI, "tests", "agent_link_test.c")]
     print(f"compiling {len(lv)} LVGL files and {len(ui) + len(test)} SKJAR files ...")
     with ThreadPoolExecutor(args.j) as ex:
         res_lv = list(ex.map(lambda s: compile_one(s, False), lv))
@@ -110,12 +115,18 @@ def main():
     link([ui_objs["keylabel_test.c"], ui_objs["keylabel.c"]], os.path.join(OUT, "keylabel-test.exe"))
     link([ui_objs["typetest_test.c"], ui_objs["typetest.c"]], os.path.join(OUT, "typetest-test.exe"))
     link(lv_objs + [ui_objs[f] for f in TYPE_SOURCES], os.path.join(OUT, "skjar-type.exe"))
+    # 子プロセス（agent_proc.c）は、テストの中のにせものに差し替える
+    link([ui_objs["agent_link_test.c"], ui_objs["agent_link.c"], ui_objs["json.c"]],
+         os.path.join(OUT, "agent-link-test.exe"))
+    link(lv_objs + [ui_objs[f] for f in AGENT_SOURCES], os.path.join(OUT, "skjar-agent.exe"))
     print(f"built {os.path.join(OUT, 'skjar-ui.exe')}")
     print(f"built {os.path.join(OUT, 'skjar-type.exe')}")
+    print(f"built {os.path.join(OUT, 'skjar-agent.exe')}")
 
     if args.test:
         rc = 0
-        for t in ("link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "typetest-test.exe"):
+        for t in ("link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "typetest-test.exe",
+                  "agent-link-test.exe"):
             rc |= subprocess.run([os.path.join(OUT, t)]).returncode
         sys.exit(rc)
 

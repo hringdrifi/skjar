@@ -24,6 +24,10 @@
 #define KEYS_ESC       0x1B
 #define KEYS_LEFT      0x14
 #define KEYS_RIGHT     0x13
+/* keys_source_set_extended(true) のときだけ届くキー（skjar-agent 用） */
+#define KEYS_TAB       0x09
+#define KEYS_UP        0x11
+#define KEYS_DOWN      0x12
 
 typedef void (*keys_cb_t)(uint32_t key);
 
@@ -31,6 +35,9 @@ void keys_source_open(lv_display_t *disp, keys_cb_t cb);
 
 /* 読み始める（true）・やめる（false）。やめている間に打ったキーは捨てる */
 void keys_source_enable(bool on);
+
+/* ↑ ↓ と Tab も渡す（初めは渡さない。skjar-type は、知らないキーを打ち間違いに数えるため） */
+void keys_source_set_extended(bool on);
 
 /* 定期的に呼ぶ（10 ms ごとくらい）。届いたキーを cb に渡す */
 void keys_source_poll(void);

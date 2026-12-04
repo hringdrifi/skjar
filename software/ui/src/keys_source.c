@@ -5,6 +5,12 @@
 
 static keys_cb_t callback;
 static bool enabled;
+static bool extended;   /* ↑ ↓ と Tab も渡す */
+
+void keys_source_set_extended(bool on)
+{
+    extended = on;
+}
 
 #if defined(SKJAR_UI_FBDEV)
 
@@ -121,6 +127,10 @@ static void handle_event(const struct input_event *ev)
         callback(KEYS_LEFT);
     else if (ev->code == KEY_RIGHT)
         callback(KEYS_RIGHT);
+    else if (ev->code == KEY_UP || ev->code == KEY_DOWN || ev->code == KEY_TAB) {
+        if (extended)
+            callback(ev->code == KEY_UP ? KEYS_UP : ev->code == KEY_DOWN ? KEYS_DOWN : KEYS_TAB);
+    }
     else if (ev->code < sizeof plain) {
         char c = (shift_left || shift_right) ? shifted[ev->code] : plain[ev->code];
         if (c)
@@ -188,6 +198,10 @@ static void key_event_cb(lv_event_t *e)
         callback(KEYS_LEFT);
     else if (key == LV_KEY_RIGHT)
         callback(KEYS_RIGHT);
+    else if (key == LV_KEY_UP || key == LV_KEY_DOWN || key == LV_KEY_NEXT) {
+        if (extended)
+            callback(key == LV_KEY_UP ? KEYS_UP : key == LV_KEY_DOWN ? KEYS_DOWN : KEYS_TAB);
+    }
     else if (key >= 0x20 && key <= 0x7E)
         callback(key);
 }
