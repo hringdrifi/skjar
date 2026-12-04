@@ -1,4 +1,10 @@
-// SKJAR audio: TLV320DAC3100 on I2C1 (0x18) and I2S (GPIO18/19/21)
+// SKJAR audio: TLV320DAC3100 on I2C1 (0x18) and ICS-43434 microphone,
+// both on the I2S of the CM0 (GPIO18 BCLK / 19 LRCLK / 20 DIN / 21 DOUT)
+//
+// Needs the snd-soc-skjar card driver (software/os/drivers/skjar-sound,
+// installed with DKMS). The stock simple-audio-card allows one codec per
+// link and cannot record while the DAC is the clock master; see the
+// driver's README.md.
 //
 // Build and install (on the CM0):
 //   dtc -@ -I dts -O dtb -o skjar-audio.dtbo skjar-audio-overlay.dts
@@ -11,9 +17,7 @@
 //   dtoverlay=skjar-audio
 //
 // A 12 MHz oscillator (Y402) drives MCLK and the codec is the I2S clock
-// master; the Pi only receives BCLK and LRCLK. simple-audio-card calls
-// set_sysclk() with clk_id 0 (MCLK), which is what this setup needs, so
-// the stock tlv320aic31xx driver works as is. See README.md.
+// master; the Pi and the microphone only receive BCLK and LRCLK.
 //
 // GPIO17 (HP_DET) is low when a plug is inserted. GPIO22 is the codec
 // reset (active low).
@@ -101,49 +105,44 @@
 		};
 	};
 
+	// ICS-43434 (kernel driver ics43432): no bus, no settings. SELECT
+	// is tied low, so it sends on the left slot.
 	fragment@4 {
-		target = <&sound>;
-		sound_overlay: __overlay__ {
-			compatible = "simple-audio-card";
-			simple-audio-card,name = "skjar";
-			simple-audio-card,format = "i2s";
-			simple-audio-card,bitclock-master = <&codec_dai>;
-			simple-audio-card,frame-master = <&codec_dai>;
-
-			pinctrl-names = "default";
-			pinctrl-0 = <&skjar_audio_pins>;
-
-			// Creates the "Headphones Jack" control and enables
-			// the Headphones pin only while a plug is in
-			simple-audio-card,hp-det-gpios = <&gpio 17 1>;	// active low
-
-			simple-audio-card,widgets =
-				"Headphone", "Headphones",
-				"Speaker", "Internal Speaker";
-			simple-audio-card,routing =
-				"Headphones", "HPL",
-				"Headphones", "HPR",
-				"Internal Speaker", "SPK";
-			// "Internal Speaker Switch", muted from userspace
-			// while "Headphones Jack" is on
-			simple-audio-card,pin-switches = "Internal Speaker";
-
-			status = "okay";
-
-			simple-audio-card,cpu {
-				sound-dai = <&i2s_clk_consumer>;
-			};
-
-			// MCLK from Y402. No mclk-fs: the rate is fixed and
-			// the driver picks its PLL settings from this value.
-			codec_dai: simple-audio-card,codec {
-				sound-dai = <&dac3100>;
-				system-clock-frequency = <12000000>;
+		target-path = "/";
+		__overlay__ {
+			ics43434: skjar-mic {
+				compatible = "invensense,ics43432";
+				#sound-dai-cells = <0>;
+				status = "okay";
 			};
 		};
 	};
 
+	fragment@5 {
+		target = <&sound>;
+		sound_overlay: __overlay__ {
+			compatible = "skjar,sound";
+			card-name = "skjar";
+
+			i2s-controller = <&i2s_clk_consumer>;
+			audio-codec = <&dac3100>;
+			mic-codec = <&ics43434>;
+
+			// MCLK from Y402, the DAC's PLL input
+			system-clock-frequency = <12000000>;
+
+			// Enables "Headphones" while a plug is in and turns
+			// "Internal Speaker" off for that time
+			hp-det-gpios = <&gpio 17 1>;	// active low
+
+			pinctrl-names = "default";
+			pinctrl-0 = <&skjar_audio_pins>;
+
+			status = "okay";
+		};
+	};
+
 	__overrides__ {
-		card-name = <&sound_overlay>, "simple-audio-card,name";
+		card-name = <&sound_overlay>, "card-name";
 	};
 };
