@@ -1,4 +1,5 @@
-# SKJÁR touch UI (software/ui) on tty1. Draws straight to the framebuffer, no X / Wayland.
+# SKJÁR touch UI (software/ui) on tty1. Draws straight to DRM / KMS (page flipping; the framebuffer
+# if another program holds the display), no X / Wayland.
 #
 # The UI is keyboard mode (physical keys go to the PC). Leaving it (System tab > Open console) is
 # cyberdeck mode: the UI exits and tty1 gets its login console back. Typing `skjar` there starts
@@ -17,7 +18,7 @@
 # getty@tty1 stays enabled: it runs whenever the UI is not on tty1. Console autologin
 # (raspi-config > System Options > Boot / Auto Login) saves logging in after each switch.
 #
-# It runs as root for now: it opens /dev/fb0, /dev/input/event*, /dev/serial0, writes the
+# It runs as root for now: it opens /dev/dri/card*, /dev/fb0, /dev/input/event*, /dev/serial0, writes the
 # backlight in /sys and calls poweroff. A dedicated user is a later step (software/ui/README.md).
 
 [Unit]

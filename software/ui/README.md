@@ -1,6 +1,6 @@
 # ui
 
-CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作る（選んだ理由は [docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。X も Wayland も使わず、フレームバッファ（`/dev/fb0`）に直接描き、タッチは evdev から読む。
+CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作る（選んだ理由は [docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。X も Wayland も使わず、DRM / KMS に直接描き（バッファを 2 枚持ち、垂直帰線で入れ替えるので、動画でもティアリングしない。使えなければフレームバッファ `/dev/fb0` に描く）、タッチは evdev から読む。
 
 ## いまの状態（試作）
 
@@ -31,7 +31,8 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 
 | ファイル | 内容 |
 |---|---|
-| [src/main.c](src/main.c) | 起動、描画先（fbdev、SDL、Windows）、タッチ、メインループ |
+| [src/main.c](src/main.c) | 起動、描画先（実機、SDL、Windows）、タッチ、メインループ |
+| [src/display_drm.c](src/display_drm.c) | 実機の描画先：DRM / KMS のページフリップ（回して、表示していないバッファに写し、垂直帰線で入れ替える） |
 | [src/ui.c](src/ui.c) | 画面の中身。タッチキーの既定の割り当て（RP2040 から届くまでの表示）もここ |
 | [src/keylabel.c](src/keylabel.c) | キーの動作の符号（`TKL`）をキーの表示にする |
 | [src/settings.c](src/settings.c) | 設定（元のタブに戻るか）の保存 |
@@ -188,8 +189,9 @@ py tools/make_movie.py 手元の動画.mp4 movie
 | オプション | 初期値 | 内容 |
 |---|---|---|
 | `--link <path>` | `/dev/serial0`（SDL と Windows では `-`） | RP2040 との UART（Windows では `COM5` など）。`-` なら開かずに、送る行を標準エラーに出す |
-| `--rotate <0/90/180/270>` | 90（SDL と Windows では 0） | 画面の回転（fbdev のみ） |
-| `--fb <path>` | `/dev/fb0` | フレームバッファ |
+| `--rotate <0/90/180/270>` | 90（SDL と Windows では 0） | 画面の回転（実機のみ） |
+| `--drm <path/off>` | 自動で探す（`/dev/dri/card*`） | 描く先の DRM のカード。`off` ならフレームバッファに描く（ティアリングを見比べるとき）。DRM が使えないとき（ほかのプログラムが画面を持っている、など）も、フレームバッファに描く |
+| `--fb <path>` | `/dev/fb0` | フレームバッファ（DRM が使えないときの描く先。UI を 2 つ動かさないためのロックにも使う） |
 | `--touch <path>` | 自動で探す | タッチの evdev。探すときは、座標が絶対値のもの（タッチパネル）だけを使う |
 | `--vt <path>` | `/dev/tty1` | グラフィックモードにする仮想端末。`-` で触らない |
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
@@ -206,7 +208,8 @@ py tools/make_movie.py 手元の動画.mp4 movie
 - パネルの向き（`--rotate`）と、タッチの向きが画面と合うか
 - フレームバッファの色の深さ（16 か 32 ビット。LVGL が合わせる）と、描き換えの速さ。Pi 4B では初期値が 16 ビットで、Picture のグラデーションに縞が出た。`cmdline.txt` に `video=DSI-1:480x1920-32@60` を足して 32 ビットにすると消え、動きも滑らかなまま（2026-11-12）。CM0 で 32 ビットのときの速さは未確認
 - バックライトのデバイスの名前と、`max_brightness`
-- 無操作で画面を消したあと、戻るか（FBIOBLANK、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
+- 動画（隠し機能）や電光掲示板で、絵が途中で切れて見えないか（ティアリング）。起動のログに `drm: /dev/dri/card… page flipping` と出ていれば、ページフリップで描いている。`--drm off` と見比べる
+- 無操作で画面を消したあと、戻るか（DRM の DPMS（`--drm off` のときは FBIOBLANK）、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか
 - トラックパッドの速さ・加速・スクロールの量（`trackpad.c` の先頭の定数）

@@ -2,7 +2,8 @@
  * LVGL の設定（LVGL 9.6）。書いていない項目は LVGL の初期値（lv_conf_internal.h）になる。
  *
  * 描画先は CMake の SKJAR_UI_BACKEND で選ぶ：
- *   fbdev   ... 実機（CM0、試作では Pi Zero 2 W）。/dev/fb0 に描き、タッチは evdev から読む
+ *   fbdev   ... 実機（CM0、試作では Pi 4B と Pi Zero 2 W）。DRM / KMS に描き（src/display_drm.c）、使えなければ
+ *               /dev/fb0 に描く。タッチは evdev から読む
  *   sdl     ... PC で試すための窓（Linux / WSL）
  *   windows ... PC で試すための窓（Windows。Win32）
  */
@@ -57,7 +58,8 @@
     #define LV_USE_WINDOWS 1
 #else
     #define LV_USE_LINUX_FBDEV 1
-    /* 画面を回す（480 × 1920 → 1920 × 480）ので、変わったところだけを描いて、その部分だけを回して書き込む */
+    /* DRM が使えないときの描く先（ふだんは src/display_drm.c が同じ描き方で描く）。
+     * 画面を回す（480 × 1920 → 1920 × 480）ので、変わったところだけを描いて、その部分だけを回して書き込む */
     #define LV_LINUX_FBDEV_RENDER_MODE LV_DISPLAY_RENDER_MODE_PARTIAL
     #define LV_LINUX_FBDEV_BUFFER_COUNT 0
     #define LV_LINUX_FBDEV_BUFFER_SIZE 120
