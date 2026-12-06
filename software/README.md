@@ -5,8 +5,8 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 | フォルダ | 内容 |
 |---|---|
 | [ui/](ui/) | 専用 UI（タッチ UI、`skjar-ui`） |
-| [apps/](apps/) | コンソール（サイバーデッキモード）から起動するアプリ。1 つずつフォルダに分ける（下） |
-| [common/](common/) | タッチ UI とアプリが共有するコード（[src/](common/src/)：時刻と待ちの `platform.c`、設定のフォルダの `settings.c`、物理キーを読む `keys_source.c`）と、LVGL の設定（[lv_conf.h](common/lv_conf.h)） |
+| [apps/](apps/) | コンソールから起動するアプリ。1 つずつフォルダに分ける（下） |
+| [common/](common/) | タッチ UI とアプリが共有するコード（[src/](common/src/)：時刻と待ちの `platform.c`、設定のフォルダの `settings.c`、物理キーを読む `keys_source.c`、RP2040 との UART の `link.c` と `serial_port.c`）と、LVGL の設定（[lv_conf.h](common/lv_conf.h)） |
 | [CMakeLists.txt](CMakeLists.txt)、[tools/build_windows.py](tools/build_windows.py) | ビルド（下） |
 | [os/](os/) | OS の設定とイメージを作るスクリプト |
 
@@ -21,8 +21,20 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 |---|---|
 | [apps/agent/](apps/agent/) | `skjar-agent`：PC で動く Claude Code と Codex を使う（PC 側のブリッジとプロトコルも、このフォルダ） |
 | [apps/doom/](apps/doom/) | `skjar-doom`：Doom（Crispy Doom にパッチを当ててパネルで動かす。GPL-2.0-or-later） |
+| [apps/neko/](apps/neko/) | `skjar-neko`：部屋でくつろぐドット絵の子猫。キーを押すと鳴く（キーボードモードで動く。PC で打ちながら鳴く） |
 | [apps/run/](apps/run/) | `skjar-run`：横スクロールのランナー（パフィンが岩を跳び越え、カモメの下をくぐる） |
 | [apps/type/](apps/type/) | `skjar-type`：打鍵練習（決まった時間、英単語を打って WPM と正確さを見る） |
+
+### キーボードモードで動くアプリ
+
+ふつうのアプリはサイバーデッキモードで動く（コンソールから起動するので、物理キーは CM0 に届く）。動いている間もキーを PC に送りたい（PC で打ちながら画面に何か出す）アプリは、タッチ UI と同じく RP2040 に「出ている」と知らせる（[docs/protocol.md](../docs/protocol.md) の 2.6）。例は [apps/neko/](apps/neko/)。
+
+- [common/src/link.c](common/src/link.c) を使う。`link_set_touch_keys(false)` のあと `link_open("/dev/serial0", …)` で `HELLO,0` を送り、`link_poll` を 10 ms ごとに呼ぶ（1 秒ごとの `ALIVE,<seq>,0`）。終わるときは `link_send_bye()`。落ちても、`ALIVE` が 3 秒途切れればキーはコンソールに戻る。
+- タッチキーは出さない前提（`0`）。RP2040 は既定のレイヤーを 3（物理キーだけで全部打てる配列）にする。
+- キーの中身は届かない。届くのは「何か打たれた」（`activity`、`ACT`）と「Enter が押された」（`enter`、`ACT,E`）だけ。
+- PC がつながっていないと、RP2040 はキーを CM0 に送る（`OUT,CM0`）。そのときはキーを `keys_source.c` で自分で読む（読まないと、起動元のシェルにたまる）。
+- UART はタッチ UI と同時には開けない。フレームバッファのロック（skjar-type と同じ）で、UI が出ている間は起動しない。
+- ユーザーが `dialout` のグループに入っていること（`/dev/serial0`。Raspberry Pi OS の最初のユーザーは入っている）。
 
 ## ビルド
 

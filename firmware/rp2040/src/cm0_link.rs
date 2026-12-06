@@ -9,7 +9,7 @@
 //!   `LCD`（power.rs に渡す）、`UF2`
 //! - RP2040 → CM0：`ALIVE`、`PWR` / `BLMAX`（給電の判定。power.rs）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
 //!   `TKL`（タッチキーの割り当て）、
-//!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された）
+//!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された。Enter は `ACT,E`）
 //! - シャットダウンの依頼は、UART ではなく I²C の電源キー（power.rs が `hid_i2c::press_power_key` で出す。
 //!   UI がいなくても効く）。Vial の USER4 は電源キーで、UI には送らず power.rs に渡す
 //!
@@ -18,7 +18,8 @@
 //! - UI がいない（`BYE` を受けた、`ALIVE` が [`UI_TIMEOUT`] 途切れた）：CM0 のカーネルが生きていれば
 //!   I²C（コンソール）。生きていなければ（電源 OFF・起動中・止まる途中・固まった）、PC があれば USB
 //! - カーネルが生きているかは、UI がいない間だけ、I²C に今と同じ内容のレポートを置いて、読みに来るかで見る
-//! - キーマップの既定のレイヤー：USB で、UI が出ていて LCD が点いている（タッチキーが使える）なら 0、
+//! - キーマップの既定のレイヤー：USB で、UI が出ていてタッチキーを出しており（`HELLO` / `ALIVE` の引数）、
+//!   LCD が点いている（タッチキーが使える）なら 0、
 //!   それ以外（I²C、または画面が使えない）なら 3。物理キーだけで全部打てる配列にする（keymap.rs）
 
 use core::cell::Cell;
@@ -37,7 +38,7 @@ use rmk::event::{ActionEvent, EventSubscriber, KeyboardEvent, LayerChangeEvent, 
 use rmk::heapless::String;
 use rmk::keymap::KeyMap;
 use rmk::types::action::{Action, KeyAction};
-use rmk::types::keycode::KeyCode;
+use rmk::types::keycode::{HidKeyCode, KeyCode};
 
 use crate::keymap::{MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
 use crate::{hid_i2c, power, reports, rgb};
@@ -68,6 +69,8 @@ enum Msg {
     User(u8, bool),
     /// 文字や機能のキーが押された
     Act,
+    /// Enter が押された（`ACT,E`。ほかのキーとはまとめない）
+    ActEnter,
     /// PC につながっているか（USB）
     Usb,
     /// 給電の判定（`PWR` と `BLMAX`）
@@ -86,6 +89,9 @@ struct Shared {
     base_layer: Cell<u8>,
     /// UI が出ている（`HELLO` か `ALIVE` を受けて、まだ `BYE` も途切れもない）
     ui_active: Cell<bool>,
+    /// 出ている UI が、画面にタッチキーを出している（`HELLO` / `ALIVE` の引数。省略は出している）。
+    /// コンソールから起動したキーボードモードのアプリは出していない（`0`）
+    ui_touch_keys: Cell<bool>,
     /// UI の `HELLO` / `ALIVE` を最後に受けた時刻
     last_alive: Cell<Option<Instant>>,
     /// UI がいなくなって、カーネルを確かめ始めた時刻（UI がいる間は None）
@@ -109,6 +115,7 @@ static SHARED: Mutex<CriticalSectionRawMutex, Shared> = Mutex::new(Shared {
     // RMK は 0 で始まる。すぐ update_output が今の状態に合わせる
     base_layer: Cell::new(0),
     ui_active: Cell::new(false),
+    ui_touch_keys: Cell::new(true),
     last_alive: Cell::new(None),
     probing_since: Cell::new(None),
     hung_reported: Cell::new(false),
@@ -143,11 +150,11 @@ fn desired_to_pc() -> bool {
     }
 }
 
-/// 今あるべき既定のレイヤー：PC に打っていて、画面のタッチキーが使える（UI が出ていて、LCD が点いている）
-/// なら 0、そうでなければ物理キーだけで打てる 3
+/// 今あるべき既定のレイヤー：PC に打っていて、画面のタッチキーが使える（UI が出ていてタッチキーを出しており、
+/// LCD が点いている）なら 0、そうでなければ物理キーだけで打てる 3
 fn desired_base_layer(to_pc: bool) -> u8 {
-    let ui_active = SHARED.lock(|s| s.ui_active.get());
-    if to_pc && ui_active && power::lcd_on() { 0 } else { 3 }
+    let touch_keys = SHARED.lock(|s| s.ui_active.get() && s.ui_touch_keys.get());
+    if to_pc && touch_keys && power::lcd_on() { 0 } else { 3 }
 }
 
 /// 送り先と既定のレイヤーを、あるべきものに合わせる。送り先が変わったら、出力先を切り替えて UI に知らせる
@@ -176,10 +183,11 @@ pub fn screen_changed() {
     update_output();
 }
 
-/// UI が出た（`HELLO` / `ALIVE`）
-fn ui_seen() {
+/// UI が出た（`HELLO` / `ALIVE`）。`touch_keys`：画面にタッチキーを出しているか
+fn ui_seen(touch_keys: bool) {
     SHARED.lock(|s| {
         s.ui_active.set(true);
+        s.ui_touch_keys.set(touch_keys);
         s.last_alive.set(Some(Instant::now()));
         s.probing_since.set(None);
         s.hung_reported.set(false);
@@ -436,7 +444,8 @@ fn handle_line(line: &[u8]) {
     match cmd {
         "ALIVE" => {
             power::cm0_seen();
-            ui_seen();
+            // ALIVE,<seq>[,<タッチキー>]
+            ui_seen(args[1] != "0");
         }
         "HELLO" => {
             let (configured, suspended) = SHARED.lock(|s| (s.usb_configured.get(), s.usb_suspended.get()));
@@ -447,7 +456,8 @@ fn handle_line(line: &[u8]) {
             // 新しい UI は画面が点いているつもりで始まる（前の UI が `LCD,0` のまま落ちていても）
             power::lcd_request(true);
             power::cm0_seen();
-            ui_seen();
+            // HELLO[,<タッチキー>]
+            ui_seen(args[0] != "0");
             send(Msg::State);
         }
         "BYE" => {
@@ -582,6 +592,9 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
             SHARED.lock(|s| s.act_pending.set(false));
             let _ = body.push_str("ACT");
         }
+        Msg::ActEnter => {
+            let _ = body.push_str("ACT,E");
+        }
     }
     write_body(tx, &body).await;
 }
@@ -714,6 +727,14 @@ fn counts_as_typing(a: &Action) -> bool {
     }
 }
 
+/// Enter（テンキーの Enter と、修飾キー付きも）
+fn is_enter(a: &Action) -> bool {
+    match a {
+        Action::Key(KeyCode::Hid(h)) | Action::KeyWithModifier(h, _) => matches!(h, HidKeyCode::Enter | HidKeyCode::KpEnter),
+        _ => false,
+    }
+}
+
 async fn action_loop() {
     // ActionEvent の受け取り口は keyboard.toml の [event.action] subs で決まる（初期値は 0）。
     // RMK はキーの動作が決まるたびにこれを出し、受け取り口が埋まっていると待つので、すぐに返す。
@@ -725,6 +746,8 @@ async fn action_loop() {
             // USER4 は電源キー（power.rs）。UI には送らない
             Action::User(power::POWER_USER_KEY) => power::power_key(pressed),
             Action::User(id) => send(Msg::User(id, pressed)),
+            // Enter は、どのキーかを知らせる（アプリが Enter にだけ反応できるように）。中身を送るのは Enter だけ
+            ref a if pressed && is_enter(a) => send(Msg::ActEnter),
             ref a if pressed && counts_as_typing(a) => {
                 let first = SHARED.lock(|s| !s.act_pending.replace(true));
                 if first {
