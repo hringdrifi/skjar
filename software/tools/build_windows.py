@@ -54,7 +54,7 @@ APP_LIST = [
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
     # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
-    {"name": "neko", "sources": ["neko_main.c", "cat_face.c", "cat_sound.c"],
+    {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c"],
      "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c"],
      "tests": []},
 ]

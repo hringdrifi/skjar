@@ -1,18 +1,9 @@
-/*
- * 猫の鳴き声を合成して .wav に書き、鳴らす（音のファイルはリポジトリに入れない）。
- *
- * 「ニャー」：声の高さが上がって下がり、母音が イ → ア → ウ と動く（倍音を足して、口の形の山で重みを付ける）。
- *   高さと長さを変えた CAT_MEOW_COUNT 種類。
- * 「シャー」：高い音の多い雑音を、強く始めて少し揺らしながら消す。
- *
- * 鳴らすのは platform_audio_play（Linux は aplay、Windows は PlaySound）。前の音は止める。
- */
 #ifndef SKJAR_CAT_SOUND_H
 #define SKJAR_CAT_SOUND_H
 
 #include <stdbool.h>
 
-#define CAT_MEOW_COUNT 5
+#define CAT_MEOW_COUNT 3
 
 /* 一時フォルダに .wav を書く。書けなければ false（音なしで動く） */
 bool cat_sound_init(void);

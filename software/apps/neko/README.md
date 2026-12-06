@@ -1,6 +1,6 @@
-# skjar-neko（鳴く猫）
+# skjar-neko（部屋でくつろぐ子猫）
 
-画面に猫の顔を出し、キーを押すたびに顔が変わって「ニャー」と鳴くファンアプリ。Enter では威嚇の顔になって「シャー」と鳴く。タッチ UI（`skjar-ui`）とは別の実行ファイルで、タッチ UI と一緒にビルドされ、`cmake --install` で一緒に入る。
+画面を部屋に見立てて、ドット絵の子猫がくつろぐファンアプリ。キーを打っていると、ときどき子猫がこちらを向いて「ニャー」と鳴く。Enter では、ときどき毛を逆立てて「シャー」と威嚇する。タッチ UI（`skjar-ui`）とは別の実行ファイルで、タッチ UI と一緒にビルドされ、`cmake --install` で一緒に入る。
 
 - **コンソールから起動し、キーボードモードで動く。** タッチ UI からは System タブの「Open console」でコンソールに出て、ログインして打つ：
 
@@ -13,12 +13,15 @@ skjar-neko
 - アプリにはキーの中身は届かない。RP2040 の `ACT`（何か打たれた）で鳴き、`ACT,E`（Enter）で威嚇する。
 - 終わるのは、画面の右上の **×**。終わると `BYE` を送り、キーはすぐコンソールに戻る。落ちても、3 秒でコンソールに戻る。
 - **PC がつながっていない**と、キーは CM0 に来る（画面の左下に「No PC」）。そのときはキーを自分で読んで、同じように鳴く。**Esc** で終わる。
-- 猫の顔を叩いても鳴く。
-- 顔は押すたびに前と違うものにする：毛の色 6 種類（茶トラ・灰色・黒・白・クリーム・キジトラ）、目 5 種類（丸い目・^ ^・ウインク・細めた目・きらきら）、目の色、瞳の太さ、首の傾き、口の開き、ほっぺ。威嚇の顔は、毛の色はそのまま、耳を伏せ、毛を逆立て、目を吊り上げ、牙をむく。
-- 顔は形の式で描き（[src/cat_face.c](src/cat_face.c)）、鳴き声は起動時に合成して一時フォルダ（`$TMPDIR` か `/tmp`）に書き、終わるときに消す（[src/cat_sound.c](src/cat_sound.c)）。画像と音のファイルは持たない。音は `aplay` で鳴らす。
+- 子猫を叩くと、必ず鳴く。床を叩くと、そこまで歩いてくる。
+- **ふだん：** 放っておくと、座る（まばたき、しっぽ）・歩く・毛づくろい・ごはん・ベッドで寝る を気ままに繰り返す。夜は寝に行きやすい。
+- **キーを押すと：** ときどき（初期値は 8%。`--meow-chance <0〜100>` で変えられる）、こちらを向いて鳴く。鳴いたあと 4 秒は鳴かない。外れたときは何もせず、くつろいだまま（寝ていれば起こさない）。毎回鳴いて吹き出しが変わるとうるさいので、こうした。鳴くときは、同じ 1 匹の子猫のしぐさが前と違うものになる（目を細めて鳴く・目を開けて鳴く・ウインク・前足を上げる・ぴょんと跳ねる）。吹き出しの言葉も変わる（NYA、MEW、NYAN…）。
+- **Enter：** ときどき（初期値は 30%。`--hiss-chance <0〜100>` で変えられる）、毛を逆立てて牙をむき、震えて「SHAA!」。その間、部屋が赤くなる。外れたときは、ほかのキーと同じ扱い。
+- **部屋：** 窓の外は時刻で昼と夜が替わり（18 時〜6 時が夜）、壁の時計は今の時刻を指す。夜は部屋が少し暗くなり、ランプのまわりだけ明るい。
+- 絵は 320 × 80 ドットで描き、6 倍にして画面いっぱい（1920 × 480）に出す。部屋は四角の組み合わせ（[src/room.c](src/room.c)）、子猫は文字で書いたドット絵（[src/kitten.c](src/kitten.c)）で、画像のファイルは持たない。前のコマと違う所だけを描き直す。鳴き声は猫の録音（ニャー 3 種とシャー。Freesound の CC0：ニャーは [Luke100000](https://freesound.org/s/476918/)、シャーは [Zabuhailo](https://freesound.org/s/146963/)）を実行ファイルに埋め込み（[src/cat_recordings.inc](src/cat_recordings.inc)）、起動時に一時フォルダ（`$TMPDIR` か `/tmp`）に書いて、終わるときに消す（[src/cat_sound.c](src/cat_sound.c)）。音は `aplay` で鳴らす。
 - タッチ UI が出ている間は起動しない（画面と UART を取り合わない）。
 - `/dev/fb0`、`/dev/input/event*`、`/dev/tty1`、`/dev/serial0` を開くので、ユーザーが `video`、`input`、`dialout` のグループに入っていること（Raspberry Pi OS の最初のユーザーは入っている）。
-- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--link <tty|COMn|->` は RP2040 との UART（実機の初期値は `/dev/serial0`。`-` なら線を開かず、送る行を標準エラーに出す）。確認用に、`--snapshot <bmp>` は顔を 1 つ描いた画面を BMP に書いて終わり（`--hiss` で威嚇の顔、`--seed <n>` で顔を選ぶ）、`--write-sounds <prefix>` は鳴き声を `<prefix>meow0.wav`〜`meow4.wav` と `<prefix>hiss.wav` に書いて終わる。
+- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--link <tty|COMn|->` は RP2040 との UART（実機の初期値は `/dev/serial0`。`-` なら線を開かず、送る行を標準エラーに出す）。確認用に、`--snapshot <bmp>` は画面を BMP に書いて終わり（`--pose <名前>` で子猫の姿を選ぶ：`sit` `meow` `wink` `paw` `walk` `groom` `eat` `sleep` `hiss`）、`--hour <0〜23>` は時刻の「時」を決め（昼と夜を見る）、`--write-sounds <prefix>` は鳴き声を `<prefix>meow0.wav`〜`meow2.wav` と `<prefix>hiss.wav` に書いて終わる。
 - **Windows で試す：** 窓を選んで、PC のキーボードで打つ（Enter で威嚇、Esc で終わり）。RP2040 がないので、線は開かない（`--link -`）。標準入力に `OUT,PC` と打つとキーボードモードのつもりになり、`ACT` や `ACT,E` と打つと、RP2040 から届いたことになる。XIAO RP2040 を COM ポートでつなげば `--link COM5` のようにもできる。
 
 ```bat
@@ -38,7 +41,9 @@ py tools\build_windows.py
 
 | ファイル | 内容 |
 |---|---|
-| [src/neko_main.c](src/neko_main.c) | 起動、描画先、画面、キー（RP2040 の `ACT` と、自分で読むキー）、メインループ |
-| [src/cat_face.c](src/cat_face.c) | 猫の顔（決め方と描き方。LVGL を使わない） |
-| [src/cat_sound.c](src/cat_sound.c) | 鳴き声の合成と .wav |
+| [src/neko_main.c](src/neko_main.c) | 起動、描画先、部屋の絵を拡大して出す、キー（RP2040 の `ACT` と、自分で読むキー）、メインループ |
+| [src/room.c](src/room.c) | 部屋のドット絵（窓の昼と夜、時計、家具。LVGL を使わない） |
+| [src/kitten.c](src/kitten.c) | 子猫のドット絵と動き、吹き出し（LVGL を使わない） |
+| [src/cat_sound.c](src/cat_sound.c) | 鳴き声を一時フォルダに書いて鳴らす |
+| [src/cat_recordings.inc](src/cat_recordings.inc) | 鳴き声の録音（wav をそのまま C の配列にしたもの。CC0、出典はファイルの先頭） |
 | [software/common/src/](../../common/src/) の `link.c`、`serial_port.c`、`keys_source.c`、`platform.c` | RP2040 との UART、キーの読み取り、時刻と音。タッチ UI・ほかのアプリと共通 |

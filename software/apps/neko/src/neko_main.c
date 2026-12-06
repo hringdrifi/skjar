@@ -1,7 +1,7 @@
 /*
- * skjar-neko：キーを押すと猫が鳴くファンアプリ。コンソールから起動し、画面いっぱいに出す。
+ * skjar-neko：部屋でくつろぐドット絵の子猫（キーを押すと鳴く）。コンソールから起動し、画面いっぱいに出す。
  *
- * - キーを押すたびに猫の顔が変わり、「ニャー」と鳴く。Enter では威嚇の顔になって「シャー」と鳴く。
+ * - 画面を部屋に見立てる（room.c）。子猫（kitten.c）は気ままにくつろぎ、キーを押すと、ときどきしぐさを変えて「ニャー」と鳴く。Enter では、ときどき毛を逆立てて「シャー」と鳴く。
  * - キーボードモードで動く：RP2040 に HELLO / ALIVE を送るので（common/src/link.c）、動いている間、
  *   物理キーは PC に行く（PC で打ちながら、画面の猫が鳴く）。キーの中身は CM0 に届かないので、
  *   RP2040 の `ACT`（何かのキーが押された）と `ACT,E`（Enter）で反応する（docs/protocol.md の 1.4）。
@@ -13,14 +13,18 @@
  *
  * 使い方：skjar-neko [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]
  *                    [--vt <path>] [--zoom <percent>]
- *                    [--snapshot <bmp> [--hiss] [--seed <n>]] [--write-sounds <prefix>]
+ *                    [--meow-chance <percent>] [--hiss-chance <percent>]
+ *                    [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]
  *
  * --link：RP2040 との UART（実機の初期値は /dev/serial0）。`-` なら線を開かず、送る行を標準エラーに出す
  *   （PC で試すときの初期値。標準入力に `OUT,PC` や `ACT,E` を打つと、RP2040 から届いたことになる）。
- * --snapshot：確認用。顔を 1 つ描いた画面を BMP に書いて終わる（--hiss で威嚇の顔、--seed で顔を選ぶ）。
+ * --meow-chance：キーを押したときに鳴く確率（%。初期値 8）。外れたときは何もしない（子猫はくつろいだまま）。
+ *   鳴いたあと MEOW_QUIET_MS の間は鳴かない。
+ * --hiss-chance：Enter で威嚇する確率（%。初期値 30）。外れたときは、ほかのキーと同じ扱い。
+ * --snapshot：確認用。画面を BMP に書いて終わる（--pose で子猫の姿：sit meow wink paw walk groom eat sleep hiss。
+ *   --hour で時刻の「時」を決めて、昼と夜を見る）。
  * --write-sounds：確認用。鳴き声を <prefix>meow0.wav〜 と <prefix>hiss.wav に書いて終わる。
  */
-#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,17 +42,22 @@
 
 #include "lvgl.h"
 
-#include "cat_face.h"
 #include "cat_sound.h"
 #include "keys_source.h"
+#include "kitten.h"
 #include "link.h"
 #include "platform.h"
+#include "room.h"
 
 #define SCREEN_W 1920
 #define SCREEN_H 480
 
-#define BG_CALM  0x201C30
-#define BG_HISS  0x4A1622
+/* キーを押したときに鳴く確率（%）。毎回鳴いて吹き出しが変わるとうるさいので、ときどきにする。
+ * 鳴いたあと MEOW_QUIET_MS の間は、当たっても鳴かない */
+#define MEOW_CHANCE_DEFAULT 8
+#define MEOW_QUIET_MS 4000
+/* Enter で威嚇する確率（%）。外れたときは、ほかのキーと同じ扱い */
+#define HISS_CHANCE_DEFAULT 30
 
 typedef struct {
     const char *link_path;
@@ -58,7 +67,10 @@ typedef struct {
     const char *vt_path;
     int zoom;
     const char *snapshot;
-    int hiss;
+    const char *pose;
+    int meow_chance;            /* キーで鳴く確率（%） */
+    int hiss_chance;            /* Enter で威嚇する確率（%） */
+    int hour;                   /* 確認用：時刻の「時」を決める（昼と夜）。−1 なら今の時刻 */
     long seed;
     const char *write_sounds;
 } options_t;
@@ -77,7 +89,8 @@ static void usage(const char *argv0)
     fprintf(stderr,
             "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>]\n"
-            "          [--snapshot <bmp> [--hiss] [--seed <n>]] [--write-sounds <prefix>]\n", argv0);
+            "          [--meow-chance <percent>] [--hiss-chance <percent>]\n"
+            "          [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -92,6 +105,9 @@ static int parse_args(int argc, char **argv)
 #endif
     opt.zoom = 100;
     opt.seed = -1;
+    opt.hour = -1;
+    opt.hiss_chance = HISS_CHANCE_DEFAULT;
+    opt.meow_chance = MEOW_CHANCE_DEFAULT;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -102,13 +118,20 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
-        else if (strcmp(a, "--hiss") == 0) { opt.hiss = 1; }
+        else if (strcmp(a, "--pose") == 0 && v) { opt.pose = v; i++; }
+        else if (strcmp(a, "--hour") == 0 && v) { opt.hour = atoi(v); i++; }
+        else if (strcmp(a, "--hiss-chance") == 0 && v) { opt.hiss_chance = atoi(v); i++; }
+        else if (strcmp(a, "--meow-chance") == 0 && v) { opt.meow_chance = atoi(v); i++; }
         else if (strcmp(a, "--seed") == 0 && v) { opt.seed = atol(v); i++; }
         else if (strcmp(a, "--write-sounds") == 0 && v) { opt.write_sounds = v; i++; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
         fprintf(stderr, "--rotate must be 0, 90, 180 or 270\n");
+        return -1;
+    }
+    if (opt.hiss_chance < 0 || opt.hiss_chance > 100 || opt.meow_chance < 0 || opt.meow_chance > 100) {
+        fprintf(stderr, "--meow-chance and --hiss-chance must be between 0 and 100\n");
         return -1;
     }
     if (opt.zoom < 25 || opt.zoom > 400) {
@@ -235,94 +258,113 @@ static int create_display(void)
 
 #endif
 
-/* ---- 画面 ---- */
+/* ---- 画面：部屋（room.c）と子猫（kitten.c）を ROOM_SCALE 倍して出す ---- */
 
-static lv_obj_t *face_img;
-static lv_draw_buf_t *face_buf;
-static lv_obj_t *speech_label;
-static lv_obj_t *count_label;
+static lv_obj_t *room_img;
+static lv_draw_buf_t *room_buf;
 static lv_obj_t *mode_label;
-static cat_face_t face;
+static uint32_t frame[ROOM_W * ROOM_H];         /* 今のコマ（0x00RRGGBB） */
+static uint32_t shown[ROOM_W * ROOM_H];         /* 画面に出ているコマ */
+static bool shown_valid;
+static uint32_t mode_hide_at;
 static uint32_t rng;
-static int meows, hisses;
 
-static const char *const MEOW_WORDS[] = { "Nya!", "Nyaa~", "Mew!", "Nyan?", "Meow!", "Mrrp!" };
-#define MEOW_WORD_COUNT ((int)(sizeof MEOW_WORDS / sizeof MEOW_WORDS[0]))
-
-static void show_face(void)
+static bool is_night(int hour)
 {
-    cat_face_draw(&face, face_buf->data, (int)face_buf->header.stride);
-
-    lv_obj_invalidate(face_img);
+    return hour < 6 || hour >= 18;
 }
 
-static void update_count(void)
+/* 部屋と子猫を描き、前のコマと違う所だけを画面に写す */
+static void render(uint32_t now)
 {
-    lv_label_set_text_fmt(count_label, "Nya  %d\nShaa  %d", meows, hisses);
-}
-
-static void anim_scale(void *obj, int32_t v)
-{
-    lv_obj_set_style_transform_scale(obj, v, 0);
-}
-
-/* 揺れ：v は進み（0〜1000）。だんだん小さくなる */
-static void anim_shake(void *obj, int32_t v)
-{
-    float t = v / 1000.0f;
-    float dx = 18.0f * (1.0f - t) * sinf(t * 3.14159265f * 9.0f);
-    lv_obj_set_style_translate_x(obj, (int32_t)dx, 0);
-}
-
-static void pop(bool hiss)
-{
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, face_img);
-    lv_anim_set_exec_cb(&a, anim_scale);
-    lv_anim_set_values(&a, hiss ? 300 : 285, 256);
-    lv_anim_set_duration(&a, hiss ? 260 : 180);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-    if (hiss) {
-        lv_anim_t s;
-        lv_anim_init(&s);
-        lv_anim_set_var(&s, face_img);
-        lv_anim_set_exec_cb(&s, anim_shake);
-        lv_anim_set_values(&s, 0, 1000);
-        lv_anim_set_duration(&s, 420);
-        lv_anim_start(&s);
+    struct tm tm;
+    platform_localtime(time(NULL), &tm);
+    room_draw(frame, opt.hour >= 0 ? opt.hour : tm.tm_hour, tm.tm_min);
+    kitten_draw(frame, now);
+    if (kitten_hissing()) {
+        /* 威嚇の間、部屋を赤くする */
+        for (int i = 0; i < ROOM_W * ROOM_H; i++) {
+            uint32_t c = frame[i];
+            uint32_t r = ((c >> 16) & 0xFF) + 20, g = ((c >> 8) & 0xFF) * 72 / 100, b = (c & 0xFF) * 72 / 100;
+            frame[i] = ((r > 255 ? 255 : r) << 16) | (g << 8) | b;
+        }
     }
+
+    int x0 = ROOM_W, y0 = ROOM_H, x1 = -1, y1 = -1;
+    for (int y = 0; y < ROOM_H; y++) {
+        for (int x = 0; x < ROOM_W; x++) {
+            if (shown_valid && frame[y * ROOM_W + x] == shown[y * ROOM_W + x])
+                continue;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+        }
+    }
+    if (x1 < 0)
+        return;
+
+    uint32_t stride = room_buf->header.stride;
+    for (int y = y0; y <= y1; y++) {
+        uint32_t *first = (uint32_t *)(room_buf->data + (size_t)(y * ROOM_SCALE) * stride);
+        for (int x = x0; x <= x1; x++) {
+            uint32_t c = frame[y * ROOM_W + x] | 0xFF000000u;
+            for (int i = 0; i < ROOM_SCALE; i++)
+                first[x * ROOM_SCALE + i] = c;
+        }
+        for (int i = 1; i < ROOM_SCALE; i++)
+            memcpy((uint8_t *)first + (size_t)i * stride + (size_t)x0 * ROOM_SCALE * 4, first + x0 * ROOM_SCALE,
+                   (size_t)(x1 - x0 + 1) * ROOM_SCALE * 4);
+    }
+    memcpy(shown, frame, sizeof shown);
+    shown_valid = true;
+
+    lv_area_t area = { x0 * ROOM_SCALE, y0 * ROOM_SCALE, (x1 + 1) * ROOM_SCALE - 1, (y1 + 1) * ROOM_SCALE - 1 };
+    lv_obj_invalidate_area(room_img, &area);
 }
 
 static void meow(void)
 {
-    cat_face_t next;
-    cat_face_random(&next, &face, &rng);
-    face = next;
-    show_face();
-    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(BG_CALM), 0);
-    lv_label_set_text(speech_label, MEOW_WORDS[(rng >> 4) % MEOW_WORD_COUNT]);
-    lv_obj_set_style_text_color(speech_label, lv_color_hex(0xFFE7B0), 0);
-    meows++;
-    update_count();
-    pop(false);
+    kitten_meow(platform_now_ms());
+    rng = rng * 1664525u + 1013904223u;
     cat_sound_meow((int)((rng >> 12) % CAT_MEOW_COUNT));
 }
 
 static void hiss(void)
 {
-    cat_face_t angry;
-    cat_face_hiss(&angry, &face, &rng);
-    face = angry;
-    show_face();
-    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(BG_HISS), 0);
-    lv_label_set_text(speech_label, "SHAAA!!");
-    lv_obj_set_style_text_color(speech_label, lv_color_hex(0xFF6B6B), 0);
-    hisses++;
-    update_count();
-    pop(true);
+    kitten_hiss(platform_now_ms());
     cat_sound_hiss();
+}
+
+static bool roll(int percent)
+{
+    rng = rng * 1664525u + 1013904223u;
+    return (int)((rng >> 8) % 100u) < percent;
+}
+
+/* キーが押された：ときどき（opt.meow_chance %）鳴く。鳴いたばかりなら鳴かない。
+ * 外れたときは何もしない（子猫はくつろいだまま。寝ていれば起こさない） */
+static void key_pressed(void)
+{
+    static uint32_t quiet_until;
+    static bool meowed;
+    uint32_t now = platform_now_ms();
+    if (meowed && (int32_t)(now - quiet_until) < 0)
+        return;
+    if (!roll(opt.meow_chance))
+        return;
+    meowed = true;
+    quiet_until = now + MEOW_QUIET_MS;
+    meow();
+}
+
+/* Enter が押された：ときどき（opt.hiss_chance %）威嚇する。それ以外は、ほかのキーと同じ扱い */
+static void enter_pressed(void)
+{
+    if (roll(opt.hiss_chance))
+        hiss();
+    else
+        key_pressed();
 }
 
 static void show_mode(void)
@@ -330,18 +372,31 @@ static void show_mode(void)
     const link_state_t *s = link_state();
     const char *text;
     if (!s->connected)
-        text = "No link to the keyboard: keys come here";
+        text = "No link to the keyboard: keys come here (Esc to quit)";
     else if (s->out == LINK_OUT_PC)
         text = "Keyboard mode: typing to the PC";
     else
         text = "No PC: keys come here (Esc to quit)";
     lv_label_set_text(mode_label, text);
+    /* しばらく出して消す（部屋のじゃまをしない） */
+    lv_obj_set_hidden(mode_label, false);
+    mode_hide_at = platform_now_ms() + 6000;
 }
 
-static void on_face_clicked(lv_event_t *e)
+/* 子猫を叩くと鳴く。床を叩くと、そこまで歩く */
+static void on_room_pressed(lv_event_t *e)
 {
     (void)e;
-    meow();
+    lv_indev_t *indev = lv_indev_active();
+    if (!indev)
+        return;
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+    int x = p.x / ROOM_SCALE, y = p.y / ROOM_SCALE;
+    if (kitten_hit(x, y))
+        meow();
+    else
+        kitten_walk_to(x, platform_now_ms());
 }
 
 static void on_quit_clicked(lv_event_t *e)
@@ -353,62 +408,43 @@ static void on_quit_clicked(lv_event_t *e)
 static void create_screen(void)
 {
     lv_obj_t *scr = lv_screen_active();
-    lv_obj_set_style_bg_color(scr, lv_color_hex(BG_CALM), 0);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(scr, false);
 
-    face_buf = lv_draw_buf_create(CAT_FACE_SIZE, CAT_FACE_SIZE, LV_COLOR_FORMAT_ARGB8888, 0);
-    face_img = lv_image_create(scr);
-    lv_image_set_src(face_img, face_buf);
-    lv_obj_align(face_img, LV_ALIGN_CENTER, 0, 10);
-    lv_obj_set_style_transform_pivot_x(face_img, CAT_FACE_SIZE / 2, 0);
-    lv_obj_set_style_transform_pivot_y(face_img, CAT_FACE_SIZE / 2, 0);
-    lv_obj_set_clickable(face_img, true);
-    lv_obj_add_event_cb(face_img, on_face_clicked, LV_EVENT_PRESSED, NULL);
-
-    /* 吹き出しの言葉（左）。40 px の字を 2.5 倍にする */
-    speech_label = lv_label_create(scr);
-    lv_obj_set_style_text_font(speech_label, &lv_font_montserrat_40, 0);
-    lv_obj_set_style_transform_scale(speech_label, 640, 0);
-    lv_obj_set_style_transform_pivot_x(speech_label, LV_PCT(50), 0);
-    lv_obj_set_style_transform_pivot_y(speech_label, LV_PCT(50), 0);
-    lv_obj_set_style_text_color(speech_label, lv_color_hex(0xFFE7B0), 0);
-    lv_label_set_text(speech_label, "Nya?");
-    lv_obj_align(speech_label, LV_ALIGN_CENTER, -560, 0);
-
-    /* 数（右） */
-    count_label = lv_label_create(scr);
-    lv_obj_set_style_text_font(count_label, &lv_font_montserrat_40, 0);
-    lv_obj_set_style_text_color(count_label, lv_color_hex(0xD8D4E8), 0);
-    lv_obj_set_style_text_line_space(count_label, 18, 0);
-    lv_obj_align(count_label, LV_ALIGN_CENTER, 560, -20);
-    update_count();
-
-    lv_obj_t *hint = lv_label_create(scr);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(hint, lv_color_hex(0x8F89A8), 0);
-    lv_label_set_text(hint, "Any key: Nya    Enter: Shaa");
-    lv_obj_align(hint, LV_ALIGN_CENTER, 560, 90);
+    room_buf = lv_draw_buf_create(SCREEN_W, SCREEN_H, LV_COLOR_FORMAT_XRGB8888, 0);
+    room_img = lv_image_create(scr);
+    lv_image_set_src(room_img, room_buf);
+    lv_obj_set_pos(room_img, 0, 0);
+    lv_obj_set_clickable(room_img, true);
+    lv_obj_add_event_cb(room_img, on_room_pressed, LV_EVENT_PRESSED, NULL);
 
     mode_label = lv_label_create(scr);
     lv_obj_set_style_text_font(mode_label, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(mode_label, lv_color_hex(0x8F89A8), 0);
-    lv_obj_align(mode_label, LV_ALIGN_BOTTOM_LEFT, 24, -18);
+    lv_obj_set_style_text_color(mode_label, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(mode_label, lv_color_hex(0x2A1E20), 0);
+    lv_obj_set_style_bg_opa(mode_label, LV_OPA_70, 0);
+    lv_obj_set_style_pad_hor(mode_label, 12, 0);
+    lv_obj_set_style_pad_ver(mode_label, 6, 0);
+    lv_obj_set_style_radius(mode_label, 6, 0);
+    lv_obj_align(mode_label, LV_ALIGN_TOP_LEFT, 12, 12);
+    lv_obj_set_hidden(mode_label, true);
 
     lv_obj_t *quit_btn = lv_button_create(scr);
-    lv_obj_set_size(quit_btn, 72, 72);
-    lv_obj_align(quit_btn, LV_ALIGN_TOP_RIGHT, -16, 16);
+    lv_obj_set_size(quit_btn, 60, 60);
+    lv_obj_align(quit_btn, LV_ALIGN_TOP_RIGHT, -10, 10);
     lv_obj_set_style_radius(quit_btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(quit_btn, lv_color_hex(0x3A3450), 0);
+    lv_obj_set_style_bg_color(quit_btn, lv_color_hex(0x2A1E20), 0);
+    lv_obj_set_style_bg_opa(quit_btn, LV_OPA_50, 0);
     lv_obj_set_style_shadow_width(quit_btn, 0, 0);
     lv_obj_add_event_cb(quit_btn, on_quit_clicked, LV_EVENT_CLICKED, NULL);
     lv_obj_t *x = lv_label_create(quit_btn);
-    lv_obj_set_style_text_font(x, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(x, &lv_font_montserrat_20, 0);
     lv_label_set_text(x, LV_SYMBOL_CLOSE);
     lv_obj_center(x);
 
-    cat_face_random(&face, NULL, &rng);
-    show_face();
+    kitten_init(rng, platform_now_ms());
+    render(platform_now_ms());
 }
 
 /* ---- キー ---- */
@@ -448,9 +484,9 @@ static void on_key(uint32_t key)
     if (key == KEYS_ESC)
         quit = 1;
     else if (key == KEYS_ENTER)
-        hiss();
+        enter_pressed();
     else
-        meow();
+        key_pressed();
 }
 
 static bool link_ok;
@@ -463,12 +499,22 @@ static void poll_cb(lv_timer_t *t)
     /* ACT はキーボードモードのときだけ見る（サイバーデッキモードでは、同じキーを keys_source が読む） */
     if (link_state()->out == LINK_OUT_PC) {
         if (enter_seen)
-            hiss();
+            enter_pressed();
         else if (act_seen)
-            meow();
+            key_pressed();
     }
     act_seen = enter_seen = false;
     keys_source_poll();
+
+    uint32_t now = platform_now_ms();
+    struct tm tm;
+    platform_localtime(time(NULL), &tm);
+    kitten_tick(now, is_night(opt.hour >= 0 ? opt.hour : tm.tm_hour));
+    render(now);
+    if (mode_hide_at && (int32_t)(now - mode_hide_at) >= 0) {
+        lv_obj_set_hidden(mode_label, true);
+        mode_hide_at = 0;
+    }
 }
 
 /* ---- 確認用 ---- */
@@ -547,16 +593,12 @@ int main(int argc, char **argv)
     create_screen();
 
     if (opt.snapshot) {
-        if (opt.hiss) {
-            cat_face_t angry;
-            cat_face_hiss(&angry, &face, &rng);
-            face = angry;
-            show_face();
-            lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(BG_HISS), 0);
-            lv_label_set_text(speech_label, "SHAAA!!");
-            lv_obj_set_style_text_color(speech_label, lv_color_hex(0xFF6B6B), 0);
+        uint32_t now = platform_now_ms();
+        if (opt.pose && !kitten_pose(opt.pose, now)) {
+            fprintf(stderr, "unknown pose %s\n", opt.pose);
+            return 2;
         }
-        lv_label_set_text(mode_label, "Keyboard mode: typing to the PC");
+        render(now + 200);
         lv_timer_handler();
         int r = write_snapshot(opt.snapshot);
         restore_console();
@@ -580,7 +622,7 @@ int main(int argc, char **argv)
 
     keys_source_open(lv_display_get_default(), on_key);
     keys_source_enable(true);
-    lv_timer_create(poll_cb, 10, NULL);
+    lv_timer_create(poll_cb, 20, NULL);
 
     while (!quit && lv_display_get_default() != NULL) {
         uint32_t idle = lv_timer_handler();

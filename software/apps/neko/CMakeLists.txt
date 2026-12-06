@@ -4,7 +4,8 @@
 
 add_executable(skjar-neko
     src/neko_main.c
-    src/cat_face.c
+    src/room.c
+    src/kitten.c
     src/cat_sound.c
     ${SKJAR_COMMON_DIR}/src/keys_source.c
     ${SKJAR_COMMON_DIR}/src/platform.c
