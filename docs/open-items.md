@@ -126,6 +126,14 @@
   - サイバーデッキモードの配列（レイヤー 3〜5）で、文章（小文字と空白）と Backspace・Enter・← →・Esc が打てるか
   - 1 打ごとの描き直し（打っている行。行が替わるときは 3 行）が、CM0 で打鍵に遅れないか
   - タッチ UI が出ている間に（SSH から）起動すると、断って終わるか
+- [ ] 猫のアプリ（`skjar-neko`。[design-decisions.md](design-decisions.md) の 4 章。2026-12-06 に作った。Windows の窓で絵を確かめ、RP2040 のファームはビルドまで）を実機（Pi 4B ＋ XIAO RP2040）で確かめる：
+  - コンソールで `skjar-neko` と打つと、キーが PC に行くか（`HELLO,0` → `OUT,PC`）。既定のレイヤーが 3 になり、数字が物理キーで打てるか
+  - PC で打っていると、ときどき（8%。`--meow-chance 100` なら毎回）子猫が鳴いてしぐさが変わるか。鳴く頻度はちょうどよいか。Enter で、ときどき（30%。`--hiss-chance 100` なら毎回）威嚇と「シャー」になるか（`ACT,E`）。速く打ったときの遅れ（aplay を毎回起動する）
+  - 子猫の動き（歩く、威嚇で部屋全体が赤くなるとき）が CM0 でなめらかか。6 倍のドットがパネルでどう見えるか、子猫の大きさ（約 1 cm）は足りるか
+  - × で終わるとすぐコンソールに戻るか（`BYE`）。落としたとき（`kill -9`）に 3 秒で戻るか。終わったあと、シェルに文字が残っていないか
+  - PC を抜いたとき（`OUT,CM0`）、キーを自分で読んで鳴くか。Esc で終わるか
+  - 鳴き声（[software/apps/neko/src/cat_recordings.inc](../software/apps/neko/src/cat_recordings.inc)）が `aplay` で鳴るか。シャーだけ 96 kHz（ニャーは 16 kHz）なので、出力先が受け付けるか。音量
+  - ログインしたユーザーで `/dev/serial0` を開けるか（`dialout`）
 - [ ] エージェントのアプリ（`skjar-agent` と PC のブリッジ。[design-decisions.md](design-decisions.md) の 5.5。2026-12-04 に作った。Windows の窓で、同じ PC のブリッジにつないで確かめただけ）：
   - Claude Code の実際のターンと承認（PC の CLI にログインしてから。ブリッジのテストでは、SDK をにせものに差し替えて確かめた）
   - SSH 越し：Windows の PC に OpenSSH サーバーを入れ、`ssh <PC> skjar-agent-bridge` でブリッジが起動するか。日本語の文字（UTF-8）が化けないか

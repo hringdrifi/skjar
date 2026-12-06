@@ -25,6 +25,7 @@ static uint32_t last_rx_ms;
 static uint32_t last_alive_ms;
 static bool alive_started;
 static uint8_t alive_seq;
+static bool touch_keys = true;  /* 画面にタッチキーを出している（HELLO / ALIVE の引数。2.6） */
 
 uint8_t link_crc8(const char *data, size_t len)
 {
@@ -92,6 +93,11 @@ static bool parse_int(const char *s, int min, int max, int *out)
     return true;
 }
 
+static void send_hello(void)
+{
+    send_body(touch_keys ? "HELLO" : "HELLO,0");
+}
+
 static void handle_message(char **f, int n)
 {
     const char *cmd = f[0];
@@ -144,9 +150,11 @@ static void handle_message(char **f, int n)
         int id, pressed;
         if (parse_int(f[1], 0, 31, &id) && parse_int(f[2], 0, 1, &pressed) && cbs.user_key)
             cbs.user_key(id, pressed != 0, cbs.user);
-    } else if (strcmp(cmd, "ACT") == 0 && n == 1) {
+    } else if (strcmp(cmd, "ACT") == 0 && (n == 1 || (n == 2 && strcmp(f[1], "E") == 0))) {
         if (cbs.activity)
             cbs.activity(cbs.user);
+        if (n == 2 && cbs.enter)
+            cbs.enter(cbs.user);
     }
     /* 知らないコマンドは捨てる（1.2） */
 
@@ -205,7 +213,7 @@ bool link_handle_line(const char *line, uint32_t now_ms)
     if (!state.connected) {
         /* つながった（RP2040 が再起動した場合も含む）。今の状態を送り直してもらう */
         state.connected = true;
-        send_body("HELLO");
+        send_hello();
         notify_changed();
     }
     handle_message(fields, n);
@@ -250,7 +258,7 @@ bool link_open(const char *path, const link_callbacks_t *cb)
     } else if (!serial_open(path)) {
         return false;
     }
-    send_body("HELLO");
+    send_hello();
     notify_changed();
     return true;
 }
@@ -319,7 +327,7 @@ void link_poll(uint32_t now_ms)
 
     if (!alive_started || now_ms - last_alive_ms >= ALIVE_PERIOD_MS) {
         char body[16];
-        snprintf(body, sizeof body, "ALIVE,%u", alive_seq++);
+        snprintf(body, sizeof body, touch_keys ? "ALIVE,%u" : "ALIVE,%u,0", alive_seq++);
         send_body(body);
         last_alive_ms = now_ms;
         alive_started = true;
@@ -381,6 +389,14 @@ void link_send_leds(const uint8_t levels[42])
     /* 毎コマ（30 回 / 秒）送るので、線を開いていないときは標準エラーに出さない */
     if (!dry_run)
         send_body(body);
+}
+
+void link_set_touch_keys(bool shown)
+{
+    if (touch_keys == shown)
+        return;
+    touch_keys = shown;
+    alive_started = false;      /* 次の link_poll ですぐ ALIVE を送り、RP2040 にレイヤーを合わせてもらう */
 }
 
 void link_send_bye(void)

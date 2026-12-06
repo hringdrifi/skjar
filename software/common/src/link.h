@@ -43,9 +43,15 @@ typedef struct {
     /* TKL：タッチキー index（0〜23）の、レイヤー layer での割り当て（keylabel.h の符号） */
     void (*touch_label)(int layer, int index, const char *code, void *user);
     void (*user_key)(int id, bool pressed, void *user);     /* USER：Vial の USER キー */
-    void (*activity)(void *user);                            /* ACT：文字や機能のキーが押された */
+    void (*activity)(void *user);                            /* ACT：文字や機能のキーが押された（Enter も） */
+    void (*enter)(void *user);                               /* ACT,E：Enter が押された（activity の後に呼ぶ） */
     void *user;
 } link_callbacks_t;
+
+/* 画面にタッチキーを出しているか（初期値 true）。false なら HELLO / ALIVE に `0` を付け、RP2040 は
+ * キーボードモードでも物理キーだけで打てるレイヤー（3）にする。コンソールから起動するキーボードモードの
+ * アプリは、link_open の前に false にする（docs/protocol.md の 2.6） */
+void link_set_touch_keys(bool shown);
 
 /* path を開く。NULL か "-" なら線を開かず、送る行を標準エラーに出すだけにする（PC で試すとき） */
 bool link_open(const char *path, const link_callbacks_t *cb);

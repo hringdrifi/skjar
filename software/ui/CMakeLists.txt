@@ -1,5 +1,5 @@
 # タッチ UI（skjar-ui）とそのテスト。単独ではビルドしない：software/CMakeLists.txt が LVGL を用意して、
-# このフォルダを取り込む。アプリと共有するコード（platform.c、settings.c）は software/common/src/ にある
+# このフォルダを取り込む。アプリと共有するコード（platform.c、settings.c、link.c、serial_port.c）は software/common/src/ にある
 # （SKJAR_COMMON_DIR）。
 if(NOT TARGET lvgl)
     message(FATAL_ERROR "Build from software/ (cmake -S software), not from software/ui/")
@@ -8,8 +8,8 @@ endif()
 add_executable(skjar-ui
     src/main.c
     src/ui.c
-    src/link.c
-    src/serial_port.c
+    ${SKJAR_COMMON_DIR}/src/link.c
+    ${SKJAR_COMMON_DIR}/src/serial_port.c
     ${SKJAR_COMMON_DIR}/src/platform.c
     src/trackpad.c
     src/touch_source.c
@@ -43,7 +43,7 @@ endif()
 install(TARGETS skjar-ui RUNTIME DESTINATION bin)
 
 # UART の行の組み立てと読み取りのテスト（ctest で走らせる）
-add_executable(link-test tests/link_test.c src/link.c src/serial_port.c ${SKJAR_COMMON_DIR}/src/platform.c)
+add_executable(link-test tests/link_test.c ${SKJAR_COMMON_DIR}/src/link.c ${SKJAR_COMMON_DIR}/src/serial_port.c ${SKJAR_COMMON_DIR}/src/platform.c)
 target_include_directories(link-test PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(link-test PRIVATE -Wall -Wextra)
