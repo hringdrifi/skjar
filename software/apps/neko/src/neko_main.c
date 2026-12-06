@@ -15,6 +15,7 @@
  *                    [--vt <path>] [--zoom <percent>]
  *                    [--meow-chance <percent>] [--hiss-chance <percent>]
  *                    [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]
+ *                    [--record <mp4> [--events <txt>]]
  *
  * --link：RP2040 との UART（実機の初期値は /dev/serial0）。`-` なら線を開かず、送る行を標準エラーに出す
  *   （PC で試すときの初期値。標準入力に `OUT,PC` や `ACT,E` を打つと、RP2040 から届いたことになる）。
@@ -23,6 +24,11 @@
  * --hiss-chance：Enter で威嚇する確率（%。初期値 30）。外れたときは、ほかのキーと同じ扱い。
  * --snapshot：確認用。画面を BMP に書いて終わる（--pose で子猫の姿：sit meow wink paw walk groom eat sleep hiss。
  *   --hour で時刻の「時」を決めて、昼と夜を見る）。
+ * --record：紹介の動画用。台本（RECORD_CUES）どおりに子猫を動かし、画面（1920 × 480）を 1 コマずつ ffmpeg に
+ *   渡して動画にする（skjar-type の --record と同じやり方。時計は動画の時刻で進める）。音は入れない。
+ *   説明と音を付けてレンダリングにはめ込むのは tools/make_neko_demo.py。
+ * --events：--record のとき、起きたことを 1 行ずつ書く（「時刻 ms  種類  [値]」。種類は台本の名前、
+ *   key（PC に打った 1 打）、meow（値は鳴き声の番号）、hiss。台本の行は「時刻 ms  cue  名前  値」）。make_neko_demo.py が説明と音を合わせるのに使う。
  * --write-sounds：確認用。鳴き声を <prefix>meow0.wav〜 と <prefix>hiss.wav に書いて終わる。
  */
 #include <signal.h>
@@ -30,6 +36,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#if defined(_WIN32)
+#define POPEN(c) _popen((c), "wb")
+#define PCLOSE(p) _pclose(p)
+#else
+#define POPEN(c) popen((c), "w")
+#define PCLOSE(p) pclose(p)
+#endif
 
 #if defined(SKJAR_UI_FBDEV)
 #include <errno.h>
@@ -73,6 +87,8 @@ typedef struct {
     int hour;                   /* 確認用：時刻の「時」を決める（昼と夜）。−1 なら今の時刻 */
     long seed;
     const char *write_sounds;
+    const char *record;         /* 紹介の動画用：台本どおりに動かして、画面を動画にして終わる */
+    const char *events;         /* --record で起きたことを書くファイル */
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -90,7 +106,8 @@ static void usage(const char *argv0)
             "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>]\n"
             "          [--meow-chance <percent>] [--hiss-chance <percent>]\n"
-            "          [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]\n", argv0);
+            "          [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]\n"
+            "          [--record <mp4> [--events <txt>]]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -124,6 +141,8 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--meow-chance") == 0 && v) { opt.meow_chance = atoi(v); i++; }
         else if (strcmp(a, "--seed") == 0 && v) { opt.seed = atol(v); i++; }
         else if (strcmp(a, "--write-sounds") == 0 && v) { opt.write_sounds = v; i++; }
+        else if (strcmp(a, "--record") == 0 && v) { opt.record = v; i++; }
+        else if (strcmp(a, "--events") == 0 && v) { opt.events = v; i++; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -269,6 +288,22 @@ static bool shown_valid;
 static uint32_t mode_hide_at;
 static uint32_t rng;
 
+/* --record のとき：動画の時刻（ms）、部屋の時計（−1 なら今の時刻）、起きたことを書くファイル */
+static bool recording;
+static uint32_t record_clock_ms;
+static int record_hour = -1, record_min;
+static FILE *events;
+
+static uint32_t now_ms(void)
+{
+    return recording ? record_clock_ms : platform_now_ms();
+}
+
+static int room_hour(const struct tm *tm)
+{
+    return record_hour >= 0 ? record_hour : opt.hour >= 0 ? opt.hour : tm->tm_hour;
+}
+
 static bool is_night(int hour)
 {
     return hour < 6 || hour >= 18;
@@ -279,7 +314,7 @@ static void render(uint32_t now)
 {
     struct tm tm;
     platform_localtime(time(NULL), &tm);
-    room_draw(frame, opt.hour >= 0 ? opt.hour : tm.tm_hour, tm.tm_min);
+    room_draw(frame, room_hour(&tm), record_hour >= 0 ? record_min : tm.tm_min);
     kitten_draw(frame, now);
     if (kitten_hissing()) {
         /* 威嚇の間、部屋を赤くする */
@@ -325,15 +360,20 @@ static void render(uint32_t now)
 
 static void meow(void)
 {
-    kitten_meow(platform_now_ms());
+    kitten_meow(now_ms());
     rng = rng * 1664525u + 1013904223u;
-    cat_sound_meow((int)((rng >> 12) % CAT_MEOW_COUNT));
+    int variant = (int)((rng >> 12) % CAT_MEOW_COUNT);
+    cat_sound_meow(variant);
+    if (events)
+        fprintf(events, "%u meow %d\n", (unsigned)now_ms(), variant);
 }
 
 static void hiss(void)
 {
-    kitten_hiss(platform_now_ms());
+    kitten_hiss(now_ms());
     cat_sound_hiss();
+    if (events)
+        fprintf(events, "%u hiss\n", (unsigned)now_ms());
 }
 
 static bool roll(int percent)
@@ -348,7 +388,7 @@ static void key_pressed(void)
 {
     static uint32_t quiet_until;
     static bool meowed;
-    uint32_t now = platform_now_ms();
+    uint32_t now = now_ms();
     if (meowed && (int32_t)(now - quiet_until) < 0)
         return;
     if (!roll(opt.meow_chance))
@@ -380,7 +420,7 @@ static void show_mode(void)
     lv_label_set_text(mode_label, text);
     /* しばらく出して消す（部屋のじゃまをしない） */
     lv_obj_set_hidden(mode_label, false);
-    mode_hide_at = platform_now_ms() + 6000;
+    mode_hide_at = now_ms() + 6000;
 }
 
 /* 子猫を叩くと鳴く。床を叩くと、そこまで歩く */
@@ -396,7 +436,7 @@ static void on_room_pressed(lv_event_t *e)
     if (kitten_hit(x, y))
         meow();
     else
-        kitten_walk_to(x, platform_now_ms());
+        kitten_walk_to(x, now_ms());
 }
 
 static void on_quit_clicked(lv_event_t *e)
@@ -443,8 +483,8 @@ static void create_screen(void)
     lv_label_set_text(x, LV_SYMBOL_CLOSE);
     lv_obj_center(x);
 
-    kitten_init(rng, platform_now_ms());
-    render(platform_now_ms());
+    kitten_init(rng, now_ms());
+    render(now_ms());
 }
 
 /* ---- キー ---- */
@@ -490,6 +530,7 @@ static void on_key(uint32_t key)
 }
 
 static bool link_ok;
+static void step(void);
 
 static void poll_cb(lv_timer_t *t)
 {
@@ -505,11 +546,16 @@ static void poll_cb(lv_timer_t *t)
     }
     act_seen = enter_seen = false;
     keys_source_poll();
+    step();
+}
 
-    uint32_t now = platform_now_ms();
+/* 子猫を動かして描き、モードの表示を消す時刻なら消す */
+static void step(void)
+{
+    uint32_t now = now_ms();
     struct tm tm;
     platform_localtime(time(NULL), &tm);
-    kitten_tick(now, is_night(opt.hour >= 0 ? opt.hour : tm.tm_hour));
+    kitten_tick(now, is_night(room_hour(&tm)));
     render(now);
     if (mode_hide_at && (int32_t)(now - mode_hide_at) >= 0) {
         lv_obj_set_hidden(mode_label, true);
@@ -574,6 +620,121 @@ static int write_sounds(const char *prefix)
     return 0;
 }
 
+/* ---- 紹介の動画用：台本どおりに動かして、画面を動画にする ---- */
+
+#define RECORD_FPS     30
+#define RECORD_END_MS  42000
+
+typedef struct {
+    uint32_t ms;
+    const char *what;   /* kitten_cue の名前か、"type"（PC に打ち始める。arg は打ち終える時刻）、
+                         * "meow"（打っている中で鳴く）、"enter"（Enter で威嚇）、"night"（arg 時になる） */
+    int arg;
+} cue_t;
+
+/* 座って → ごはん → 戻って毛づくろい → PC で打つ（ときどき鳴く）→ Enter でシャー → 夜になって寝る。
+ * 鳴くのは、実際は 1 打ごとに 8%（MEOW_CHANCE_DEFAULT）。動画では見せたいところで鳴かせる */
+static const cue_t RECORD_CUES[] = {
+    {     0, "sit",      0 },
+    {  4000, "eat",      0 },
+    { 10500, "walk",   120 },
+    { 16300, "groom",    0 },
+    { 19500, "sit",      0 },
+    { 20000, "type", 29300 },
+    { 21200, "meow",     0 },
+    { 24800, "meow",     0 },
+    { 27600, "meow",     0 },
+    { 29800, "enter",    0 },
+    { 32500, "night",   21 },
+    { 34000, "sleep",    0 },
+};
+#define RECORD_CUE_COUNT ((int)(sizeof RECORD_CUES / sizeof RECORD_CUES[0]))
+
+static int run_record(void)
+{
+    char cmd[900];
+    snprintf(cmd, sizeof cmd,
+             "ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgr0 -s %dx%d -r %d -i - "
+             "-c:v libx264 -preset slow -crf 14 -pix_fmt yuv420p -movflags +faststart \"%s\"",
+             SCREEN_W, SCREEN_H, RECORD_FPS, opt.record);
+    if (opt.events && !(events = fopen(opt.events, "w"))) {
+        fprintf(stderr, "record: cannot write %s\n", opt.events);
+        return 1;
+    }
+    FILE *pipe = POPEN(cmd);
+    if (!pipe) {
+        fprintf(stderr, "record: cannot start ffmpeg\n");
+        return 1;
+    }
+
+    record_hour = 15;
+    record_min = 10;
+    kitten_set_scripted(true);
+    lv_label_set_text(mode_label, "Keyboard mode: typing to the PC");
+    lv_obj_set_hidden(mode_label, false);
+    mode_hide_at = 6000;
+
+    const uint32_t frames = RECORD_END_MS * RECORD_FPS / 1000u;
+    uint32_t key_rng = 20261206u;
+    uint32_t next_key_ms = 0, type_until = 0;
+    int cue = 0;
+    int result = 0;
+    for (uint32_t f = 0; f < frames; f++) {
+        record_clock_ms = f * 1000u / RECORD_FPS;
+        /* 部屋の時計：動画の 1 秒を 1 分にして進める（針が動くのが見える） */
+        record_min = (10 + (int)(record_clock_ms / 1000u)) % 60;
+        while (cue < RECORD_CUE_COUNT && RECORD_CUES[cue].ms <= record_clock_ms) {
+            const cue_t *c = &RECORD_CUES[cue++];
+            if (events)
+                fprintf(events, "%u cue %s %d\n", (unsigned)c->ms, c->what, c->arg);
+            if (strcmp(c->what, "type") == 0) {
+                next_key_ms = c->ms;
+                type_until = (uint32_t)c->arg;
+            } else if (strcmp(c->what, "meow") == 0) {
+                meow();
+            } else if (strcmp(c->what, "enter") == 0) {
+                hiss();
+            } else if (strcmp(c->what, "night") == 0) {
+                record_hour = c->arg;
+                record_min = 0;
+            } else {
+                kitten_cue(c->what, c->arg, record_clock_ms);
+            }
+        }
+        /* PC に打っている 1 打 1 打（子猫は反応しない。音と画面の説明に使う） */
+        while (next_key_ms && next_key_ms <= record_clock_ms && next_key_ms < type_until) {
+            if (events)
+                fprintf(events, "%u key\n", (unsigned)next_key_ms);
+            key_rng = key_rng * 1664525u + 1013904223u;
+            next_key_ms += 110 + (key_rng >> 16) % 120;
+        }
+        step();
+        lv_timer_handler();
+
+        lv_draw_buf_t *shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_XRGB8888);
+        if (!shot) {
+            fprintf(stderr, "record: snapshot failed at frame %u\n", (unsigned)f);
+            result = 1;
+            break;
+        }
+        for (int y = 0; y < SCREEN_H; y++)
+            fwrite(shot->data + (size_t)y * shot->header.stride, 1, SCREEN_W * 4, pipe);
+        lv_draw_buf_destroy(shot);
+    }
+    if (events) {
+        fprintf(events, "%u end\n", (unsigned)RECORD_END_MS);
+        fclose(events);
+        events = NULL;
+    }
+    if (PCLOSE(pipe) != 0) {
+        fprintf(stderr, "record: ffmpeg failed\n");
+        result = 1;
+    }
+    if (!result)
+        fprintf(stderr, "record: wrote %s (%.1f s)\n", opt.record, RECORD_END_MS / 1000.0);
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     if (parse_args(argc, argv) != 0)
@@ -585,12 +746,24 @@ int main(int argc, char **argv)
     signal(SIGTERM, on_signal);
     rng = opt.seed >= 0 ? (uint32_t)opt.seed : (uint32_t)time(NULL) ^ platform_now_ms();
 
+    if (opt.record) {
+        recording = true;
+        rng = opt.seed >= 0 ? (uint32_t)opt.seed : 20261206u;
+    }
+
     lv_init();
     if (create_display() != 0) {
         fprintf(stderr, "cannot create the display\n");
         return 1;
     }
     create_screen();
+
+    if (opt.record) {
+        lv_tick_set_cb(now_ms);
+        int r = run_record();
+        restore_console();
+        return r;
+    }
 
     if (opt.snapshot) {
         uint32_t now = platform_now_ms();

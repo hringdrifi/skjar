@@ -32,4 +32,11 @@ bool kitten_hissing(void);
  * 知らない名前なら false */
 bool kitten_pose(const char *name, uint32_t now_ms);
 
+/* 紹介の動画用：台本どおりに動かす。on のあいだ、子猫は自分では次のことを決めない
+ * （座る・ごはん・毛づくろい・寝る は、次の kitten_cue まで続く。鳴く・威嚇は終われば座る） */
+void kitten_set_scripted(bool on);
+/* 台本の 1 つ："sit"（その場で座る）、"walk"（x まで歩いて座る）、"eat"（器まで歩いて食べる）、
+ * "groom"（毛づくろい）、"sleep"（ベッドまで歩いて寝る）。知らない名前なら false */
+bool kitten_cue(const char *what, int x, uint32_t now_ms);
+
 #endif /* SKJAR_KITTEN_H */

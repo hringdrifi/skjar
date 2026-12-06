@@ -17,211 +17,201 @@ typedef struct {
 #define SPRITE(name) { name, (int)(sizeof name / sizeof name[0]) }
 
 static const char *const SIT[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOHEOOOOOOOHEOOK",
-    "KOOEEOOOOOOOEEOOK",
-    "KOOEEOOWPWOOEEOOK",
-    "KOPPOOWWWWWOOPPOK",
-    ".KOOOOWKWKWOOOOK.",
-    "..KKOOOWWWOOOKK..",
-    "...KOOOWWWOOOK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKWWOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOHEOOOHEOK",
+    "KOEEOPOEEOK",
+    "KPOWKWKWOPK",
+    ".KOOWWWOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* まばたき */
 static const char *const SIT_BLINK[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOKKOOOOOOOKKOOK",
-    "KOOOOOOWPWOOOOOOK",
-    "KOPPOOWWWWWOOPPOK",
-    ".KOOOOWKWKWOOOOK.",
-    "..KKOOOWWWOOOKK..",
-    "...KOOOWWWOOOK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKWWOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOOOOOOOOOK",
+    "KOKKOPOKKOK",
+    "KPOWKWKWOPK",
+    ".KOOWWWOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* しっぽを振る（座っているときの 2 コマ目） */
 static const char *const SIT_TAIL[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOHEOOOOOOOHEOOK",
-    "KOOEEOOOOOOOEEOOK",
-    "KOOEEOOWPWOOEEOOK",
-    "KOPPOOWWWWWOOPPOK",
-    ".KOOOOWKWKWOOOOK.",
-    "..KKOOOWWWOOOKK..",
-    "...KOOOWWWOOOK...",
-    "..KOOOOWWWOOOOK...",
-    "..KOOOOWWWOOOOKKKK",
-    "..KOWWKOOOKWWOKOOOK",
-    "..KKKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOHEOOOHEOK",
+    "KOEEOPOEEOK",
+    "KPOWKWKWOPK",
+    ".KOOWWWOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK...",
+    "KOOOOWOOOOKKKK",
+    "KOWWKOKWWOKOOOK",
+    "KKKKKKKKKKKKKK.",
 };
 
 /* 鳴く：目を細めて口を開ける */
 static const char *const MEOW[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOKOOOOOOOOOKOOK",
-    "KOKOKOOOOOOOKOKOK",
-    "KOOOOOOWPWOOOOOOK",
-    "KOPPOOWKKKWOOPPOK",
-    ".KOOOOWKRKWOOOOK.",
-    "..KKOOOKPKOOOKK..",
-    "...KOOOWKWOOOK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKWWOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOOKOOOKOOK",
+    "KOKOKPKOKOK",
+    "KPOKRRRKOPK",
+    ".KOOKKKOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* 鳴く：目を開けたまま */
 static const char *const MEOW_OPEN[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOHEOOOOOOOHEOOK",
-    "KOOEEOOOOOOOEEOOK",
-    "KOOEEOOWPWOOEEOOK",
-    "KOPPOOWKKKWOOPPOK",
-    ".KOOOOWKRKWOOOOK.",
-    "..KKOOOKPKOOOKK..",
-    "...KOOOWKWOOOK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKWWOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOHEOOOHEOK",
+    "KOEEOPOEEOK",
+    "KPOKRRRKOPK",
+    ".KOOKKKOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* 鳴く：ウインク */
 static const char *const WINK[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOHEOOOOOOOOKOOK",
-    "KOOEEOOOOOOOKOKOK",
-    "KOOEEOOWPWOOOOOOK",
-    "KOPPOOWKKKWOOPPOK",
-    ".KOOOOWKRKWOOOOK.",
-    "..KKOOOKPKOOOKK..",
-    "...KOOOWKWOOOK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKWWOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOHEOOOKOOK",
+    "KOEEOPKOKOK",
+    "KPOKRRRKOPK",
+    ".KOOKKKOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* 前足を上げる（にこにこ） */
 static const char *const PAW[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOKOOOOOOOOOKOOK",
-    "KOKOKOOOOOOOKOKOK",
-    "KOOOOOOWPWOOOOOOK",
-    "KOPPOOWWWWWOOPPOK",
-    ".KOOOOWKWKWOOOOKKK",
-    "..KKOOOWWWOOOKKWWK",
-    "...KOOOWWWOOOKOWWK",
-    "..KOOOOWWWOOOOOKK.",
-    "..KOOOOWWWOOOOK...",
-    "..KOWWKOOOKOOOK...",
-    "..KKKKKKKKKKKKK...",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOOKOOOKOOK",
+    "KOKOKPKOKOK",
+    "KPOWKWKWOPK.KK",
+    ".KOOWWWOOK.KWWK",
+    "..KOOWOOKKKKWWK",
+    ".KOOWWWOOOOOKK.",
+    ".KOOWWWOOKKK...",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK...",
+    "KOOOOWOOOOK...",
+    "KOWWKOKOOOK...",
+    "KKKKKKKKKKK...",
 };
 
 /* 毛づくろい（前足をなめる）2 コマ */
 static const char *const GROOM_A[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOKKOOOOOOOKKOOK",
-    "KOOOOOOWPWOOOOOOK",
-    "KOPPOOWWWWKKKPPOK",
-    ".KOOOOWKPKWWWKOK.",
-    "..KKOOOWWKWWWKK..",
-    "...KOOOWWWKKKK...",
-    "..KOOOOWWWOOOOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKOOOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOOOOOOOOOK",
+    "KOKKOPOKKOK",
+    "KPOWKWKKKKK",
+    ".KOOWPKWWWK",
+    "..KOOWKWWWK",
+    ".KOOWWWKKK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKOOOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 static const char *const GROOM_B[] = {
-    "..KK.........KK..",
-    ".KOOK.......KOOK.",
-    ".KOPOK.....KOPOK.",
-    ".KOPOOKKKKKOOPOK.",
-    "KOOOOSOOSOOSOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOOOOOOOOOOOOOOK",
-    "KOOKKOOOOOOOKKOOK",
-    "KOOOOOOWPWOOOOOOK",
-    "KOPPOOWWWWWOOPPOK",
-    ".KOOOOWKWKKKKOOK.",
-    "..KKOOOWPKWWWKK..",
-    "...KOOOWWKWWWK...",
-    "..KOOOOWWWKKKOK.KK",
-    "..KOOOOWWWOOOOKKOK",
-    "..KOWWKOOOKOOOKOOK",
-    "..KKKKKKKKKKKKKKK.",
+    ".K.......K.",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOOOOOOOOOK",
+    "KOKKOPOKKOK",
+    "KPOWKWKWOPK",
+    ".KOOWPKKKK.",
+    "..KOOKWWWK.",
+    ".KOOWWKWWWK",
+    ".KOOWWWKKK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKOOOKOOK",
+    "KKKKKKKKKKKKK.",
 };
 
 /* 威嚇：毛を逆立て、牙をむく */
 static const char *const HISS[] = {
-    "K.K.............K.K",
-    "KOKK...........KKOK",
-    ".KOOKK..K.K..KKOOK.",
-    ".KOPOOKKOKOKKOOPOK.",
-    "KOOOOOSOOSOOSOOOOOK",
-    ".KOKKOOOOOOOOOKKOK.",
-    "KOOOEKKOOOOOKKEOOOK",
-    ".KOOEEOOOOOOOEEOOK.",
-    "KOOOOOOOWPWOOOOOOOK",
-    ".KOOOOKKKKKKKOOOOK.",
-    "KOOOOOKWRRRWKOOOOOK",
-    ".KKOOOKRRRRRKOOOKK.",
-    "...KOOKWRPRWKOOK...",
-    "..KOOOOKKKKKOOOOK..",
-    ".KOOOOOOWWWOOOOOOK.",
-    ".KOOWWKOOOOOKWWOOK.",
-    ".KKKKKKKKKKKKKKKKK.",
+    "K.K.......K.K",
+    "KOKK.....KKOK",
+    ".KOOKKKKKOOK.",
+    "KOOOSOSOSOOOK",
+    ".KOKKOOOKKOK.",
+    "KOOEEKOKEEOOK",
+    ".KOOOWPWOOOK.",
+    "KOOKKKKKKKOOK",
+    ".KOKWRRRWKOK.",
+    "KOOKRRPRRKOOK",
+    ".KOOKKKKKOOK.",
+    "KOOOOWWWOOOOK",
+    ".KOOOWWWOOOK.",
+    "KOOOOOWOOOOOK",
+    ".KOWWKOKWWOK.",
+    ".KKKKKKKKKKK.",
 };
 
 /* 歩く（右向き）2 コマ。左向きは左右を返して描く */
@@ -477,6 +467,8 @@ static struct {
     uint32_t rng;
 } k;
 
+static bool scripted;           /* 紹介の動画用：台本どおりに動かす */
+
 static const char *const WORDS[] = { "NYA", "NYA!", "MEW", "NYAN", "NYA~", "MYA?", "NYAA" };
 #define WORD_COUNT ((int)(sizeof WORDS / sizeof WORDS[0]))
 
@@ -488,6 +480,8 @@ static int rnd(int n)
 
 static void enter(state_t s, uint32_t now, uint32_t duration)
 {
+    if (scripted && s != ST_REACT && s != ST_HISS)
+        duration = 0x7FFFFFFF;      /* 次の kitten_cue まで続ける */
     k.state = s;
     k.since = now;
     k.until = now + duration;
@@ -656,13 +650,13 @@ void kitten_draw(uint32_t *fb, uint32_t now_ms)
         if (k.react == REACT_HOP)
             hop = t < 90 ? 2 : t < 220 ? 4 : t < 320 ? 2 : 0;
         draw_sprite(fb, s, cx, ROOM_FLOOR_Y - hop, false);
-        draw_bubble(fb, k.words, cx + 11, ROOM_FLOOR_Y - 17 - hop, paper, ink);
+        draw_bubble(fb, k.words, cx + 7, ROOM_FLOOR_Y - 16 - hop, paper, ink);
         break;
     }
     case ST_HISS: {
         int shake = t < 450 ? ((t / 50) % 2 ? 1 : -1) : 0;
         draw_sprite(fb, &SP_HISS, cx + shake, ROOM_FLOOR_Y, false);
-        draw_bubble(fb, "SHAA!", cx + 12, ROOM_FLOOR_Y - 17, RGB(255, 230, 230), RGB(190, 40, 50));
+        draw_bubble(fb, "SHAA!", cx + 8, ROOM_FLOOR_Y - 16, RGB(255, 230, 230), RGB(190, 40, 50));
         break;
     }
     default: {
@@ -691,6 +685,22 @@ bool kitten_pose(const char *name, uint32_t now_ms)
     else if (strcmp(name, "eat") == 0) { k.x = ROOM_BOWL_X; enter(ST_EAT, now_ms, 100000); }
     else if (strcmp(name, "sleep") == 0) { k.x = ROOM_BED_X; enter(ST_SLEEP, now_ms, 100000); }
     else if (strcmp(name, "hiss") == 0) { enter(ST_HISS, now_ms - 500, 100000); }
+    else return false;
+    return true;
+}
+
+void kitten_set_scripted(bool on)
+{
+    scripted = on;
+}
+
+bool kitten_cue(const char *what, int x, uint32_t now_ms)
+{
+    if (strcmp(what, "sit") == 0) sit(now_ms);
+    else if (strcmp(what, "walk") == 0) walk(x, ST_SIT, now_ms);
+    else if (strcmp(what, "eat") == 0) walk(ROOM_BOWL_X, ST_EAT, now_ms);
+    else if (strcmp(what, "groom") == 0) enter(ST_GROOM, now_ms, 0);
+    else if (strcmp(what, "sleep") == 0) walk(ROOM_BED_X, ST_SLEEP, now_ms);
     else return false;
     return true;
 }
