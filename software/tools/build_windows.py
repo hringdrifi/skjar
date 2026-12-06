@@ -57,6 +57,9 @@ APP_LIST = [
     {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c"],
      "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c"],
      "tests": []},
+    {"name": "run", "sources": ["run_main.c", "run_view.c", "runner.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("runner_test.c", ["runner.c"])]},
 ]
 
 
