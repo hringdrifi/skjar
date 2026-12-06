@@ -51,12 +51,12 @@ KEY_SHOW = 0.35             # 押したキーを帯に出しておく時間（�
 # 字幕：（替える台本の区切り、上の小さい行、大きい行）
 CAPTIONS = [
     ("ready", "skjar-run", "SKJÁR の画面で、パフィンが黒い砂浜を走るゲーム"),
-    ("run", "Space / ↑：跳ぶ", "玄武岩の岩を跳び越える。走るほど速くなる"),
-    ("gull", "↓：かがむ", "250 点からカモメ。真ん中の高さはかがんでくぐり、低いのは跳び越える"),
+    ("run", "Space / W：跳ぶ", "玄武岩の岩を跳び越える。走るほど速くなる"),
+    ("gull", "S：かがむ", "250 点からカモメ。真ん中の高さはかがんでくぐり、低いのは跳び越える"),
     ("over", "当たったら終わり", "点は走った距離。最高点（HI）は覚えておく"),
     ("again", "Space / Enter", "すぐにもう一度"),
 ]
-KEY_LABEL = {"space": "Space", "down": "↓"}
+KEY_LABEL = {"space": "Space", "s": "S"}
 FONTS = ["C:/Windows/Fonts/YuGothB.ttc", "C:/Windows/Fonts/meiryob.ttc",
          "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"]
 

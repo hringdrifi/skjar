@@ -17,7 +17,7 @@
  *   動画にする（skjar-type と同じやり方。時計は録画の中だけで進めるので、何度撮っても同じになる）。
  *   キーは、自動の操作（runner_autopilot_decide）が押したことにする。
  * --events：--record のとき、起きたことを 1 行ずつ書く（「時刻 ms  種類  [値]」。種類は cue（台本の区切り）、
- *   key（space か down）、crash、end）。説明付きの動画（tools/make_run_demo.py）で、字幕とキーの音に使う。
+ *   key（space か s）、crash、end）。説明付きの動画（tools/make_run_demo.py）で、字幕とキーの音に使う。
  */
 #include <signal.h>
 #include <stdio.h>
@@ -311,7 +311,7 @@ static void record_event(const char *kind, const char *value)
 
 static void record_press(uint32_t key)
 {
-    record_event("key", key == KEYS_DOWN ? "down" : "space");
+    record_event("key", key == 's' ? "s" : "space");
     run_view_press(key);
 }
 
@@ -361,7 +361,7 @@ static int run_record(void)
                 if (a == RUN_ACT_JUMP)
                     record_press(' ');
                 else if (a == RUN_ACT_DUCK)
-                    record_press(KEYS_DOWN);
+                    record_press('s');
                 /* カモメが出てから RECORD_GULL_MS は、避け続ける（カモメを見せるため） */
                 if (stage == S_AUTO && t - stage_at >= RECORD_AUTO_MS && gull_seen && t - gull_at >= RECORD_GULL_MS) {
                     stage = S_LOOSE;        /* 避けるのをやめて、次の障害物に当たる */

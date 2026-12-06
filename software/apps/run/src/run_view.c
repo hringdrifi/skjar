@@ -5,8 +5,9 @@
  * （画像のファイルを持たない）。描き直しを小さくするため、動くもの（パフィン、障害物、雲、砂の粒）は
  * 小さい画像の部品を動かすだけにして、山と空は動かさない（CM0 はソフトウェアで描くので）。
  *
- * キー：Space か ↑ で跳ぶ（止まっているときは始める）、↓ でかがむ（空中なら急いで降りる）、
- *       Enter で始める・やり直す、Esc で終わる。
+ * キー：Space か W で跳ぶ（止まっているときは始める）、S でかがむ（空中なら急いで降りる）、
+ *       Enter で始める・やり直す、Esc で終わる。SKJÁR のキーボードは ↑ ↓ が別のレイヤーにしかないので、
+ *       1 つのキーで押せる W・S を使う（↑ ↓ も同じに効く）。
  */
 #include "run_view.h"
 
@@ -24,7 +25,7 @@
 #define PEBBLES     28
 #define CLOUDS      4
 #define RESTART_MS  450     /* 当たってから、これだけたつまではやり直さない（打ち続けていたキーで始まらないように） */
-#define RESTART_QUIET_MS 300   /* やり直すキーの前に、Space・↑・Enter がこれだけ届かない間が要る（start() の説明） */
+#define RESTART_QUIET_MS 300   /* やり直すキーの前に、Space・W・↑・Enter がこれだけ届かない間が要る（start() の説明） */
 
 /* ---- 色 ---- */
 
@@ -371,7 +372,7 @@ static void draw(void)
     } else {
         lv_label_set_text(title_label, game.phase == RUN_READY ? "SKJAR RUN" : "GAME OVER");
         lv_label_set_text(hint_label, game.phase == RUN_READY
-                          ? "Space / Up: jump      Down: duck      Esc: quit\nPress Space to start"
+                          ? "Space / W: jump      S: duck      Esc: quit\nPress Space to start"
                           : "Space / Enter: run again      Esc: quit");
         lv_obj_set_hidden(title_label, false);
         lv_obj_set_hidden(hint_label, false);
@@ -422,10 +423,10 @@ static void start(uint32_t since_prev_key)
 
 static void on_key(uint32_t key)
 {
-    /* Space、↑、Enter の前の 1 打からの時間（遊んでいる間の跳ぶキーも数える） */
+    /* Space、W、↑、Enter の前の 1 打からの時間（遊んでいる間の跳ぶキーも数える） */
     static uint32_t last_go_key;
     uint32_t since_prev_key = UINT32_MAX;
-    if (key == ' ' || key == KEYS_UP || key == KEYS_ENTER) {
+    if (key == ' ' || key == 'w' || key == 'W' || key == KEYS_UP || key == KEYS_ENTER) {
         since_prev_key = lv_tick_elaps(last_go_key);
         last_go_key = lv_tick_get();
     }
@@ -435,6 +436,8 @@ static void on_key(uint32_t key)
             quit_cb();
         break;
     case ' ':
+    case 'w':
+    case 'W':
     case KEYS_UP:
         if (game.phase == RUN_PLAYING)
             runner_jump(&game);
@@ -445,6 +448,8 @@ static void on_key(uint32_t key)
         if (game.phase != RUN_PLAYING)
             start(since_prev_key);
         break;
+    case 's':
+    case 'S':
     case KEYS_DOWN:
         runner_duck(&game);
         break;
