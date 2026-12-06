@@ -53,6 +53,9 @@ APP_LIST = [
     {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_link.c", "agent_proc.c", "json.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
+    {"name": "run", "sources": ["run_main.c", "run_view.c", "runner.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("runner_test.c", ["runner.c"])]},
 ]
 
 
