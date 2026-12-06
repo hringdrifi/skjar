@@ -38,8 +38,6 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
 | [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気、技適マーク）を、起動時に描く |
-| [src/link.c](src/link.c) | RP2040 との UART のやり取り |
-| [src/serial_port.c](src/serial_port.c) | UART の線（Linux の tty、Windows の COM ポート） |
 | [src/trackpad.c](src/trackpad.c) | トラックパッドの判定（指の数と重心から、動き・クリック・スクロール） |
 | [src/touch_source.c](src/touch_source.c) | 触れている指をすべて読む（Linux の evdev のマルチタッチ。ほかは LVGL のポインタ） |
 | [src/backlight.c](src/backlight.c) | `/sys/class/backlight` の明るさ |
@@ -47,7 +45,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/recorder.c](src/recorder.c) | 録画：台本どおりに UI を動かし、画面を 1 コマずつ ffmpeg に渡して動画にする（デモ動画用） |
 | [src/about.c](src/about.c) | 技適の表示とライセンスの画面。他者のライセンスの原文は [src/licenses.inc](src/licenses.inc)（[tools/make_licenses.py](tools/make_licenses.py) が書く） |
 | [src/widgets.c](src/widgets.c) | Widget strip（スワイプでの切り替え、ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） |
-| [../common/](../common/) | アプリと共有するコード：[platform.c](../common/src/platform.c)（時刻と待ち。Linux と Windows）、[settings.c](../common/src/settings.c)（設定のフォルダと保存）、[lv_conf.h](../common/lv_conf.h)（LVGL の設定） |
+| [../common/](../common/) | アプリと共有するコード：[platform.c](../common/src/platform.c)（時刻と待ち。Linux と Windows）、[settings.c](../common/src/settings.c)（設定のフォルダと保存）、[link.c](../common/src/link.c)（RP2040 との UART のやり取り）、[serial_port.c](../common/src/serial_port.c)（UART の線。Linux の tty、Windows の COM ポート）、[lv_conf.h](../common/lv_conf.h)（LVGL の設定） |
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
 | [tests/trackpad_test.c](tests/trackpad_test.c) | トラックパッドの判定のテスト |
 | [tests/keylabel_test.c](tests/keylabel_test.c) | キーの表示のテスト |
@@ -98,7 +96,7 @@ build-windows\skjar-ui.exe
 ```
 
 - [tools/build_windows.py](../tools/build_windows.py) が作る。初回は LVGL を `software/.deps/lvgl` に取ってきて、全部をコンパイルする（数分）。2 回目からは変わったファイルだけ。
-- コンソールから起動するアプリも一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe` と、エージェントの `skjar-agent.exe`）。
+- コンソールから起動するアプリも一緒にできる（`build-windows\skjar-<名前>.exe`。いまは打鍵練習の `skjar-type.exe`、エージェントの `skjar-agent.exe`、猫の `skjar-neko.exe`）。
 - 窓は 1920 × 480。画面に収まらないときは `--zoom 75` や `--zoom 50` で縮める（Windows の拡大率の設定には従わない）。
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：

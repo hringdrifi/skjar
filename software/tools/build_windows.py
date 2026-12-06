@@ -36,11 +36,11 @@ INCS = ["-I", COMMON, "-I", os.path.join(COMMON, "src"), "-I", LVGL, "-I", os.pa
 CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
 LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
-UI_SOURCES = ["main.c", "ui.c", "link.c", "serial_port.c", "trackpad.c", "touch_source.c", "keylabel.c", "icons.c", "background.c", "movie.c", "widgets.c", "recorder.c", "about.c",
+UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "touch_source.c", "keylabel.c", "icons.c", "background.c", "movie.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
-COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c"]
-UI_COMMON = ["platform.c", "settings.c"]
+COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c"]
+UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c"]
 
 # コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
 #   sources：アプリの src/ のファイル、shared：software/common/src/ から使うファイル、
@@ -53,6 +53,10 @@ APP_LIST = [
     {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_link.c", "agent_proc.c", "json.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
+    # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
+    {"name": "neko", "sources": ["neko_main.c", "cat_face.c", "cat_sound.c"],
+     "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c"],
+     "tests": []},
 ]
 
 
@@ -134,7 +138,7 @@ def main():
     common_objs = {os.path.basename(s): objs[s] for s in common}
     link(lv_objs + [ui_objs[f] for f in UI_SOURCES] + [common_objs[f] for f in UI_COMMON],
          os.path.join(OUT, "skjar-ui.exe"))
-    link([ui_objs["link_test.c"], ui_objs["link.c"], ui_objs["serial_port.c"], common_objs["platform.c"]],
+    link([ui_objs["link_test.c"], common_objs["link.c"], common_objs["serial_port.c"], common_objs["platform.c"]],
          os.path.join(OUT, "link-test.exe"))
     link([ui_objs["trackpad_test.c"], ui_objs["trackpad.c"]], os.path.join(OUT, "trackpad-test.exe"))
     link([ui_objs["keylabel_test.c"], ui_objs["keylabel.c"]], os.path.join(OUT, "keylabel-test.exe"))

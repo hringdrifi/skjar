@@ -2,16 +2,18 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../src/link.h"
+#include "link.h"
 
 static int failures;
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
-static int changed_count, shutdown_count;
+static int changed_count, shutdown_count, activity_count, enter_count;
 
 static void on_changed(const link_state_t *s, void *u) { (void)s; (void)u; changed_count++; }
 static void on_shutdown(void *u) { (void)u; shutdown_count++; }
+static void on_activity(void *u) { (void)u; activity_count++; }
+static void on_enter(void *u) { (void)u; enter_count++; }
 
 int main(void)
 {
@@ -23,7 +25,8 @@ int main(void)
     CHECK(n > 0 && line[n - 1] == '\n');
     printf("example: %s", line);
 
-    const link_callbacks_t cb = { .changed = on_changed, .shutdown = on_shutdown };
+    const link_callbacks_t cb = { .changed = on_changed, .shutdown = on_shutdown,
+                                 .activity = on_activity, .enter = on_enter };
     link_open("-", &cb);
     CHECK(!link_state()->connected);
 
@@ -66,8 +69,21 @@ int main(void)
     CHECK(link_handle_line(line, 600));
     CHECK(shutdown_count == 1);
 
+    /* ACT は activity だけ、ACT,E は activity と enter。ほかの引数は捨てる */
+    link_format(line, sizeof line, "ACT");
+    line[strlen(line) - 1] = '\0';
+    CHECK(link_handle_line(line, 610));
+    link_format(line, sizeof line, "ACT,E");
+    line[strlen(line) - 1] = '\0';
+    CHECK(link_handle_line(line, 620));
+    link_format(line, sizeof line, "ACT,X");
+    line[strlen(line) - 1] = '\0';
+    CHECK(link_handle_line(line, 630));
+    CHECK(activity_count == 2);
+    CHECK(enter_count == 1);
+
     /* 3 秒届かなければ、つながっていないことにして、状態を消す */
-    link_poll(600 + 3000);
+    link_poll(630 + 3000);
     CHECK(!link_state()->connected);
     CHECK(link_state()->port == 0);
 
