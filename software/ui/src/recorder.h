@@ -11,6 +11,7 @@
  *   touch <番号> <1|0>   タッチキーを押した・離した（0〜23。上の段が 0〜11）
  *   finger <x> <y>       指 1 本を画面のその位置に置く・動かす（px）。finger up で離す（Keys と Pad のタブ）
  *   tab <keys|pad|media|apps|system>
+ *   media <pc|skjar|prev|play|stop|next|mute|down|up>   Media タブ：ボタンの相手を替える。SKJAR のときのボタン
  *   look <plain|glass|steam|sport>
  *   swipe <1|-1>         Widget strip を右の隣へ・左の隣へ
  *   pomodoro <1|0>       ポモドーロの ▶ / ⏸ を押した・離した

@@ -143,6 +143,12 @@ static void run_event(const event_t *e)
         widgets_demo_pomodoro(atoi(e->arg) != 0);
     } else if (strcmp(e->cmd, "weather") == 0) {
         widgets_demo_weather(e->arg);
+    } else if (strcmp(e->cmd, "media") == 0) {
+        static const char *const sources[] = { "pc", "skjar" };
+        static const char *const buttons[] = { "prev", "play", "stop", "next", "mute", "down", "up" };
+        int src = name_index(e->arg, sources, 2), btn = name_index(e->arg, buttons, 7);
+        if (src >= 0 || btn >= 0)
+            ui_demo_media(src, btn);
     } else if (strcmp(e->cmd, "movie") == 0) {
         ui_demo_movie();
     } else {

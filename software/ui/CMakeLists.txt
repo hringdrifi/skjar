@@ -20,6 +20,8 @@ add_executable(skjar-ui
     src/background.c
     src/skin.c
     src/movie.c
+    src/music.c
+    src/music_player.c
     ${SKJAR_COMMON_DIR}/src/settings.c
     src/sysinfo.c
     src/backlight.c
@@ -70,6 +72,13 @@ if(NOT MSVC)
     target_compile_options(keytap-test PRIVATE -Wall -Wextra)
 endif()
 add_test(NAME keytap COMMAND keytap-test)
+
+# 音楽の曲の並びと状態のテスト（鳴らす側 music_player.c は、テストの中のにせものに差し替える）
+add_executable(music-test tests/music_test.c src/music.c)
+if(NOT MSVC)
+    target_compile_options(music-test PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME music COMMAND music-test)
 
 add_executable(applist-test tests/applist_test.c src/applist.c)
 if(NOT MSVC)

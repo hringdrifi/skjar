@@ -31,6 +31,12 @@ typedef enum {
     LOOK_COUNT
 } look_t;
 
+/* Media タブのボタンが操作する相手 */
+typedef enum {
+    MEDIA_PC = 0,           /* つないだ PC（HID のメディアキーを送る） */
+    MEDIA_LOCAL,            /* CM0 で鳴らす音楽（SD カードのフォルダの曲。ui の music.h） */
+} media_source_t;
+
 /* ウィジェット（widgets.h の widget_id_t の順。0 の None はいつも出す） */
 #define SETTINGS_WIDGETS 5
 
@@ -43,6 +49,10 @@ typedef struct {
     char weather_city[48];              /* Weather の場所（英語の地名。空なら fetch_weather.py の初期値の東京） */
     swipe_pad_t swipe_pad;              /* タッチキーを離したときに打ち、キーの上で指を動かすと Pad タブへ移る */
     int screen_off_s;                   /* 触らず、打たずにこの秒数がたったら画面を消す。0 なら消さない */
+    media_source_t media_source;        /* Media タブのボタンの相手（PC / SKJAR） */
+    char music_dir[256];                /* CM0 で鳴らす曲のフォルダ。空なら settings_music_dir の初期値 */
+    char music_mixer[48];               /* 音量を変える ALSA のコントロール（amixer sset の名前）。空なら変えない */
+    int music_volume;                   /* CM0 で鳴らす音量（0〜100。100 が 0 dB） */
 } settings_t;
 
 /* 画面を消すまでの秒数の上限（1 日） */
@@ -58,5 +68,9 @@ settings_t *settings(void);
 
 /* 設定のファイルを置くフォルダ（settings_load のあと。隠し機能の動画もここに置く） */
 const char *settings_dir(void);
+
+/* CM0 で鳴らす曲のフォルダ（settings_load のあと）：設定の music_dir。空なら、ホームの Music
+ * （Linux：~/Music、Windows：%USERPROFILE%\Music） */
+const char *settings_music_dir(void);
 
 #endif /* SKJAR_SETTINGS_H */
