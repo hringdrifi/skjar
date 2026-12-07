@@ -729,7 +729,7 @@ static void create_news(lv_obj_t *page)
     tappable(badge, news_open_picker);
 }
 
-/* Plain：黒地に琥珀色の電光掲示板。Picture：背景の絵の上では強すぎるので、ヘッダーと同じ透けた地に白い字にする
+/* Plain：黒地に琥珀色の電光掲示板。Glass：背景の絵の上では強すぎるので、ヘッダーと同じ透けた地に白い字にする
  * （札も同じ。ほかのボタンの半透明と揃える）。Steam と Sport：黒地の電光掲示板のまま、字・札・グラフをスキンの色に */
 #define NEWS_GLASS_OPA  110     /* ヘッダーと同じ（ui.c の create_top） */
 
@@ -739,14 +739,14 @@ void widgets_set_look(look_t look)
 {
     if (!news.board)
         return;
-    const bool picture = look == LOOK_PICTURE;
+    const bool picture = look == LOOK_GLASS;
     const skin_colors_t *skin = skin_colors(look);
     typing_set_look(skin);
     lv_obj_set_style_bg_color(pomo.bar, lv_color_hex(skin ? skin->chip : 0x3A3F47), LV_PART_MAIN);
     const lv_color_t amber = skin ? lv_color_hex(skin->accent) : lv_palette_main(LV_PALETTE_AMBER);
     const lv_color_t badge = skin ? lv_color_hex(skin->badge) : amber;
     const lv_color_t text = picture ? lv_color_white() : amber;
-    /* Picture の地は、ヘッダーと同じ色（テーマの箱の色）と透け具合にする */
+    /* Glass の地は、ヘッダーと同じ色（テーマの箱の色）と透け具合にする */
     lv_obj_t *probe = lv_obj_create(news.board);
     const lv_color_t panel = lv_obj_get_style_bg_color(probe, LV_PART_MAIN);
     lv_obj_delete(probe);

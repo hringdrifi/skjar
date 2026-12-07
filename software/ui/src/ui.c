@@ -143,7 +143,7 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font)
     return l;
 }
 
-/* ---- 見た目（Look）：Plain、Picture（背景の画像と、半透明のボタン）、Steam と Sport（skin.h） ---- */
+/* ---- 見た目（Look）：Plain、Glass（背景の画像と、半透明のボタン）、Steam と Sport（skin.h） ---- */
 
 /* 背景を出すときに半透明にするところ。普段は、テーマの色（不透明）のまま */
 typedef struct {
@@ -162,12 +162,12 @@ static void glass(lv_obj_t *obj, lv_style_selector_t sel, lv_opa_t opa)
 }
 
 /* ボタンの並び（buttonmatrix）：枠は透明、ボタンは半透明、選んでいる・押しているボタンは濃いめ */
-#define GLASS_ITEM_OPA 110      /* Picture のときのボタンの透け具合 */
+#define GLASS_ITEM_OPA 110      /* Glass のときのボタンの透け具合 */
 /* 押している間の見た目。どのボタンも同じだけ、黒を重ねて暗くする（テーマの初期値は 35/255）。
- * Plain は 45。Picture は、半透明の地だけを暗くしても透けた背景の明るさが残って効きが弱いので、
+ * Plain は 45。Glass は、半透明の地だけを暗くしても透けた背景の明るさが残って効きが弱いので、
  * 重ねる黒を 60 にし、押している間は透け具合も下げる（GLASS_PRESSED_OPA） */
 #define PRESS_DARKEN_PLAIN    45
-#define PRESS_DARKEN_PICTURE  60
+#define PRESS_DARKEN_GLASS  60
 #define GLASS_PRESSED_OPA     180
 #define GLASS_SELECTED_OPA    230   /* 選んでいるタブや選択肢（青）は濃いめにして目立たせる */
 
@@ -228,7 +228,7 @@ static void copy_key_look(lv_obj_t *obj, lv_style_selector_t sel)
 
 static void apply_look(look_t look)
 {
-    bool picture = look == LOOK_PICTURE;
+    bool picture = look == LOOK_GLASS;
     const skin_colors_t *skin = skin_colors(look);
     current_look = look;
     skin_set(look);
@@ -241,7 +241,7 @@ static void apply_look(look_t look)
             lv_obj_remove_local_style_prop(glass_list[i].obj, LV_STYLE_BG_OPA, glass_list[i].sel);
     }
     for (int i = 0; i < press_count; i++)
-        lv_obj_set_style_recolor_opa(press_list[i].obj, picture ? PRESS_DARKEN_PICTURE : PRESS_DARKEN_PLAIN,
+        lv_obj_set_style_recolor_opa(press_list[i].obj, picture ? PRESS_DARKEN_GLASS : PRESS_DARKEN_PLAIN,
                                      press_list[i].sel);
 
     /* 直に色を付けてある所を塗り直す */
@@ -425,6 +425,8 @@ static void create_top(lv_obj_t *parent)
     lv_buttonmatrix_set_button_ctrl(tab_bar, TAB_KEYS, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_set_size(tab_bar, 900, 72);
     lv_obj_set_style_pad_all(tab_bar, 4, 0);
+    /* 並びの枠は出さない（ボタンだけを見せる。スキンでは、もともと枠がない） */
+    lv_obj_set_style_border_width(tab_bar, 0, 0);
     lv_obj_set_style_text_font(tab_bar, &lv_font_montserrat_20, 0);
     lv_obj_add_event_cb(tab_bar, tab_bar_cb, LV_EVENT_VALUE_CHANGED, NULL);
     glass_matrix(tab_bar);
@@ -607,7 +609,7 @@ static void keys_input(const touch_contacts_t *c)
         set_key_down(i, (now & (1u << i)) != 0);
 }
 
-/* Widget strip のボタンも、ほかのボタンと同じ見た目（押すと暗く、Picture では半透明）にする */
+/* Widget strip のボタンも、ほかのボタンと同じ見た目（押すと暗く、Glass では半透明）にする */
 static void widget_button_style(lv_obj_t *b)
 {
     press_look(b, LV_STATE_PRESSED);
@@ -1045,7 +1047,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(stack, 12, 0);
 
-    static const char *look_map[] = { "Plain", "Picture", "\n", "Steam", "Sport", "" };
+    static const char *look_map[] = { "Plain", "Glass", "\n", "Steam", "Sport", "" };
     look_selector = selector(stack, icon_palette(22), "Look", look_map, 340);
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);

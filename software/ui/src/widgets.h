@@ -61,7 +61,7 @@ bool widgets_picker_open(void);
 /* 文字や機能のキーが押された（RP2040 の ACT）：Typing が数える */
 void widgets_key_activity(void);
 
-/* 見た目（System タブの Look）が変わった：Picture ならウィジェットを背景の絵に馴染ませ、
+/* 見た目（System タブの Look）が変わった：Glass ならウィジェットを背景の絵に馴染ませ、
  * Steam なら色を真鍮に合わせる */
 void widgets_set_look(look_t look);
 

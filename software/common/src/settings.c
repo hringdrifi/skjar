@@ -21,7 +21,7 @@ static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ
 static char dir_path[512];
 
 static const char *const return_names[] = { "never", "key", "always" };
-static const char *const look_names[] = { "plain", "picture", "steam", "sport" };
+static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
 
@@ -75,6 +75,8 @@ void settings_load(const char *path)
             for (int i = 0; i < LOOK_COUNT; i++)
                 if (strcmp(val, look_names[i]) == 0)
                     current.look = (look_t)i;
+            if (strcmp(val, "picture") == 0)    /* Glass の前の名前。保存し直すと glass になる */
+                current.look = LOOK_GLASS;
         } else if (strcmp(key, "widget") == 0) {
             for (int i = 0; i < SETTINGS_WIDGETS; i++)
                 if (strcmp(val, widget_names[i]) == 0)

@@ -77,7 +77,7 @@ sudo cp /boot/firmware/config.txt /boot/firmware/config.txt.orig
 cat software/os/config-devboard.txt | sudo tee -a /boot/firmware/config.txt
 ```
 
-フレームバッファを 32 ビット色にする（4B のパネル。vc4 は初期値で 16 ビットにするので、Picture の背景のグラデーションに縞が出る）。`cmdline.txt` の行の最後に足す：
+フレームバッファを 32 ビット色にする（4B のパネル。vc4 は初期値で 16 ビットにするので、Glass の背景のグラデーションに縞が出る）。`cmdline.txt` の行の最後に足す：
 
 ```sh
 sudo cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.orig

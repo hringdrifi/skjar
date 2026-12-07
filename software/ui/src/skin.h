@@ -3,7 +3,7 @@
  *   Steam ：スチームパンク風。真鍮と銅のボタン、焦げ茶の板、歯車の背景（background.c）
  *   Sport ：スポーツカーの内装風。黒地に白と赤。ピアノブラックのキー、選んでいるものは白（アルミ）、
  *           押すと動くボタンは赤、カーボン織りの背景、ヘッダーの下の縁に赤いライン 1 本
- * Plain と Picture は LVGL の既定のテーマ（暗い色）のままで、スキンは何も足さない。
+ * Plain と Glass は LVGL の既定のテーマ（暗い色）のままで、スキンは何も足さない。
  *
  * 仕組み：既定のテーマの上に重ねるテーマを 1 つ置き、部品が作られるたびに、種類ごとのスタイルを足す。
  * スキンでない間は、足したスタイルを部品ごとに効かないようにしておき（既定のテーマが見える）、見た目を
@@ -31,7 +31,7 @@ typedef struct {
     uint32_t list_top, list_bottom, list_sel_top, list_sel_bottom, list_border;
 } skin_colors_t;
 
-/* look がスキン（Steam、Sport）ならその色、そうでなければ（Plain、Picture）NULL */
+/* look がスキン（Steam、Sport）ならその色、そうでなければ（Plain、Glass）NULL */
 const skin_colors_t *skin_colors(look_t look);
 
 /* 画面を作る前に呼ぶ（部品を作るときにスタイルを足すため） */

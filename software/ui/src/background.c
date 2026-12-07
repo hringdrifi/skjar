@@ -12,7 +12,7 @@
 static lv_obj_t *image;
 static lv_image_dsc_t aurora_dsc, steam_dsc, sport_dsc;
 static uint8_t *aurora_px, *steam_px, *sport_px;
-static const void *picture_src;     /* Picture の絵（PNG の名前か、オーロラ） */
+static const void *picture_src;     /* Glass の絵（PNG の名前か、オーロラ） */
 static char png_src[512];
 
 /* ぼんやりした光のかたまり（中心、広がり、色） */

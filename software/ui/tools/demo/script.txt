@@ -52,10 +52,10 @@
 22.2  tab media
 24.0  tab system
 
-# 見た目を Picture に
-25.6  look picture
+# 見た目を Glass に
+25.6  look glass
 
-# Keys（Picture）：天気へ戻り、輪になった並びを回って打鍵の速さへ
+# Keys（Glass）：天気へ戻り、輪になった並びを回って打鍵の速さへ
 27.4  tab keys
 28.6  swipe -1
 30.4  swipe 1
