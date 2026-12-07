@@ -38,7 +38,12 @@ StartLimitBurst=5
 OnFailure=getty@tty1.service
 
 [Service]
-ExecStart=/usr/local/bin/skjar-ui --start %i
+# --app-user: the user that apps started from the Apps tab run as (name or uid), so that their settings
+# and records are the same ~/.config/skjar/ as when started from the console. 1000 is the first user
+# of Raspberry Pi OS; change it if yours differs. Apps marked user=root (skjar-doom) stay root.
+# While an app runs, the UI process stays (it waits for the app and keeps answering the watchdog),
+# so this unit stays active and tty1 does not get its login console.
+ExecStart=/usr/local/bin/skjar-ui --start %i --app-user 1000
 # When the UI exits cleanly (System tab > Open console), tty1 goes back to the login console.
 # Only then: after a crash or a watchdog stop, starting getty@tty1 here would stop this unit through
 # Conflicts= and cancel the restart below (seen on the 4B, 2026-11-16). The UI is started again a

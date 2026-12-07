@@ -115,7 +115,7 @@ static int name_index(const char *s, const char *const *names, int count)
 
 static void run_event(const event_t *e)
 {
-    static const char *const tabs[] = { "keys", "pad", "media", "system" };
+    static const char *const tabs[] = { "keys", "pad", "media", "apps", "system" };
     static const char *const looks[] = { "plain", "picture" };
     if (strcmp(e->cmd, "link") == 0) {
         link_inject(e->arg, clock_ms);
@@ -124,7 +124,7 @@ static void run_event(const event_t *e)
         if (sscanf(e->arg, "%d %d", &index, &down) == 2)
             ui_demo_touch_key(index, down != 0);
     } else if (strcmp(e->cmd, "tab") == 0) {
-        int t = name_index(e->arg, tabs, 4);
+        int t = name_index(e->arg, tabs, 5);
         if (t >= 0)
             ui_demo_tab(t);
     } else if (strcmp(e->cmd, "look") == 0) {
