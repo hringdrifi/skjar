@@ -208,8 +208,12 @@ static void glass_matrix(lv_obj_t *m)
 static lv_obj_t *keys_matrix;
 static lv_obj_t *pad_area, *pad_strip, *pad_btn_left, *pad_btn_middle, *pad_btn_right;
 static void refresh_chips(void);
+/* Apps タブのタイル（スキンの間は、タッチキーと同じ暗い色にする） */
+static lv_obj_t *app_tiles[32];
+static int app_tile_count;
 
-/* タッチキーの普段の見た目（地、縁、字）を写す。押しているタッチキー（CHECKED の印）と、Pad の L / M / R に使う。
+/* タッチキーの普段の見た目（地、縁、字）を写す。押しているタッチキー（CHECKED の印）、Pad の L / M / R、
+ * スキンの間の Apps のタイルに使う。
  * 直に付けた色はテーマやスキンより強いので、見た目が変わるたびに写し直す */
 static void copy_key_look(lv_obj_t *obj, lv_style_selector_t sel)
 {
@@ -245,6 +249,18 @@ static void apply_look(look_t look)
     copy_key_look(pad_btn_left, 0);
     copy_key_look(pad_btn_middle, 0);
     copy_key_look(pad_btn_right, 0);
+    /* Apps のタイル：Plain と Picture はボタンの色（青）のまま。スキンでは、ボタンの色（銅、赤）が大きな面に
+     * 並ぶと強すぎるので、タッチキーと同じ暗い色にする */
+    for (int i = 0; i < app_tile_count; i++) {
+        static const lv_style_prop_t key_props[] = { LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BG_GRAD_DIR,
+                                                     LV_STYLE_BORDER_COLOR, LV_STYLE_BORDER_WIDTH, LV_STYLE_TEXT_COLOR };
+        if (skin) {
+            copy_key_look(app_tiles[i], 0);
+        } else {
+            for (size_t k = 0; k < COUNT(key_props); k++)
+                lv_obj_remove_local_style_prop(app_tiles[i], key_props[k], 0);
+        }
+    }
     lv_obj_set_style_bg_color(pad_area, skin ? lv_color_hex(skin->ground) : lv_palette_darken(LV_PALETTE_GREY, 4), 0);
     lv_obj_set_style_bg_color(pad_strip,
                               skin ? lv_color_hex(skin->chip) : lv_palette_darken(LV_PALETTE_BLUE_GREY, 4), 0);
@@ -1131,6 +1147,8 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
         press_look(b, LV_STATE_PRESSED);
         glass(b, LV_PART_MAIN, 150);
         glass(b, LV_PART_MAIN | LV_STATE_PRESSED, GLASS_SELECTED_OPA);
+        if (app_tile_count < (int)COUNT(app_tiles))
+            app_tiles[app_tile_count++] = b;
 
         lv_obj_t *name = lv_label_create(b);
         lv_label_set_text(name, app->name);
