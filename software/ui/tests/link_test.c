@@ -1,4 +1,5 @@
 /* link.c の行の組み立てと読み取りのテスト（LVGL を使わない） */
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -86,6 +87,24 @@ int main(void)
     link_poll(630 + 3000);
     CHECK(!link_state()->connected);
     CHECK(link_state()->port == 0);
+
+    /* キーのライトの色（LEDC）：14 キーずつ、1 キーに 16 進 3 文字（R、G、B。0〜255 を 0〜15 に）。
+     * いちばん長い行でも 64 バイトに収まる */
+    static uint8_t rgb[42][3];
+    rgb[0][0] = 255; rgb[0][1] = 128; rgb[0][2] = 8;        /* → F、8、0 */
+    rgb[1][0] = 9;   rgb[1][1] = 17;  rgb[1][2] = 247;      /* → 1、1、F */
+    rgb[41][1] = 255;
+    char body[64];
+    n = link_format_ledc(body, sizeof body, 0, rgb, 14);
+    CHECK(n == 7 + 42);
+    CHECK(strncmp(body, "LEDC,0,F8011F000", 16) == 0);
+    n = link_format_ledc(body, sizeof body, 28, rgb, 14);
+    CHECK(n == 8 + 42);
+    CHECK(strcmp(body + n - 3, "0F0") == 0);
+    n = link_format(line, sizeof line, body);
+    CHECK(n > 0 && n <= 64);
+    CHECK(link_format_ledc(body, sizeof body, 30, rgb, 14) == 0);    /* 42 キーを越える */
+    CHECK(link_format_ledc(body, 16, 0, rgb, 14) == 0);              /* 入らない */
 
     link_close();
     if (failures == 0)

@@ -74,6 +74,13 @@ void link_send_wheel(int v, int h);
 void link_send_bye(void);
 /* キーのライトの 1 コマ（隠し機能の動画）。levels は 42 キー × 明るさ 0〜15、RMK のマトリクスの順 */
 void link_send_leds(const uint8_t levels[42]);
+/* キーのライトの 1 コマを色で（隠し機能のカラーの動画）。rgb は 42 キー × R、G、B（各 0〜255）、RMK の
+ * マトリクスの順。14 キーずつ 3 行の LEDC にして送る。前に送ったのと同じ行は、0.1 秒たつまで送らない
+ * （RP2040 は 0.3 秒届かなければライトを消すので、変わらなくても送り続ける） */
+void link_send_leds_rgb(const uint8_t rgb[42][3], uint32_t now_ms);
+/* LEDC の 1 行の中身（"LEDC,<最初のキー>,<1 キーに 16 進 3 文字>"）を作る（テスト用にも公開）。
+ * first から count キー分（count は 14 まで）。入らなければ 0、入れば長さを返す */
+size_t link_format_ledc(char *body, size_t size, int first, const uint8_t rgb[][3], int count);
 void link_send_lcd(bool on);
 void link_send_uf2(void);
 

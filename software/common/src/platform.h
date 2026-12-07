@@ -18,6 +18,17 @@ bool platform_read_stdin_line(char *buf, size_t size);
 void platform_audio_play(const char *wav_path);
 void platform_audio_stop(void);
 
+/* 子プロセスを動かして、その標準出力を読む（隠し機能の動画で、ffmpeg からコマを受け取る）。同時に 1 つだけ。
+ * command はコマンドの 1 行（引数の空白は "…" で囲む）。動かせたら true */
+bool platform_pipe_open(const char *command);
+/* size バイトそろうまで待って読む。読めたバイト数を返す（子が終わった・失敗したときは size より少ない） */
+size_t platform_pipe_read(void *buf, size_t size);
+void platform_pipe_close(void);         /* 読むのをやめて、子を終わらせる */
+/* コマンドを動かして、終わるまで待つ。終了コードを返す（動かせなければ −1） */
+int platform_run_wait(const char *command);
+/* 一時ファイルを置くフォルダ（Linux はメモリの上の /dev/shm、なければ /tmp。Windows は %TEMP%） */
+const char *platform_temp_dir(void);
+
 /* Windows だけ：tools/ の Python の道具（exe の 1 つ上のフォルダの tools/。build-windows/ から見て）を、
  * 待たずに動かす（PATH の python。出力は UI と同じ端末へ）。動かせたら true。
  * Linux（実機）では何もしない（systemd のユニットが動かす）で false */

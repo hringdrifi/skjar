@@ -13,11 +13,30 @@
 /* LVGL の画像の覚え（キャッシュ）から、中身を書き換えた画像を外す（公開の見出しにない関数） */
 void lv_image_cache_drop(const void *src);
 
+#define FPS      30
 #define SCALE    2              /* 画面のコマを縦横 2 倍にして出す（960 × 240 → 1920 × 480） */
 #define KEYS     42
-#define HDR_SIZE 32
 
-/* キーの中心（基板の座標、mm）。RMK のマトリクスの順（tools/make_movie.py と同じ） */
+/* 枠の寸法（画素。スクリーンの画素の半分の細かさ）。スクリーンの表示領域は 219.88 × 55.72 mm（TOUCH-A の
+ * 図面）で、中心は基板の (148.431, 51.275)。キーのある範囲は x 34.131〜262.731、下端 y 161.925 */
+#define SCREEN_W 960
+#define SCREEN_H 240
+#define PX_PER_MM (960.0f / 219.88f)
+#define FRAME_X0 34.131f                        /* 枠の左上（基板の座標、mm） */
+#define FRAME_Y0 (51.275f - 55.72f / 2)
+#define CANVAS_W 998                            /* (262.731 − 34.131) mm */
+#define CANVAS_H 604                            /* (161.925 − FRAME_Y0) mm */
+#define SCREEN_X 19                             /* 枠の中の、スクリーンの切り出しの左上 */
+#define SCREEN_Y 1
+/* キーの色を拾う絵：枠を縦横 1/8 に縮めたもの（1 画素が元の 8 × 8 画素の平均）。ffmpeg が、スクリーンの分の
+ * 下に並べて渡す（1 コマ = SCREEN_W × (SCREEN_H + LED_H) 画素、1 画素 4 バイトで B、G、R、空き） */
+#define LED_W    124
+#define LED_H    75
+#define FRAME_BYTES ((size_t)SCREEN_W * (SCREEN_H + LED_H) * 4)
+#define LED_REACH 2             /* キーの中心から、縮めた絵で何画素まで平均するか（元の絵で ±20 画素、約 0.25u） */
+#define MAX_CATCH_UP 3          /* 1 回に読み進めるコマの上限（ffmpeg が遅いときに、画面を固めない） */
+
+/* キーの中心（基板の座標、mm）。RMK のマトリクスの順（firmware/rp2040/src/keymap.rs） */
 static const float key_pos[KEYS][2] = {
     { 43.656f, 95.25f }, { 62.706f, 95.25f }, { 81.756f, 95.25f }, { 100.806f, 95.25f }, { 119.856f, 95.25f }, { 138.906f, 95.25f },
     { 253.206f, 95.25f }, { 234.156f, 95.25f }, { 215.106f, 95.25f }, { 196.056f, 95.25f }, { 177.006f, 95.25f }, { 157.956f, 95.25f },
@@ -33,128 +52,82 @@ static const float key_w[KEYS] = {
     1.75f, 1, 1, 1, 1, 1,  1, 1.25f, 1, 1, 1, 1,  1.25f, 1, 1.25f, 1.25f, 2.75f, 2.25f,
 };
 
-static uint8_t *file;           /* .skm を丸ごと */
-static size_t file_size;
-static uint16_t fps, width, height;
-static uint32_t frames;
-static const uint32_t *index_table;
-
 static lv_obj_t *overlay, *video, *led_box[KEYS];
 static lv_image_dsc_t video_dsc;
-static uint8_t *pixels;         /* L8、width × SCALE × height × SCALE */
+static uint8_t *frame;          /* ffmpeg から受け取った 1 コマ */
+static uint8_t *pixels;         /* スクリーンの分を縦横 2 倍にしたもの（XRGB8888） */
 static lv_timer_t *timer;
-static uint32_t start_ms;
-static int32_t shown = -1;
-static char wav_path[600];
+static uint32_t start_ms;       /* 始めた時刻（LVGL の時計。録画のときは、録画の中の時計で進む） */
+static uint32_t got;            /* 読んだコマの数 */
+static int led_x[KEYS], led_y[KEYS];    /* 縮めた絵の中の、キーの中心 */
 
 bool movie_playing(void)
 {
     return overlay != NULL;
 }
 
-static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static uint32_t rd32(const uint8_t *p) { return (uint32_t)(p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24); }
-
-static bool load(const char *path)
+/* 受け取ったコマを出す：スクリーンの分を 2 倍にして pixels に、キーの色を RP2040 に */
+static void show_frame(void)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        fprintf(stderr, "movie: cannot open %s\n", path);
-        return false;
+    uint32_t w2 = SCREEN_W * SCALE;
+    uint32_t *out = (uint32_t *)(void *)pixels;
+    for (uint32_t y = 0; y < SCREEN_H; y++) {
+        uint32_t *row = out + (size_t)y * SCALE * w2;
+        const uint8_t *src = frame + (size_t)y * SCREEN_W * 4;
+        for (uint32_t x = 0; x < SCREEN_W; x++) {
+            uint32_t c;
+            memcpy(&c, src + x * 4, 4);
+            c |= 0xFF000000u;
+            row[x * 2] = c;
+            row[x * 2 + 1] = c;
+        }
+        memcpy(row + w2, row, (size_t)w2 * 4);
     }
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size < HDR_SIZE) {
-        fclose(f);
-        return false;
-    }
-    file = malloc((size_t)size);
-    file_size = (size_t)size;
-    bool ok = file && fread(file, 1, file_size, f) == file_size;
-    fclose(f);
-    if (!ok || memcmp(file, "SKJM", 4) != 0 || rd16(file + 4) != 1 || file[13] != KEYS) {
-        fprintf(stderr, "movie: %s is not a SKJAR movie (make it with tools/make_movie.py)\n", path);
-        free(file);
-        file = NULL;
-        return false;
-    }
-    fps = rd16(file + 6);
-    width = rd16(file + 8);
-    height = rd16(file + 10);
-    frames = rd32(file + 14);
-    index_table = (const uint32_t *)(file + HDR_SIZE);
-    if (fps == 0 || HDR_SIZE + (size_t)frames * 4 > file_size) {
-        free(file);
-        file = NULL;
-        return false;
-    }
-    return true;
-}
+    lv_image_cache_drop(&video_dsc);
+    lv_obj_invalidate(video);
 
-/* コマ n の画面を、2 倍にして pixels に書く。キーのライト（0〜15）を leds に入れる */
-static void decode(uint32_t n, uint8_t leds[KEYS])
-{
-    uint32_t off = rd32((const uint8_t *)&index_table[n]);
-    if (off + 25 > file_size)
-        return;
-    const uint8_t *p = file + off;
-    for (int i = 0; i < KEYS; i++)
-        leds[i] = (i & 1) ? (p[i / 2] >> 4) : (p[i / 2] & 0x0F);
-    uint32_t len = rd32(p + 21);
-    const uint8_t *rle = p + 25;
-    if (off + 25 + len > file_size)
-        return;
-
-    static const uint8_t level_gray[4] = { 0, 85, 170, 255 };
-    uint32_t w2 = (uint32_t)width * SCALE;
-    uint32_t x = 0, y = 0;
-    for (uint32_t i = 0; i < len && y < height; i++) {
-        uint8_t g = level_gray[rle[i] >> 6];
-        uint32_t run = (rle[i] & 0x3F) + 1u;
-        while (run > 0 && y < height) {
-            uint32_t n_here = run < width - x ? run : width - x;
-            uint8_t *row = pixels + (size_t)y * SCALE * w2 + x * SCALE;
-            memset(row, g, n_here * SCALE);
-            memset(row + w2, g, n_here * SCALE);    /* 縦も 2 倍 */
-            x += n_here;
-            run -= n_here;
-            if (x == width) {
-                x = 0;
-                y++;
+    const uint8_t *strip = frame + (size_t)SCREEN_W * SCREEN_H * 4;
+    uint8_t rgb[KEYS][3];
+    for (int i = 0; i < KEYS; i++) {
+        uint32_t sum[3] = { 0, 0, 0 }, n = 0;
+        for (int y = led_y[i] - LED_REACH; y <= led_y[i] + LED_REACH; y++) {
+            for (int x = led_x[i] - LED_REACH; x <= led_x[i] + LED_REACH; x++) {
+                if (x < 0 || x >= LED_W || y < 0 || y >= LED_H)
+                    continue;
+                const uint8_t *p = strip + ((size_t)y * SCREEN_W + (size_t)x) * 4;
+                sum[0] += p[2];
+                sum[1] += p[1];
+                sum[2] += p[0];
+                n++;
             }
         }
+        for (int ch = 0; ch < 3; ch++)
+            rgb[i][ch] = n ? (uint8_t)(sum[ch] / n) : 0;
+        if (led_box[i])         /* 見本（RP2040 とつながっていないときだけ出している） */
+            lv_obj_set_style_bg_color(led_box[i], lv_color_make(rgb[i][0], rgb[i][1], rgb[i][2]), 0);
     }
-}
-
-static void show_leds(const uint8_t leds[KEYS])
-{
-    for (int i = 0; i < KEYS; i++) {
-        if (!led_box[i])
-            break;      /* 見本を出していない（RP2040 とつながっている） */
-        uint8_t v = (uint8_t)(leds[i] * 17);
-        lv_obj_set_style_bg_color(led_box[i], lv_color_make(v, v, v), 0);
-    }
-    link_send_leds(leds);
+    link_send_leds_rgb(rgb, lv_tick_get());
 }
 
 static void tick(lv_timer_t *t)
 {
     (void)t;
-    uint32_t elapsed = platform_now_ms() - start_ms;
-    uint32_t n = (uint32_t)((uint64_t)elapsed * fps / 1000u);
-    if (n >= frames) {
-        movie_stop();
+    uint32_t elapsed = lv_tick_get() - start_ms;
+    uint32_t want = (uint32_t)((uint64_t)elapsed * FPS / 1000u) + 1;    /* 今までに読んでいるはずのコマの数 */
+    if (want <= got)
         return;
+    /* 遅れていたら、間のコマは読み捨てる。それでも追いつかないほど ffmpeg が遅いなら、時計のほうを遅らせる
+     * （音とはずれるが、画面は固まらない） */
+    for (int i = 0; i < MAX_CATCH_UP && got < want; i++) {
+        if (platform_pipe_read(frame, FRAME_BYTES) != FRAME_BYTES) {
+            movie_stop();       /* 終わりまで流した */
+            return;
+        }
+        got++;
     }
-    if ((int32_t)n == shown)
-        return;
-    shown = (int32_t)n;
-    uint8_t leds[KEYS];
-    decode(n, leds);
-    lv_image_cache_drop(&video_dsc);
-    lv_obj_invalidate(video);
-    show_leds(leds);
+    if (got < want)
+        start_ms += (want - got) * 1000u / FPS;
+    show_frame();
 }
 
 #define IGNORE_TAPS_MS 1000     /* 始まってすぐの叩き（時計を 1 回多く叩いた、など）では止めない */
@@ -162,7 +135,7 @@ static void tick(lv_timer_t *t)
 static void overlay_clicked(lv_event_t *e)
 {
     (void)e;
-    if (platform_now_ms() - start_ms < IGNORE_TAPS_MS)
+    if (lv_tick_get() - start_ms < IGNORE_TAPS_MS)
         return;
     movie_stop();
 }
@@ -206,27 +179,89 @@ static void create_led_preview(lv_obj_t *parent, int width_px)
     }
 }
 
-bool movie_start(const char *path)
+/* path の動画を、枠に合わせてコマにする ffmpeg のコマンド（コマは標準出力へ）。
+ * decoder は、復号に使うものの指定（"" なら ffmpeg に任せる = ソフトウェア） */
+static void video_command(char *cmd, size_t size, const char *path, const char *decoder)
+{
+    snprintf(cmd, size,
+             "ffmpeg -loglevel %s -nostdin %s -i \"%s\" -an -vf \""
+             "fps=%d,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,split[a][b];"
+             "[a]crop=%d:%d:%d:%d[s];[b]scale=%d:%d:flags=area,pad=%d:%d:0:0[k];[s][k]vstack"
+             "\" -pix_fmt bgr0 -f rawvideo -",
+             *decoder ? "quiet" : "error", decoder, path, FPS, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H,
+             SCREEN_W, SCREEN_H, SCREEN_X, SCREEN_Y, LED_W, LED_H, SCREEN_W, LED_H);
+}
+
+static void stop_reading(void)
+{
+    platform_pipe_close();
+    free(frame);
+    frame = NULL;
+    free(pixels);
+    pixels = NULL;
+}
+
+bool movie_start(const char *path, bool sound)
 {
     if (overlay)
         return true;
-    if (!load(path))
-        return false;
-
-    uint32_t w2 = (uint32_t)width * SCALE, h2 = (uint32_t)height * SCALE;
-    pixels = calloc(1, (size_t)w2 * h2);
-    if (!pixels) {
-        free(file);
-        file = NULL;
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "movie: cannot open %s\n", path);
         return false;
     }
+    fclose(f);
+
+    uint32_t w2 = SCREEN_W * SCALE, h2 = SCREEN_H * SCALE;
+    frame = malloc(FRAME_BYTES);
+    pixels = calloc(4, (size_t)w2 * h2);
+    if (!frame || !pixels) {
+        stop_reading();
+        return false;
+    }
+    for (int i = 0; i < KEYS; i++) {
+        led_x[i] = (int)((key_pos[i][0] - FRAME_X0) * PX_PER_MM * LED_W / CANVAS_W);
+        led_y[i] = (int)((key_pos[i][1] - FRAME_Y0) * PX_PER_MM * LED_H / CANVAS_H);
+    }
+
+    /* 音：一時ファイルの .wav に取り出しておく（音のない動画なら、できない。映像だけ流す） */
+    char wav_path[600] = "", cmd[2048];
+    if (sound) {
+        snprintf(wav_path, sizeof wav_path, "%s/skjar-movie.wav", platform_temp_dir());
+        remove(wav_path);
+        snprintf(cmd, sizeof cmd, "ffmpeg -loglevel error -nostdin -y -i \"%s\" -vn -ac 2 -ar 44100 -c:a pcm_s16le \"%s\"",
+                 path, wav_path);
+        platform_run_wait(cmd);
+    }
+
+    /* 映像：最初のコマが届くまで待つ（ここから時計を数え始めて、音も鳴らす） */
+    /* 実機（Raspberry Pi）では、まず H.264 のハードウェアの復号（V4L2 M2M）を試す。使えない動画・環境なら
+     * 最初のコマが届かないので、ソフトウェアの復号でやり直す */
+    bool ok = false;
+#if !defined(_WIN32)
+    video_command(cmd, sizeof cmd, path, "-c:v h264_v4l2m2m");
+    ok = platform_pipe_open(cmd) && platform_pipe_read(frame, FRAME_BYTES) == FRAME_BYTES;
+    fprintf(stderr, "movie: hardware decoding %s
+", ok ? "on" : "not available");
+#endif
+    if (!ok) {
+        video_command(cmd, sizeof cmd, path, "");
+        ok = platform_pipe_open(cmd) && platform_pipe_read(frame, FRAME_BYTES) == FRAME_BYTES;
+    }
+    if (!ok) {
+        fprintf(stderr, "movie: cannot play %s (ffmpeg is needed on PATH)\n", path);
+        stop_reading();
+        return false;
+    }
+    got = 1;
+
     memset(&video_dsc, 0, sizeof video_dsc);
     video_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
-    video_dsc.header.cf = LV_COLOR_FORMAT_L8;
+    video_dsc.header.cf = LV_COLOR_FORMAT_XRGB8888;
     video_dsc.header.w = w2;
     video_dsc.header.h = h2;
-    video_dsc.header.stride = w2;
-    video_dsc.data_size = w2 * h2;
+    video_dsc.header.stride = w2 * 4;
+    video_dsc.data_size = w2 * h2 * 4;
     video_dsc.data = pixels;
 
     /* 一番手前の層に、全画面の黒い面 */
@@ -253,17 +288,12 @@ bool movie_start(const char *path)
     lv_obj_set_style_text_color(hint, lv_color_hex(0x606060), 0);
     lv_obj_align(hint, LV_ALIGN_BOTTOM_RIGHT, -24, -16);
 
-    /* 音は、動画と同じ名前の .wav（なければ映像だけ） */
-    snprintf(wav_path, sizeof wav_path, "%s", path);
-    char *dot = strrchr(wav_path, '.');
-    if (dot)
-        snprintf(dot, sizeof wav_path - (size_t)(dot - wav_path), ".wav");
-    platform_audio_play(wav_path);
-
-    shown = -1;
-    start_ms = platform_now_ms();
+    if (sound)
+        platform_audio_play(wav_path);
+    start_ms = lv_tick_get();
+    show_frame();
     timer = lv_timer_create(tick, 5, NULL);
-    fprintf(stderr, "movie: %u frames at %u fps\n", (unsigned)frames, (unsigned)fps);
+    fprintf(stderr, "movie: playing %s\n", path);
     return true;
 }
 
@@ -282,9 +312,6 @@ void movie_stop(void)
     overlay = NULL;
     video = NULL;
     lv_image_cache_drop(&video_dsc);
-    free(pixels);
-    pixels = NULL;
-    free(file);
-    file = NULL;
-    /* キーのライトは、RP2040 が LEDF が途絶えたら自分で消す（ここでは何も送らない） */
+    stop_reading();
+    /* キーのライトは、RP2040 が LEDC が途絶えたら自分で消す（ここでは何も送らない） */
 }

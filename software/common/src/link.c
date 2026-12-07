@@ -391,6 +391,41 @@ void link_send_leds(const uint8_t levels[42])
         send_body(body);
 }
 
+size_t link_format_ledc(char *body, size_t size, int first, const uint8_t rgb[][3], int count)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    if (count < 1 || count > 14 || first < 0 || first + count > 42)
+        return 0;
+    int n = snprintf(body, size, "LEDC,%d,", first);
+    if (n < 0 || (size_t)n + (size_t)count * 3 + 1 > size)
+        return 0;
+    for (int i = 0; i < count; i++)
+        for (int ch = 0; ch < 3; ch++)
+            body[n++] = hex[(rgb[first + i][ch] * 15 + 127) / 255];    /* 0〜255 → 0〜15（四捨五入） */
+    body[n] = 0;
+    return (size_t)n;
+}
+
+void link_send_leds_rgb(const uint8_t rgb[42][3], uint32_t now_ms)
+{
+    /* 14 キーずつ 3 行（"LEDC,28," ＋ 16 進 42 文字。CRC と合わせて 1 行 64 バイトに収まる） */
+    enum { PART = 14, PARTS = 3, RESEND_MS = 100 };
+    static char last[PARTS][64];
+    static uint32_t last_ms[PARTS];
+    if (dry_run)
+        return;         /* 毎コマ送るので、線を開いていないときは標準エラーに出さない */
+    for (int p = 0; p < PARTS; p++) {
+        char body[64] = "";
+        if (link_format_ledc(body, sizeof body, p * PART, rgb, PART) == 0)
+            continue;
+        if (strcmp(body, last[p]) == 0 && now_ms - last_ms[p] < RESEND_MS)
+            continue;
+        memcpy(last[p], body, sizeof body);
+        last_ms[p] = now_ms;
+        send_body(body);
+    }
+}
+
 void link_set_touch_keys(bool shown)
 {
     if (touch_keys == shown)

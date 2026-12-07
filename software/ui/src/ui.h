@@ -11,7 +11,7 @@ typedef struct {
     void (*open_console)(void); /* サイバーデッキモードへ：UI を閉じて、コンソールに戻る */
     void (*screen_power)(bool on);  /* パネルの表示を止める（false）・戻す（true）。NULL なら何もしない */
     const char *background_png;     /* 背景の画像（PNG）。NULL なら描いた絵を使う（background.h） */
-    const char *movie_path;         /* 隠し機能の動画（.skm。movie.h） */
+    const char *movie_path;         /* 隠し機能の動画（mp4 など。movie.h） */
     const char *font_path;          /* 日本語のフォント（ニュースの電光掲示板）。NULL なら探す（widgets.h） */
 } ui_actions_t;
 
@@ -37,5 +37,6 @@ void ui_demo_start(void);
 void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 System */
 void ui_demo_touch_key(int index, bool down);   /* タッチキーを押した・離した（見た目と TK） */
 void ui_demo_look(int look);                    /* 0 Plain、1 Picture（保存しない） */
+void ui_demo_movie(void);                       /* 隠し機能の動画を始める（時計を 5 回叩いたのと同じ） */
 
 #endif /* SKJAR_UI_H */

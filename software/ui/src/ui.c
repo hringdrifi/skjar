@@ -313,9 +313,9 @@ static void clock_tapped(lv_event_t *e)
     taps = 0;
     release_all_keys();
     trackpad_reset();
-    if (!actions.movie_path || !movie_start(actions.movie_path)) {
+    if (!actions.movie_path || !movie_start(actions.movie_path, true)) {
         char msg[700];
-        snprintf(msg, sizeof msg, "No movie. Make one with tools/make_movie.py and put it at\n%s",
+        snprintf(msg, sizeof msg, "No movie. Put a video (mp4) at\n%s\n(ffmpeg is needed)",
                  actions.movie_path ? actions.movie_path : "(no path)");
         toast(msg);
     }
@@ -1132,6 +1132,12 @@ void ui_demo_look(int look)
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_buttonmatrix_clear_button_ctrl(look_selector, (uint32_t)!look, LV_BUTTONMATRIX_CTRL_CHECKED);
     apply_look(settings()->look);
+}
+
+void ui_demo_movie(void)
+{
+    if (!actions.movie_path || !movie_start(actions.movie_path, false))     /* 録画に音は入らない */
+        fprintf(stderr, "record: no movie (%s)\n", actions.movie_path ? actions.movie_path : "no path");
 }
 
 /* ---- 画面を消す ----

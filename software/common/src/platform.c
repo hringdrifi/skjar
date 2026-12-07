@@ -1,6 +1,7 @@
 #include "platform.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -68,6 +69,86 @@ bool platform_run_tool(const char *script, const char *args)
     CloseHandle(pi.hProcess);
     fprintf(stderr, "tool: started %s\n", script);
     return true;
+}
+
+static HANDLE pipe_rd, pipe_proc;
+
+/* command を動かす。out が NULL でなければ、子の標準出力をそこへつなぐ */
+static HANDLE start_process(const char *command, HANDLE out)
+{
+    char line[4096];
+    snprintf(line, sizeof line, "%s", command);
+    STARTUPINFOA si = { .cb = sizeof si };
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = out ? out : GetStdHandle(STD_OUTPUT_HANDLE);
+    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+        return NULL;
+    CloseHandle(pi.hThread);
+    return pi.hProcess;
+}
+
+bool platform_pipe_open(const char *command)
+{
+    platform_pipe_close();
+    SECURITY_ATTRIBUTES sa = { .nLength = sizeof sa, .bInheritHandle = TRUE };
+    HANDLE wr;
+    if (!CreatePipe(&pipe_rd, &wr, &sa, 4 << 20))
+        return false;
+    SetHandleInformation(pipe_rd, HANDLE_FLAG_INHERIT, 0);
+    pipe_proc = start_process(command, wr);
+    CloseHandle(wr);
+    if (!pipe_proc) {
+        CloseHandle(pipe_rd);
+        pipe_rd = NULL;
+        return false;
+    }
+    return true;
+}
+
+size_t platform_pipe_read(void *buf, size_t size)
+{
+    size_t got = 0;
+    while (pipe_rd && got < size) {
+        DWORD n = 0;
+        if (!ReadFile(pipe_rd, (char *)buf + got, (DWORD)(size - got), &n, NULL) || n == 0)
+            break;
+        got += n;
+    }
+    return got;
+}
+
+void platform_pipe_close(void)
+{
+    /* 先に子を終わらせる（読む側を先に閉じると、子が書けないという誤りを出してから終わる） */
+    if (pipe_proc) {
+        TerminateProcess(pipe_proc, 0);
+        WaitForSingleObject(pipe_proc, 2000);
+        CloseHandle(pipe_proc);
+    }
+    pipe_proc = NULL;
+    if (pipe_rd)
+        CloseHandle(pipe_rd);
+    pipe_rd = NULL;
+}
+
+int platform_run_wait(const char *command)
+{
+    HANDLE proc = start_process(command, NULL);
+    if (!proc)
+        return -1;
+    DWORD code = 1;
+    WaitForSingleObject(proc, INFINITE);
+    GetExitCodeProcess(proc, &code);
+    CloseHandle(proc);
+    return (int)code;
+}
+
+const char *platform_temp_dir(void)
+{
+    const char *t = getenv("TEMP");
+    return t && *t ? t : ".";
 }
 
 /* 標準入力は待たずに読めないので、別のスレッドで 1 行ずつ読んで、受け渡しの箱に入れる */
@@ -185,6 +266,71 @@ bool platform_read_stdin_line(char *buf, size_t size)
             acc[len++] = c;
     }
     return false;
+}
+
+static int pipe_fd = -1;
+static pid_t pipe_pid = -1;
+
+bool platform_pipe_open(const char *command)
+{
+    platform_pipe_close();
+    int fd[2];
+    if (pipe(fd) != 0)
+        return false;
+    char line[4096];
+    snprintf(line, sizeof line, "exec %s", command);    /* シェルを残さない（止めるときに、子そのものへ届くように） */
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(fd[0]);
+        close(fd[1]);
+        return false;
+    }
+    if (pid == 0) {
+        dup2(fd[1], STDOUT_FILENO);
+        close(fd[0]);
+        close(fd[1]);
+        execl("/bin/sh", "sh", "-c", line, (char *)NULL);
+        _exit(127);
+    }
+    close(fd[1]);
+    pipe_fd = fd[0];
+    pipe_pid = pid;
+    return true;
+}
+
+size_t platform_pipe_read(void *buf, size_t size)
+{
+    size_t got = 0;
+    while (pipe_fd >= 0 && got < size) {
+        ssize_t n = read(pipe_fd, (char *)buf + got, size - got);
+        if (n <= 0)
+            break;
+        got += (size_t)n;
+    }
+    return got;
+}
+
+void platform_pipe_close(void)
+{
+    if (pipe_pid > 0)
+        kill(pipe_pid, SIGTERM);
+    if (pipe_fd >= 0)
+        close(pipe_fd);     /* 書くのを待っている子が、ここで抜ける */
+    pipe_fd = -1;
+    if (pipe_pid > 0)
+        waitpid(pipe_pid, NULL, 0);
+    pipe_pid = -1;
+}
+
+int platform_run_wait(const char *command)
+{
+    int st = system(command);
+    return st == -1 ? -1 : WEXITSTATUS(st);
+}
+
+const char *platform_temp_dir(void)
+{
+    return access("/dev/shm", W_OK) == 0 ? "/dev/shm" : "/tmp";
 }
 
 bool platform_run_tool(const char *script, const char *args)
