@@ -482,6 +482,13 @@ void run_view_demo(uint32_t ms, bool crash)
     draw();
 }
 
+static void quit_button_cb(lv_event_t *e)
+{
+    (void)e;
+    if (quit_cb)
+        quit_cb();
+}
+
 void run_view_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void))
 {
     quit_cb = quit;
@@ -562,6 +569,21 @@ void run_view_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void)
     lv_obj_set_style_text_font(title_label, &lv_font_montserrat_40, 0);
     lv_obj_set_style_text_color(title_label, lv_color_hex(0x1B1D24), 0);
     lv_obj_align(title_label, LV_ALIGN_CENTER, 0, -110);
+
+    /* 終わるボタン（左上。点は右上）。物理キーの Esc を知らなくても、タッチで終われるように */
+    lv_obj_t *quit_btn = lv_button_create(screen);
+    lv_obj_set_size(quit_btn, 60, 60);
+    lv_obj_align(quit_btn, LV_ALIGN_TOP_LEFT, 10, 10);
+    lv_obj_set_style_radius(quit_btn, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(quit_btn, lv_color_hex(0x1B1D24), 0);
+    lv_obj_set_style_bg_opa(quit_btn, LV_OPA_50, 0);
+    lv_obj_set_style_shadow_width(quit_btn, 0, 0);
+    lv_obj_add_event_cb(quit_btn, quit_button_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *quit_x = lv_label_create(quit_btn);
+    lv_obj_set_style_text_font(quit_x, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(quit_x, lv_color_white(), 0);
+    lv_label_set_text(quit_x, LV_SYMBOL_CLOSE);
+    lv_obj_center(quit_x);
 
     hint_label = lv_label_create(screen);
     lv_obj_set_style_text_color(hint_label, lv_color_hex(0x2B3440), 0);
