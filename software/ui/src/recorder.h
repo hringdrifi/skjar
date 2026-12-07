@@ -10,7 +10,7 @@
  *   type <回数> <秒>     ACT（文字のキー）を、続く秒のあいだに等しい間隔で送る
  *   touch <番号> <1|0>   タッチキーを押した・離した（0〜23。上の段が 0〜11）
  *   tab <keys|pad|media|system>
- *   look <plain|picture>
+ *   look <plain|picture|steam|sport>
  *   swipe <1|-1>         Widget strip を右の隣へ・左の隣へ
  *   pomodoro <1|0>       ポモドーロの ▶ / ⏸ を押した・離した
  *   weather <open|地名>  Weather の場所を選ぶ画面を開く・その地名を選ぶ（ui.conf と weather.request は書かない）

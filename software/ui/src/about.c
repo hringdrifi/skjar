@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "icons.h"
+#include "skin.h"
 
 /* ---- 技適 ----
  *
@@ -209,9 +210,7 @@ void about_create(void (*style_button)(lv_obj_t *button))
         lv_obj_add_event_cb(b, section_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         if (style_btn)
             style_btn(b);
-        /* 選んでいない項目は地味な色、選んでいる項目は青（テーマの初期値の CHECKED は赤みがかる） */
-        lv_obj_set_style_bg_color(b, lv_color_hex(0x3A3F47), 0);
-        lv_obj_set_style_bg_color(b, lv_palette_main(LV_PALETTE_BLUE), LV_STATE_CHECKED);
+        /* 色は about_set_look で付ける（テーマの初期値の CHECKED は赤みがかるので、直に付ける） */
         lv_obj_set_style_shadow_width(b, 0, 0);
         lv_obj_t *l = label(b, &lv_font_montserrat_20, lv_color_white(), sections[i].title);
         lv_obj_set_width(l, LV_PCT(100));
@@ -252,6 +251,31 @@ void about_create(void (*style_button)(lv_obj_t *button))
 
     show_section(0);
     lv_obj_set_hidden(screen, true);
+}
+
+/* 項目のボタンは色を直に付けているので、見た目に合わせて塗り直す。選んでいない項目は地味な色、選んでいる
+ * 項目は青（スキンでは、スキンの一覧の色。字が白いので、選んでいる項目も明るい色にはしない） */
+void about_set_look(look_t look)
+{
+    if (!screen)
+        return;
+    const skin_colors_t *skin = skin_colors(look);
+    lv_obj_set_style_bg_color(screen, lv_color_hex(skin ? skin->ground : 0x15181D), 0);
+    for (int i = 0; i < section_count; i++) {
+        lv_obj_t *b = list_buttons[i];
+        lv_obj_set_style_bg_color(b, lv_color_hex(skin ? skin->list_top : 0x3A3F47), 0);
+        lv_obj_set_style_bg_color(b, skin ? lv_color_hex(skin->list_sel_top) : lv_palette_main(LV_PALETTE_BLUE),
+                                  LV_STATE_CHECKED);
+        if (skin) {
+            lv_obj_set_style_bg_grad_color(b, lv_color_hex(skin->list_bottom), 0);
+            lv_obj_set_style_bg_grad_color(b, lv_color_hex(skin->list_sel_bottom), LV_STATE_CHECKED);
+            lv_obj_set_style_border_color(b, lv_color_hex(skin->list_border), 0);
+        } else {
+            lv_obj_remove_local_style_prop(b, LV_STYLE_BG_GRAD_COLOR, 0);
+            lv_obj_remove_local_style_prop(b, LV_STYLE_BG_GRAD_COLOR, LV_STATE_CHECKED);
+            lv_obj_remove_local_style_prop(b, LV_STYLE_BORDER_COLOR, 0);
+        }
+    }
 }
 
 void about_open(void)

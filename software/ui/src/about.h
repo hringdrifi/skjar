@@ -14,11 +14,15 @@
 #include <stdbool.h>
 
 #include "lvgl.h"
+#include "settings.h"
 
 /* 画面を作る（隠しておく）。style_button はボタンの見た目を揃える（ui.c の press_look） */
 void about_create(void (*style_button)(lv_obj_t *button));
 
 void about_open(void);
 bool about_is_open(void);
+
+/* 見た目（System タブの Look）が変わった：地と、項目のボタンの色を合わせる */
+void about_set_look(look_t look);
 
 #endif /* SKJAR_ABOUT_H */

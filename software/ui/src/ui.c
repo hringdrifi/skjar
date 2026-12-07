@@ -35,6 +35,7 @@
 #include "movie.h"
 #include "platform.h"
 #include "settings.h"
+#include "skin.h"
 #include "sysinfo.h"
 #include "touch_source.h"
 #include "trackpad.h"
@@ -100,6 +101,7 @@ static void media_event_cb(lv_event_t *e)
 static lv_obj_t *lbl_time, *lbl_date, *lbl_ram;
 static lv_obj_t *body;
 static lv_obj_t *tab_bar;
+static lv_obj_t *red_line;   /* Sport：ヘッダーの下の縁の、赤いライン */
 static lv_obj_t *look_selector;
 static lv_obj_t *return_selector, *bl_slider, *bl_note, *cpu_chart;
 static lv_chart_series_t *cpu_series;
@@ -113,7 +115,9 @@ typedef struct {
 static chip_t chip_layer, chip_out, chip_pwr, chip_sys, chip_link;
 static lv_obj_t *lbl_cpu, *lbl_temp;    /* CPU の札の、数字の欄 */
 
-#define COLOR_MUTED  lv_color_hex(0x3A3F47)
+static look_t current_look;
+/* 札の普段の色（見た目で変わる） */
+#define COLOR_MUTED  lv_color_hex(skin_colors(current_look) ? skin_colors(current_look)->chip : 0x3A3F47)
 #define COLOR_ACCENT lv_palette_main(LV_PALETTE_ORANGE)
 #define COLOR_WARN   lv_palette_darken(LV_PALETTE_AMBER, 2)
 #define COLOR_BAD    lv_palette_darken(LV_PALETTE_RED, 1)
@@ -136,7 +140,7 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font)
     return l;
 }
 
-/* ---- 見た目：背景の画像と、半透明のボタン（試し） ---- */
+/* ---- 見た目（Look）：Plain、Picture（背景の画像と、半透明のボタン）、Steam と Sport（skin.h） ---- */
 
 /* 背景を出すときに半透明にするところ。普段は、テーマの色（不透明）のまま */
 typedef struct {
@@ -198,10 +202,31 @@ static void glass_matrix(lv_obj_t *m)
     glass_matrix_with(m, LV_STATE_PRESSED);
 }
 
+static lv_obj_t *keys_matrix;
+static lv_obj_t *pad_area, *pad_strip, *pad_btn_left, *pad_btn_middle, *pad_btn_right;
+static void refresh_chips(void);
+
+/* タッチキーの普段の見た目（地、縁、字）を写す。押しているタッチキー（CHECKED の印）と、Pad の L / M / R に使う。
+ * 直に付けた色はテーマやスキンより強いので、見た目が変わるたびに写し直す */
+static void copy_key_look(lv_obj_t *obj, lv_style_selector_t sel)
+{
+    const lv_part_t k = LV_PART_ITEMS;
+    lv_obj_set_style_bg_color(obj, lv_obj_get_style_bg_color(keys_matrix, k), sel);
+    lv_obj_set_style_bg_grad_color(obj, lv_obj_get_style_bg_grad_color(keys_matrix, k), sel);
+    lv_obj_set_style_bg_grad_dir(obj, lv_obj_get_style_bg_grad_dir(keys_matrix, k), sel);
+    lv_obj_set_style_border_color(obj, lv_obj_get_style_border_color(keys_matrix, k), sel);
+    lv_obj_set_style_border_width(obj, lv_obj_get_style_border_width(keys_matrix, k), sel);
+    lv_obj_set_style_text_color(obj, lv_obj_get_style_text_color(keys_matrix, k), sel);
+}
+
 static void apply_look(look_t look)
 {
     bool picture = look == LOOK_PICTURE;
-    background_show(picture);
+    const skin_colors_t *skin = skin_colors(look);
+    current_look = look;
+    skin_set(look);
+    background_show(picture ? BACKGROUND_PICTURE : look == LOOK_STEAM ? BACKGROUND_STEAM
+                    : look == LOOK_SPORT ? BACKGROUND_SPORT : BACKGROUND_NONE);
     for (int i = 0; i < glass_count; i++) {
         if (picture)
             lv_obj_set_style_bg_opa(glass_list[i].obj, glass_list[i].opa, glass_list[i].sel);
@@ -211,7 +236,26 @@ static void apply_look(look_t look)
     for (int i = 0; i < press_count; i++)
         lv_obj_set_style_recolor_opa(press_list[i].obj, picture ? PRESS_DARKEN_PICTURE : PRESS_DARKEN_PLAIN,
                                      press_list[i].sel);
-    widgets_set_look(picture);
+
+    /* 直に色を付けてある所を塗り直す */
+    copy_key_look(keys_matrix, LV_PART_ITEMS | LV_STATE_CHECKED);
+    copy_key_look(pad_btn_left, 0);
+    copy_key_look(pad_btn_middle, 0);
+    copy_key_look(pad_btn_right, 0);
+    lv_obj_set_style_bg_color(pad_area, skin ? lv_color_hex(skin->ground) : lv_palette_darken(LV_PALETTE_GREY, 4), 0);
+    lv_obj_set_style_bg_color(pad_strip,
+                              skin ? lv_color_hex(skin->chip) : lv_palette_darken(LV_PALETTE_BLUE_GREY, 4), 0);
+    if (skin) {
+        /* パッドと帯は、下の背景が透けて見えるようにする */
+        lv_obj_set_style_bg_opa(pad_area, 150, 0);
+        lv_obj_set_style_bg_opa(pad_strip, 170, 0);
+    }
+    lv_chart_set_series_color(cpu_chart, cpu_series,
+                              skin ? lv_color_hex(skin->accent) : lv_palette_main(LV_PALETTE_CYAN));
+    lv_obj_set_hidden(red_line, look != LOOK_SPORT);
+    refresh_chips();
+    widgets_set_look(look);
+    about_set_look(look);
 }
 
 static chip_t chip(lv_obj_t *parent)
@@ -452,7 +496,7 @@ static const char *const default_codes[DEFAULT_LAYERS][TOUCH_KEYS] = {
 
 static char labels[TOUCH_KEYS][LABEL_LEN];
 static const char *keys_map[TOUCH_KEYS + 2];
-static lv_obj_t *keys_panel, *keys_matrix;
+static lv_obj_t *keys_panel;
 static bool labels_dirty = true;
 static uint32_t keys_down;          /* 押しているタッチキー（ビット i） */
 
@@ -593,21 +637,20 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_set_clickable(keys_matrix, false);
     glass_matrix_with(keys_matrix, LV_STATE_CHECKED);
     /* 押しているキー（CHECKED の印で示す）は、テーマの「押した」と同じ見た目にする：
-     * 色は普段のまま、黒を重ねて暗くする（press_look。テーマの CHECKED は明るい青になるため上書きする） */
-    const lv_style_selector_t down = LV_PART_ITEMS | LV_STATE_CHECKED;
-    lv_obj_set_style_bg_color(keys_matrix, lv_obj_get_style_bg_color(keys_matrix, LV_PART_ITEMS), down);
-    lv_obj_set_style_text_color(keys_matrix, lv_obj_get_style_text_color(keys_matrix, LV_PART_ITEMS), down);
-    press_look(keys_matrix, down);
+     * 色は普段のまま、黒を重ねて暗くする（press_look。テーマの CHECKED は明るい青になるため、
+     * apply_look の copy_key_look で普段の色を上書きする） */
+    press_look(keys_matrix, LV_PART_ITEMS | LV_STATE_CHECKED);
 
     /* 空きのキー（何もしない）は、目立たないよう、うっすら形だけ見せる */
     lv_obj_set_style_bg_opa(keys_matrix, LV_OPA_20, LV_PART_ITEMS | LV_STATE_DISABLED);
+    lv_obj_set_style_border_opa(keys_matrix, LV_OPA_40, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_shadow_width(keys_matrix, 0, LV_PART_ITEMS | LV_STATE_DISABLED);
     refresh_labels();
 }
 
 /* ---- Pad：トラックパッド ---- */
 
-static lv_obj_t *pad_panel, *pad_area, *pad_strip, *pad_btn_left, *pad_btn_middle, *pad_btn_right;
+static lv_obj_t *pad_panel;
 
 static void tp_pointer(int dx, int dy, uint8_t buttons, void *user)
 {
@@ -672,10 +715,9 @@ static lv_obj_t *pad_button(lv_obj_t *parent, const char *label)
     lv_obj_t *b = lv_button_create(parent);
     lv_obj_set_width(b, LV_PCT(100));
     lv_obj_set_flex_grow(b, 1);
-    /* キーと同じ灰色にする（ボタンの初期の色は明るい青）。押した見た目（テーマの PRESSED：黒を重ねて暗く）は、
-     * pad_input で指から付ける（パッドを触りながら 2 本目の指で押しても暗くなるように）ので、LVGL には押させない */
-    lv_obj_set_style_bg_color(b, lv_obj_get_style_bg_color(keys_matrix, LV_PART_ITEMS), 0);
-    lv_obj_set_style_text_color(b, lv_obj_get_style_text_color(keys_matrix, LV_PART_ITEMS), 0);
+    /* キーと同じ色にする（ボタンの初期の色は明るい青。apply_look の copy_key_look）。押した見た目（テーマの
+     * PRESSED：黒を重ねて暗く）は、pad_input で指から付ける（パッドを触りながら 2 本目の指で押しても暗くなる
+     * ように）ので、LVGL には押させない */
     lv_obj_set_style_shadow_width(b, 0, 0);
     lv_obj_set_clickable(b, false);
     press_look(b, LV_STATE_PRESSED);
@@ -900,7 +942,7 @@ static lv_obj_t *column_button(lv_obj_t *parent, const char *label, lv_event_cb_
 static void look_selector_cb(lv_event_t *e)
 {
     uint32_t id = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
-    if (id <= LOOK_PICTURE) {
+    if (id < LOOK_COUNT) {
         settings()->look = (look_t)id;
         settings_save();
         apply_look(settings()->look);
@@ -991,12 +1033,16 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(stack, 12, 0);
 
-    static const char *look_map[] = { "Plain", "Picture", "" };
+    static const char *look_map[] = { "Plain", "Picture", "\n", "Steam", "Sport", "" };
     look_selector = selector(stack, icon_palette(22), "Look", look_map, 340);
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    /* 見た目は 4 つあるので 2 段に並べる。枠の余白を詰め、下の列（1 段）より背を高くする */
+    lv_obj_set_style_pad_all(look_selector, 0, 0);
+    lv_obj_set_style_pad_row(look_selector, 8, 0);
+    lv_obj_set_style_pad_column(look_selector, 8, 0);
     lv_obj_set_height(lv_obj_get_parent(look_selector), 0);
-    lv_obj_set_flex_grow(lv_obj_get_parent(look_selector), 1);
+    lv_obj_set_flex_grow(lv_obj_get_parent(look_selector), 4);
 
     /* 文字を打ったら元のタブに戻るか（戻らない / USER キーで開いたときだけ / いつでも） */
     static const char *return_map[] = { "Never", "By key", "Always", "" };
@@ -1004,7 +1050,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_buttonmatrix_set_button_ctrl(return_selector, (uint32_t)settings()->return_mode, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(return_selector, return_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_set_height(lv_obj_get_parent(return_selector), 0);
-    lv_obj_set_flex_grow(lv_obj_get_parent(return_selector), 1);
+    lv_obj_set_flex_grow(lv_obj_get_parent(return_selector), 3);
 
     /* CPU の使用率（直近 60 秒）とメモリ */
     lv_obj_t *stats = plain_box(*panel);
@@ -1126,11 +1172,11 @@ void ui_demo_touch_key(int index, bool down)
 
 void ui_demo_look(int look)
 {
-    if (look < LOOK_PLAIN || look > LOOK_PICTURE)
+    if (look < LOOK_PLAIN || look >= LOOK_COUNT)
         return;
     settings()->look = (look_t)look;
+    /* 1 つだけ選べる並びなので、印を付ければ、ほかの印は外れる */
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)look, LV_BUTTONMATRIX_CTRL_CHECKED);
-    lv_buttonmatrix_clear_button_ctrl(look_selector, (uint32_t)!look, LV_BUTTONMATRIX_CTRL_CHECKED);
     apply_look(settings()->look);
 }
 
@@ -1316,6 +1362,7 @@ void ui_create(const ui_actions_t *a)
         actions = *a;
 
     lv_obj_t *scr = lv_screen_active();
+    skin_init(lv_obj_get_display(scr));     /* 部品を作る前に */
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_pad_all(scr, 0, 0);
     lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_COLUMN);
@@ -1362,6 +1409,16 @@ void ui_create(const ui_actions_t *a)
 
     about_create(about_button_style);
 
+    /* Sport の赤いライン：ヘッダーの下の縁に、端から端まで 1 本（太さ 3 px）。指は通す */
+    static const lv_point_precise_t line_points[] = { { 0, 0 }, { SCREEN_W, 0 } };
+    red_line = lv_line_create(scr);
+    lv_line_set_points(red_line, line_points, 2);
+    lv_obj_set_ignore_layout(red_line, true);
+    lv_obj_set_pos(red_line, 0, TOP_H - 3);
+    lv_obj_set_clickable(red_line, false);
+    lv_obj_set_style_line_width(red_line, 3, 0);
+    lv_obj_set_style_line_color(red_line, lv_color_hex(0xE8262F), 0);
+
     /* 背景の画像（画面の一番奥）。見た目の設定に合わせて出す */
     background_create(scr, actions.background_png);
     apply_look(settings()->look);
@@ -1373,6 +1430,13 @@ void ui_create(const ui_actions_t *a)
     update_clock();
     update_sysinfo();
     lv_timer_create(tick_1s, 1000, NULL);
+}
+
+/* 札の色を、いまの見た目で塗り直す */
+static void refresh_chips(void)
+{
+    lv_obj_set_style_bg_color(chip_sys.box, COLOR_MUTED, 0);    /* 熱いときの色は、次の 1 秒で戻る */
+    ui_show_link_state(link_state());
 }
 
 void ui_show_link_state(const link_state_t *s)

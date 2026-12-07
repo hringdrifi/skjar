@@ -18,6 +18,7 @@
 #include <stdbool.h>
 
 #include "lvgl.h"
+#include "settings.h"
 #include "touch_source.h"
 
 typedef enum {
@@ -60,8 +61,9 @@ bool widgets_picker_open(void);
 /* 文字や機能のキーが押された（RP2040 の ACT）：Typing が数える */
 void widgets_key_activity(void);
 
-/* 見た目（System タブの Look）が変わった：Picture ならウィジェットを背景の絵に馴染ませる */
-void widgets_set_look(bool picture);
+/* 見た目（System タブの Look）が変わった：Picture ならウィジェットを背景の絵に馴染ませ、
+ * Steam なら色を真鍮に合わせる */
+void widgets_set_look(look_t look);
 
 /* 録画（recorder.c）から：スワイプしたことにする（1 で右の隣へ、-1 で左の隣へ）。
  * ポモドーロの ▶ / ⏸ を押した（down）・離した（離したときに動く） */
