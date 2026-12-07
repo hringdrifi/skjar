@@ -904,11 +904,23 @@ static void screen_off_selector_cb(lv_event_t *e)
 
 /* ボタンの相手（PC / SKJAR）と、CM0 で鳴らしている曲の表示 */
 static lv_obj_t *media_source_matrix, *media_title, *media_status;
+/* CM0 から出す音の音量：数字とスライダー。ボタンの相手が PC のときも出す（CM0 の音量で、PC の音量ではない。
+ * PC のときにも CM0 が鳴らす音のため） */
+static lv_obj_t *media_volume_label, *media_volume_slider;
+#define VOLUME_BOX_W 548        /* 音量の枠の幅（px） */
+#define VOLUME_APPLY_MS 100    /* スライダーを動かしている間、音量を合わせる間隔（そのたびに amixer を動かすので） */
 
 static void media_refresh(void)
 {
     if (!media_title)
         return;
+    if (music_muted())
+        lv_label_set_text(media_volume_label, LV_SYMBOL_MUTE);
+    else
+        lv_label_set_text_fmt(media_volume_label, LV_SYMBOL_VOLUME_MAX " %d", music_volume());
+    /* 指で動かしている間は、スライダーを動かさない（指の位置から外れないように） */
+    if (!lv_slider_is_dragged(media_volume_slider) && lv_slider_get_value(media_volume_slider) != music_volume())
+        lv_slider_set_value(media_volume_slider, music_volume(), LV_ANIM_OFF);
     if (settings()->media_source == MEDIA_PC) {
         lv_obj_set_style_text_font(media_title, &lv_font_montserrat_28, 0);
         lv_label_set_text(media_title, "Media keys are sent to the PC");
@@ -939,15 +951,35 @@ static void media_refresh(void)
         lv_label_set_text(media_title, title);
     music_state_t st = music_state();
     unsigned sec = (unsigned)(music_elapsed_ms() / 1000);
-    char vol[32];
-    if (music_muted())
-        snprintf(vol, sizeof vol, LV_SYMBOL_MUTE);
-    else
-        snprintf(vol, sizeof vol, LV_SYMBOL_VOLUME_MAX " %d", music_volume());
-    snprintf(buf, sizeof buf, "%s  %u:%02u    %d / %d    %s",
+    snprintf(buf, sizeof buf, "%s  %u:%02u    %d / %d",
              st == MUSIC_PLAYING ? LV_SYMBOL_PLAY : st == MUSIC_PAUSED ? LV_SYMBOL_PAUSE : LV_SYMBOL_STOP,
-             sec / 60, sec % 60, music_index() + 1, music_count(), vol);
+             sec / 60, sec % 60, music_index() + 1, music_count());
     lv_label_set_text(media_status, buf);
+}
+
+/* 音量のスライダー：動かしている間は VOLUME_APPLY_MS ごとに音量を合わせ、指を離したときに合わせて保存する */
+static void media_volume_cb(lv_event_t *e)
+{
+    static uint32_t applied_ms;
+    lv_event_code_t code = lv_event_get_code(e);
+    int v = (int)lv_slider_get_value(lv_event_get_target_obj(e));
+    if (code == LV_EVENT_VALUE_CHANGED) {
+        if (lv_tick_elaps(applied_ms) < VOLUME_APPLY_MS)
+            return;
+    } else if (v == music_volume() && !music_muted()) {
+        if (settings()->music_volume != v) {    /* 離した：動かしている間に合わせ終えている。保存だけ */
+            settings()->music_volume = v;
+            settings_save();
+        }
+        return;
+    }
+    applied_ms = lv_tick_get();
+    music_set_volume(v);
+    if (code != LV_EVENT_VALUE_CHANGED) {
+        settings()->music_volume = music_volume();
+        settings_save();
+    }
+    media_refresh();
 }
 
 /* 相手を替える。SKJAR にしたら曲を探し直し、PC にしたら鳴らしている曲を止める */
@@ -1022,7 +1054,6 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     music_init(settings_music_dir(), settings()->music_mixer, settings()->music_volume);
     if (settings()->media_source == MEDIA_LOCAL)
         music_rescan();
-    media_refresh();
     lv_timer_create(music_timer_cb, 200, NULL);
 
     static const char *map[COUNT(keys_media) + 1];
@@ -1039,8 +1070,33 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     glass_matrix(m);
     press_look(m, LV_PART_ITEMS | LV_STATE_PRESSED);
 
-    lv_obj_t *row = lv_obj_create(*panel);
-    lv_obj_set_size(row, LV_PCT(100), 80);
+    /* 下の行：音量の枠と、画面（Backlight と Screen off）の枠を、すき間を空けて並べる */
+    lv_obj_t *bottom = plain_box(*panel);
+    lv_obj_set_size(bottom, LV_PCT(100), 80);
+    lv_obj_set_flex_flow(bottom, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(bottom, 12, 0);
+
+    /* CM0 から出す音の音量：数字（幅は「100」のときで決めておき、数字が変わってもスライダーが動かないように
+     * する）とスライダー。枠の幅は、スライダーが右の Backlight のスライダーと同じくらいの長さになるように決めた */
+    lv_obj_t *vol = lv_obj_create(bottom);
+    lv_obj_set_size(vol, VOLUME_BOX_W, LV_PCT(100));
+    lv_obj_set_scrollable(vol, false);
+    lv_obj_set_flex_flow(vol, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(vol, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(vol, 32, 0);
+    glass(vol, LV_PART_MAIN, 90);
+    media_volume_label = text(vol, &lv_font_montserrat_28);
+    lv_obj_set_width(media_volume_label, text_width(LV_SYMBOL_VOLUME_MAX " 100", &lv_font_montserrat_28));
+    media_volume_slider = lv_slider_create(vol);
+    lv_slider_set_range(media_volume_slider, 0, 100);
+    lv_slider_set_value(media_volume_slider, settings()->music_volume, LV_ANIM_OFF);
+    lv_obj_set_flex_grow(media_volume_slider, 1);
+    lv_obj_add_event_cb(media_volume_slider, media_volume_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(media_volume_slider, media_volume_cb, LV_EVENT_RELEASED, NULL);
+
+    lv_obj_t *row = lv_obj_create(bottom);
+    lv_obj_set_height(row, LV_PCT(100));
+    lv_obj_set_flex_grow(row, 1);
     lv_obj_set_scrollable(row, false);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -1081,6 +1137,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_add_event_cb(off, screen_off_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
     glass_matrix(off);
     press_look(off, LV_PART_ITEMS | LV_STATE_PRESSED);
+    media_refresh();
 }
 
 /* ---- System ---- */
