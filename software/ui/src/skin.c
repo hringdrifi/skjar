@@ -178,8 +178,15 @@ static lv_obj_tree_walk_res_t switch_cb(lv_obj_t *obj, void *user)
     (void)user;
     use_t u[USES_MAX];
     int n = uses_of(obj, u);
-    for (int i = 0; i < n; i++)
-        lv_obj_set_style_enabled(obj, u[i].style, u[i].sel, active);
+    for (int i = 0; i < n; i++) {
+        /* スタイルを外した部品（lv_obj_remove_style_all。枠なしの箱など）は飛ばす（LVGL が警告を出すため） */
+        for (uint32_t k = 0; k < obj->style_cnt; k++) {
+            if (obj->styles[k].style == u[i].style && obj->styles[k].selector == u[i].sel) {
+                lv_obj_set_style_enabled(obj, u[i].style, u[i].sel, active);
+                break;
+            }
+        }
+    }
     return LV_OBJ_TREE_WALK_NEXT;
 }
 
