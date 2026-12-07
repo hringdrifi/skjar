@@ -43,6 +43,10 @@ void trackpad_set_side_buttons(uint8_t buttons);
  * touching は帯に指があるか、y はその位置（画面の px） */
 void trackpad_strip_update(bool touching, float y);
 
+/* 次に触れはじめる指は、もう動いている途中（タッチキーの上から滑ってきた指）：すぐ離しても、
+ * 叩いた（クリック）とはみなさない */
+void trackpad_continue_swipe(void);
+
 /* ボタンをすべて離し、途中の判定を捨てる（タブを離れたときなど） */
 void trackpad_reset(void);
 

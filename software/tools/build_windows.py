@@ -38,7 +38,7 @@ INCS = ["-I", COMMON, "-I", os.path.join(COMMON, "src"), "-I", LVGL, "-I", os.pa
 CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
 LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
-UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "touch_source.c", "keylabel.c", "icons.c", "background.c", "skin.c", "movie.c", "widgets.c", "recorder.c", "about.c",
+UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "icons.c", "background.c", "skin.c", "movie.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c", "applist.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
 COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c"]
@@ -117,7 +117,7 @@ def main():
     ui = [os.path.join(UI, "src", f) for f in UI_SOURCES]
     common = [os.path.join(COMMON, "src", f) for f in COMMON_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
-            os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "applist_test.c")]
+            os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "applist_test.c"), os.path.join(UI, "tests", "keytap_test.c")]
     apps = []
     for app in APP_LIST:
         d = os.path.join(APPS, app["name"])
@@ -146,10 +146,11 @@ def main():
     link([ui_objs["link_test.c"], common_objs["link.c"], common_objs["serial_port.c"], common_objs["platform.c"]],
          os.path.join(OUT, "link-test.exe"))
     link([ui_objs["trackpad_test.c"], ui_objs["trackpad.c"]], os.path.join(OUT, "trackpad-test.exe"))
+    link([ui_objs["keytap_test.c"], ui_objs["keytap.c"]], os.path.join(OUT, "keytap-test.exe"))
     link([ui_objs["keylabel_test.c"], ui_objs["keylabel.c"]], os.path.join(OUT, "keylabel-test.exe"))
     link([ui_objs["applist_test.c"], ui_objs["applist.c"]], os.path.join(OUT, "applist-test.exe"))
     print(f"built {os.path.join(OUT, 'skjar-ui.exe')}")
-    tests = ["link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "applist-test.exe"]
+    tests = ["link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "applist-test.exe", "keytap-test.exe"]
 
     # Apps タブの登録ファイル（apps/<名前>/<名前>.app）を、skjar-ui.exe の隣の apps\ に集める
     os.makedirs(os.path.join(OUT, "apps"), exist_ok=True)
