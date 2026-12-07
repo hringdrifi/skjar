@@ -453,6 +453,17 @@ static lv_font_t *load_japanese_font(const char *path)
     return NULL;
 }
 
+const lv_font_t *widgets_japanese_font(void)
+{
+    static lv_font_t *font;
+    static bool tried;
+    if (!tried) {
+        tried = true;
+        font = load_japanese_font(hooks.font_path);
+    }
+    return font;
+}
+
 static void news_track_x(void *obj, int32_t v)
 {
     lv_obj_set_x(obj, v);
@@ -708,7 +719,7 @@ static void create_news(lv_obj_t *page)
     lv_obj_set_style_bg_color(board, lv_color_hex(0x0B0B0B), 0);
     lv_obj_set_style_clip_corner(board, true, 0);
     lv_obj_set_style_pad_hor(board, 12, 0);
-    lv_font_t *jp = load_japanese_font(hooks.font_path);
+    const lv_font_t *jp = widgets_japanese_font();
     news.unicode = jp != NULL;
     /* 見出しの並び（news_show）。字の色と書体は、並びの中のラベルが受け継ぐ */
     news.track = box(board);

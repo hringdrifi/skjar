@@ -62,6 +62,7 @@
 #include "display_drm.h"
 #endif
 #include "link.h"
+#include "music.h"
 #include "platform.h"
 #include "recorder.h"
 #include "settings.h"
@@ -765,6 +766,7 @@ int main(int argc, char **argv)
     ui_create(&actions);
     if (opt.record) {
         int r = recorder_run();
+        music_shutdown();
         link_close();
         return r;
     }
@@ -783,6 +785,7 @@ int main(int argc, char **argv)
         platform_sleep_ms(idle);
     }
 
+    music_shutdown();       /* 鳴らしている音楽（Media タブの SKJAR）を止める。UI を閉じたあとには残さない */
     if (to_console)
         fprintf(stderr, "closed for the console\n");
     /* 画面を消したまま終わらない（次に出るコンソールや UI が見えなくなる） */

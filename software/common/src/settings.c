@@ -16,15 +16,34 @@
 #define SEP "/"
 #endif
 
-static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN, .screen_off_s = 15 * 60 };
+static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN, .screen_off_s = 15 * 60,
+                              .music_mixer = "DAC", .music_volume = 60 };
 static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ */
 static char dir_path[512];
 
 static const char *const return_names[] = { "never", "key", "always" };
 static const char *const swipe_pad_names[] = { "off", "stay", "return" };
+static const char *const media_source_names[] = { "pc", "skjar" };
 static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
+
+/* ホームのフォルダ（わからなければ NULL） */
+static const char *home_dir(void)
+{
+#if defined(_WIN32)
+    return getenv("USERPROFILE");
+#else
+    const char *home = getenv("HOME");
+    /* systemd のサービスには HOME が無い。fetch_*.py（Python の expanduser）と同じく、ユーザーの
+     * 情報からホームを引く（root なら /root）。そうしないと UI だけ /.config/skjar を見てしまう */
+    if (!home || !*home) {
+        const struct passwd *pw = getpwuid(getuid());
+        home = pw ? pw->pw_dir : NULL;
+    }
+    return home;
+#endif
+}
 
 static void default_path(void)
 {
@@ -33,13 +52,7 @@ static void default_path(void)
     snprintf(dir_path, sizeof dir_path, "%s" SEP "skjar", base ? base : ".");
 #else
     const char *xdg = getenv("XDG_CONFIG_HOME");
-    const char *home = getenv("HOME");
-    /* systemd のサービスには HOME が無い。fetch_*.py（Python の expanduser）と同じく、ユーザーの
-     * 情報からホームを引く（root なら /root）。そうしないと UI だけ /.config/skjar を見てしまう */
-    if (!home || !*home) {
-        const struct passwd *pw = getpwuid(getuid());
-        home = pw ? pw->pw_dir : NULL;
-    }
+    const char *home = home_dir();
     if (xdg && *xdg)
         snprintf(dir_path, sizeof dir_path, "%s/skjar", xdg);
     else
@@ -103,6 +116,19 @@ void settings_load(const char *path)
             long v = strtol(val, &end, 10);
             if (end != val && *end == '\0' && v >= 0 && v <= SETTINGS_SCREEN_OFF_MAX_S)
                 current.screen_off_s = (int)v;
+        } else if (strcmp(key, "media_source") == 0) {
+            for (int i = 0; i < 2; i++)
+                if (strcmp(val, media_source_names[i]) == 0)
+                    current.media_source = (media_source_t)i;
+        } else if (strcmp(key, "music_dir") == 0) {
+            snprintf(current.music_dir, sizeof current.music_dir, "%s", val);
+        } else if (strcmp(key, "music_mixer") == 0) {
+            snprintf(current.music_mixer, sizeof current.music_mixer, "%s", val);
+        } else if (strcmp(key, "music_volume") == 0) {
+            char *end;
+            long v = strtol(val, &end, 10);
+            if (end != val && *end == '\0' && v >= 0 && v <= 100)
+                current.music_volume = (int)v;
         }
     }
     fclose(f);
@@ -159,12 +185,27 @@ void settings_save(void)
         fprintf(f, "weather_city=%s\n", current.weather_city);
     fprintf(f, "swipe_pad=%s\n", swipe_pad_names[current.swipe_pad]);
     fprintf(f, "screen_off=%d\n", current.screen_off_s);
+    fprintf(f, "media_source=%s\n", media_source_names[current.media_source]);
+    if (current.music_dir[0])
+        fprintf(f, "music_dir=%s\n", current.music_dir);
+    fprintf(f, "music_mixer=%s\n", current.music_mixer);
+    fprintf(f, "music_volume=%d\n", current.music_volume);
     fclose(f);
 }
 
 settings_t *settings(void)
 {
     return &current;
+}
+
+const char *settings_music_dir(void)
+{
+    static char path[512];
+    if (current.music_dir[0])
+        return current.music_dir;
+    const char *home = home_dir();
+    snprintf(path, sizeof path, "%s" SEP "Music", home ? home : ".");
+    return path;
 }
 
 const char *settings_dir(void)

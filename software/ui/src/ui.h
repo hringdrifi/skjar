@@ -46,6 +46,9 @@ void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 
 void ui_demo_touch_key(int index, bool down);   /* タッチキーを押した・離した（見た目と TK） */
 void ui_demo_finger(int x, int y, bool down);   /* 指 1 本を置いた・動かした・離した（画面の px） */
 void ui_demo_look(int look);                    /* 0 Plain、1 Glass、2 Steam、3 Sport（保存しない） */
+/* Media タブ：source が 0 なら PC、1 なら SKJAR に替える（−1 なら替えない）。button が 0 以上なら、
+ * SKJAR のときにそのボタン（0 前、1 再生 / 一時停止、2 停止、3 次、4 消音、5 音量 −、6 音量 ＋）を押す */
+void ui_demo_media(int source, int button);
 void ui_demo_movie(void);                       /* 隠し機能の動画を始める（時計を 5 回叩いたのと同じ） */
 
 #endif /* SKJAR_UI_H */

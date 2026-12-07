@@ -7,7 +7,7 @@
  *   Keys   2 段 × 12 キーのタッチキーを一番下に寄せる。物理キーの代わりに使う。割り当ては RMK のキーマップ
  *          （7〜10 行目）で、レイヤーで変わり、Vial で変えられる。押した・離したを番号で RP2040 に送る
  *   Pad    トラックパッド（trackpad.c。マルチタッチは touch_source.c）、スクロールの帯、L / M / R
- *   Media  メディアキー（固定）と、バックライトの明るさ
+ *   Media  メディアキー（固定。PC に送るか、CM0 で鳴らす音楽を操作するか）と、バックライトの明るさ
  *   System 物理キーの出力先、元のタブに戻る設定、CPU のグラフとメモリ、RP2040 の UF2、電源を切る、
  *          技適の表示とライセンス（about.c）
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
@@ -35,6 +35,7 @@
 #include "keylabel.h"
 #include "link.h"
 #include "movie.h"
+#include "music.h"
 #include "platform.h"
 #include "settings.h"
 #include "skin.h"
@@ -63,7 +64,9 @@ enum { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, TAB_COUNT };
 
 static ui_actions_t actions;
 
-/* ---- 固定のキー（Media タブ。HID の使用法で送る） ---- */
+/* ---- 固定のキー（Media タブ）----
+ * 相手が PC のときは、HID の使用法で送る。SKJAR のときは、同じ並びのボタンで、CM0 で鳴らす音楽
+ * （SD カードのフォルダの曲。music.h）を操作する */
 
 #define PAGE_KB       0x07
 #define PAGE_CONSUMER 0x0C
@@ -82,11 +85,40 @@ static const fixed_key_t keys_media[] = {
     C(LV_SYMBOL_VOLUME_MAX " +", 0xE9),
 };
 
+/* keys_media の並びの順 */
+enum { MEDIA_PREV, MEDIA_PLAY, MEDIA_STOP, MEDIA_NEXT, MEDIA_MUTE, MEDIA_VOL_DOWN, MEDIA_VOL_UP };
+
 static int media_pressed = -1;
+static void media_refresh(void);
+
+/* CM0 で鳴らす音楽のボタン（押した瞬間に 1 回） */
+static void music_button(uint32_t id)
+{
+    switch (id) {
+    case MEDIA_PREV: music_prev(); break;
+    case MEDIA_PLAY: music_play_pause(); break;
+    case MEDIA_STOP: music_stop(); break;
+    case MEDIA_NEXT: music_next(); break;
+    case MEDIA_MUTE: music_mute_toggle(); break;
+    case MEDIA_VOL_DOWN:
+    case MEDIA_VOL_UP:
+        music_volume_step(id == MEDIA_VOL_UP ? MUSIC_VOLUME_STEP : -MUSIC_VOLUME_STEP);
+        settings()->music_volume = music_volume();
+        settings_save();
+        break;
+    default: break;
+    }
+    media_refresh();
+}
 
 static void media_event_cb(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
+    if (settings()->media_source == MEDIA_LOCAL) {
+        if (code == LV_EVENT_VALUE_CHANGED)
+            music_button(*(uint32_t *)lv_event_get_param(e));
+        return;
+    }
     if (code == LV_EVENT_VALUE_CHANGED) {
         /* CLICK_TRIG を付けていないので、押した瞬間に届く */
         uint32_t id = *(uint32_t *)lv_event_get_param(e);
@@ -375,6 +407,11 @@ static void clock_tapped(lv_event_t *e)
     taps = 0;
     release_all_keys();
     trackpad_reset();
+    /* 動画にも音があるので、鳴らしている音楽は一時停止にする */
+    if (music_state() == MUSIC_PLAYING) {
+        music_play_pause();
+        media_refresh();
+    }
     if (!actions.movie_path || !movie_start(actions.movie_path, true)) {
         char msg[700];
         snprintf(msg, sizeof msg, "No movie. Put a video (mp4) at\n%s\n(ffmpeg is needed)",
@@ -491,6 +528,8 @@ static void tick_1s(lv_timer_t *t)
     update_clock();
     update_sysinfo();
     screen_idle_check();
+    if (music_state() == MUSIC_PLAYING)
+        media_refresh();        /* 鳴らした時間の表示 */
 }
 
 /* ---- Keys：タッチキー ---- */
@@ -861,13 +900,128 @@ static void screen_off_selector_cb(lv_event_t *e)
     }
 }
 
+/* ボタンの相手（PC / SKJAR）と、CM0 で鳴らしている曲の表示 */
+static lv_obj_t *media_source_matrix, *media_title, *media_status;
+
+static void media_refresh(void)
+{
+    if (!media_title)
+        return;
+    if (settings()->media_source == MEDIA_PC) {
+        lv_obj_set_style_text_font(media_title, &lv_font_montserrat_28, 0);
+        lv_label_set_text(media_title, "Media keys are sent to the PC");
+        lv_label_set_text(media_status, "");
+        return;
+    }
+    char buf[640];
+    if (music_count() == 0) {
+        lv_obj_set_style_text_font(media_title, &lv_font_montserrat_28, 0);
+        snprintf(buf, sizeof buf, "No music in %s", music_dir());
+        lv_label_set_text(media_title, buf);
+        lv_label_set_text(media_status, "");
+        return;
+    }
+    /* 曲名に英数字でない字（日本語など）があれば、日本語のフォントで出す（なければ、その字は出ない） */
+    const char *title = music_title();
+    const lv_font_t *font = &lv_font_montserrat_28;
+    for (const char *p = title; *p; p++) {
+        if ((unsigned char)*p >= 0x80) {
+            const lv_font_t *jp = widgets_japanese_font();
+            if (jp)
+                font = jp;
+            break;
+        }
+    }
+    lv_obj_set_style_text_font(media_title, font, 0);
+    if (strcmp(lv_label_get_text(media_title), title) != 0)
+        lv_label_set_text(media_title, title);
+    music_state_t st = music_state();
+    unsigned sec = (unsigned)(music_elapsed_ms() / 1000);
+    char vol[32];
+    if (music_muted())
+        snprintf(vol, sizeof vol, LV_SYMBOL_MUTE);
+    else
+        snprintf(vol, sizeof vol, LV_SYMBOL_VOLUME_MAX " %d", music_volume());
+    snprintf(buf, sizeof buf, "%s  %u:%02u    %d / %d    %s",
+             st == MUSIC_PLAYING ? LV_SYMBOL_PLAY : st == MUSIC_PAUSED ? LV_SYMBOL_PAUSE : LV_SYMBOL_STOP,
+             sec / 60, sec % 60, music_index() + 1, music_count(), vol);
+    lv_label_set_text(media_status, buf);
+}
+
+/* 相手を替える。SKJAR にしたら曲を探し直し、PC にしたら鳴らしている曲を止める */
+static void media_set_source(media_source_t source)
+{
+    if (media_pressed >= 0) {       /* PC に押したままのキーを残さない */
+        link_send_key(keys_media[media_pressed].page, keys_media[media_pressed].usage, false);
+        media_pressed = -1;
+    }
+    settings()->media_source = source;
+    if (source == MEDIA_LOCAL)
+        music_rescan();
+    else
+        music_stop();
+    lv_buttonmatrix_set_button_ctrl(media_source_matrix, (uint32_t)source, LV_BUTTONMATRIX_CTRL_CHECKED);
+    media_refresh();
+}
+
+static void media_source_cb(lv_event_t *e)
+{
+    uint32_t id = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
+    if (id <= MEDIA_LOCAL && (media_source_t)id != settings()->media_source) {
+        media_set_source((media_source_t)id);
+        settings_save();
+    }
+}
+
+/* 曲が終わったら次の曲へ（music_poll）。表示もそのときに直す */
+static void music_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (music_poll())
+        media_refresh();
+}
+
 static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
 {
     *panel = plain_box(parent);
     lv_obj_set_size(*panel, SCREEN_W, BODY_H);
     lv_obj_set_style_pad_all(*panel, 12, 0);
-    lv_obj_set_style_pad_row(*panel, 16, 0);
+    lv_obj_set_style_pad_row(*panel, 12, 0);
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_COLUMN);
+
+    /* 上の行：ボタンの相手（PC / SKJAR）と、鳴らしている曲 */
+    lv_obj_t *src = lv_obj_create(*panel);
+    lv_obj_set_size(src, LV_PCT(100), 76);
+    lv_obj_set_scrollable(src, false);
+    lv_obj_set_flex_flow(src, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(src, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(src, 28, 0);
+    lv_obj_set_style_pad_ver(src, 8, 0);
+    glass(src, LV_PART_MAIN, 90);
+    static const char *source_map[] = { "PC", "SKJAR", "" };
+    media_source_matrix = lv_buttonmatrix_create(src);
+    lv_buttonmatrix_set_map(media_source_matrix, source_map);
+    lv_buttonmatrix_set_button_ctrl_all(media_source_matrix,
+                                        LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
+    lv_buttonmatrix_set_one_checked(media_source_matrix, true);
+    lv_obj_set_size(media_source_matrix, 300, LV_PCT(100));
+    lv_obj_set_style_pad_all(media_source_matrix, 0, 0);
+    lv_buttonmatrix_set_button_ctrl(media_source_matrix, (uint32_t)settings()->media_source,
+                                    LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_obj_add_event_cb(media_source_matrix, media_source_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    glass_matrix(media_source_matrix);
+    press_look(media_source_matrix, LV_PART_ITEMS | LV_STATE_PRESSED);
+    media_title = lv_label_create(src);
+    lv_label_set_long_mode(media_title, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_flex_grow(media_title, 1);
+    lv_obj_set_height(media_title, LV_SIZE_CONTENT);
+    media_status = text(src, &lv_font_montserrat_28);
+
+    music_init(settings_music_dir(), settings()->music_mixer, settings()->music_volume);
+    if (settings()->media_source == MEDIA_LOCAL)
+        music_rescan();
+    media_refresh();
+    lv_timer_create(music_timer_cb, 200, NULL);
 
     static const char *map[COUNT(keys_media) + 1];
     for (size_t i = 0; i < COUNT(keys_media); i++)
@@ -1378,6 +1532,14 @@ void ui_demo_look(int look)
     /* 1 つだけ選べる並びなので、印を付ければ、ほかの印は外れる */
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)look, LV_BUTTONMATRIX_CTRL_CHECKED);
     apply_look(settings()->look);
+}
+
+void ui_demo_media(int source, int button)
+{
+    if (source == MEDIA_PC || source == MEDIA_LOCAL)
+        media_set_source((media_source_t)source);
+    if (button >= 0 && settings()->media_source == MEDIA_LOCAL)
+        music_button((uint32_t)button);
 }
 
 void ui_demo_movie(void)

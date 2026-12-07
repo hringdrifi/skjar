@@ -13,6 +13,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 2 秒たつか、物理キーで文字を打つと、Keys タブに戻る | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。Stay と Return の間は、タッチキーの押し続け（リピート、長押しで別の働きをするキー）が使えない |
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
+| CM0 で音楽を鳴らす（Media タブの「PC / SKJAR」。初期値は PC）：SKJAR にすると、同じボタン（前・再生 / 一時停止・停止・次・消音・音量）が、SD カードのフォルダ（`~/Music`）の曲を操作する。ほかのタブで打っている間も鳴り続ける | 実装した（[src/music.c](src/music.c)、[src/music_player.c](src/music_player.c)。下の「CM0 で音楽を鳴らす」）。曲の並びと状態はテスト（`music-test`）で、Windows では ffplay で、再生・一時停止・次の曲・曲が終わると次へ・停止と、画面の表示（録画。台本の `media`）を確かめた（2026-12-07）。実機の側（ffmpeg → aplay、amixer の音量）は aarch64 向けのコンパイルまでで、動かしていない |
 | 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Glass を選ぶ（`ui.conf` の `look=glass`。前の名前の `look=picture` も読む） | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[src/skin.c](src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [src/background.c](src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
@@ -42,6 +43,9 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く。Steam の歯車、Sport のカーボン織りの絵も描く） |
 | [src/skin.c](src/skin.c) | スキン：見た目 Steam と Sport の色と形（LVGL の既定のテーマに重ねる） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
+| [src/music.c](src/music.c) | CM0 で鳴らす音楽：曲の並びと状態（再生・一時停止・次・前・音量）。LVGL も OS も使わない |
+| [src/music_player.c](src/music_player.c) | 音楽を鳴らす側：フォルダから曲を探す、ffmpeg と aplay の子プロセス（Windows は ffplay）、amixer の音量 |
+| [tests/music_test.c](tests/music_test.c) | 曲の並びと状態のテスト（鳴らす側は、テストの中のにせもの） |
 | [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気、技適マーク）を、起動時に描く |
 | [src/trackpad.c](src/trackpad.c) | トラックパッドの判定（指の数と重心から、動き・クリック・スクロール） |
 | [src/keytap.c](src/keytap.c) | Swipe to pad のときのタッチキーの判定（離したときに打つ、動かしたらスワイプ） |
@@ -175,7 +179,23 @@ py tools\make_demo.py
 - `build-demo/` に 3 本できる（git の対象外）：`demo_16x9.mp4`（1920 × 1080。画面を真ん中に置き、上にタイトル、下に 1 行。`--title` / `--subtitle` で変える）、`demo_2.39.mp4`（1920 × 804、2.39:1。タイトルなしで、下に 1 行）、`demo_screen.mp4`（画面だけ、1920 × 480。編集の素材）。ffmpeg が要る。録画をそのままに枠の動画だけ作り直すときは `--reuse`。
 - 台本は 1 行に 1 つ、`<秒> <命令> [引数]`。命令は、RP2040 から届いたことにする行（`link LAYER,1` など）、打鍵（`type 80 5.0`）、タッチキー、タブ、見た目、Widget strip のスワイプ、ポモドーロのボタン（一覧は [src/recorder.h](src/recorder.h)）。
 - 設定・ニュース・天気は [tools/demo/](tools/demo/) の見本を使う（自分の設定は使わず、録画中は設定を保存しない）。ニュースは SKJÁR の紹介文、天気は作った値（公開する動画に、NHK の見出しや Open-Meteo のデータを映さないため）。隠し機能の動画も映さない。
+- 台本の `media <pc|skjar|prev|play|stop|next|mute|down|up>` は、Media タブの相手を替える・SKJAR のときのボタンを押す（確認用。実際に曲を鳴らすので、紹介の動画の台本では使っていない）。
 - UI だけで撮るときは `skjar-ui --record out.mp4 --demo script.txt --config tools/demo/ui.conf`。
+
+## CM0 で音楽を鳴らす
+
+Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`ui.conf` の `media_source=pc` か `skjar`。初期値は PC）。
+
+- **PC：** これまでどおり、HID のメディアキーを、つないだ PC に送る。
+- **SKJAR：** 同じボタンが、CM0 で鳴らす音楽を操作する。音は CM0 の既定の出力（スピーカーか、挿していればイヤホン。[software/os/asound.conf](../os/asound.conf)）から出る。物理キーに割り当てたメディアキーは、SKJAR のときも PC に行く。
+- **曲：** SD カードのフォルダ `~/Music`（UI を動かしているユーザーのホーム。root なら `/root/Music`。`ui.conf` の `music_dir=/home/pi/Music` で変える）と、その下のフォルダ（4 段まで）にある、mp3・flac・m4a・aac・ogg・opus・wav・wma のファイル（5000 曲まで）。SKJAR に切り替えたとき（SKJAR のまま起動したときは起動時）に探す。曲を足したら、PC にしてから SKJAR に戻すと探し直す。
+- **順：** パスの順（英字の大文字と小文字は区別しない）。アルバムごとにフォルダを分け、ファイル名の頭に番号を付けておくと、その順に鳴る。最後の曲のあとは最初に戻る。シャッフルと、一覧から曲を選ぶ画面はない。
+- **ボタン：** ⏮ は、3 秒より先まで鳴らしていたら同じ曲の頭から、そうでなければ前の曲。⏯ は再生と一時停止。⏹ は止める（次は同じ曲の頭から）。⏭ は次の曲。⏮ と ⏭ は、止まっていても鳴らし始める。
+- **表示：** 曲名（ファイル名から拡張子を除いたもの。タグは読まない）、再生 / 一時停止 / 停止、鳴らした時間、何曲目か、音量。日本語の曲名は、ニュースの電光掲示板と同じ日本語のフォントで出す（フォントがなければ、英数字のほかは出ない）。
+- **音量：** 0〜100（5 ずつ。`ui.conf` の `music_volume`、初期値 60）。`amixer sset` で ALSA のコントロール（`ui.conf` の `music_mixer`、初期値は TLV320DAC3100 の `DAC`。空にすると変えない）を変える。100 が 0 dB、1 下げるごとに 0.5 dB 下がり、0 と消音は一番小さい値にする。音量は、鳴らし始めるときと、ボタンを押したときに合わせる。
+- **鳴らし方：** 1 曲ごとに、ffmpeg（復号）と aplay を子プロセスで動かし、パイプでつなぐ（`ffmpeg -i <曲> -vn -f wav - | aplay`。**ffmpeg が要る**）。一時停止は、2 つの子プロセスを止める（SIGSTOP）・動かす（SIGCONT）。曲が終わる（aplay が終わる）と、次の曲を始める。読めないファイルは飛ばし、どの曲も鳴らせなければ 1 周して止まる。
+- **止まるとき：** PC に切り替えたとき、UI を閉じたとき（Open console、Apps タブからアプリを起動、電源を切る）。隠し機能の動画を始めると、一時停止になる。画面が消えている間（Screen off）は鳴り続ける。
+- **Windows で試す：** `%USERPROFILE%\Music` の曲を、ffplay（ffmpeg に付いてくる）で鳴らす。音量は、次の曲から効く。
 
 ## 隠し機能の動画
 
@@ -212,7 +232,7 @@ py tools\make_demo.py
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
 | `--background <png>` | 起動時に描くオーロラ風の絵 | 背景の画像（Look が Glass のとき）。1920 × 480 だと描き換えが軽い。ほかの大きさは画面を覆うように拡大・縮小する |
 | `--movie <mp4>` | 設定のフォルダの `movie.mp4` | 隠し機能の動画 |
-| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
+| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける、Media タブの相手 `media_source`、音楽の `music_dir` / `music_mixer` / `music_volume`）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
 | `--font <ttf>` | 決まった場所を探す（上の「Widget strip」） | ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC。TTC は 1 つ目の書体） |
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |
@@ -228,6 +248,7 @@ py tools\make_demo.py
 - 動画（隠し機能）や電光掲示板で、絵が途中で切れて見えないか（ティアリング）。起動のログに `drm: /dev/dri/card… page flipping` と出ていれば、ページフリップで描いている。`--drm off` と見比べる
 - 無操作で画面を消したあと、戻るか（DRM の DPMS（`--drm off` のときは FBIOBLANK）、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
+- CM0 で音楽を鳴らす（Media タブの SKJAR）：ffmpeg → aplay で鳴るか、曲の変わり目と一時停止（SIGSTOP）・続きで音が乱れないか、音量（`amixer sset DAC -- -20.0dB` の形が TLV320DAC3100 のドライバで通るか、0 dB を上限にしてスピーカーで割れないか、0 で聞こえなくなるか）、イヤホンを挿したときの音量、mp3 / flac を鳴らしている間の CPU の負荷、打鍵やタッチが遅れないか
 - Apps タブ：タイルを叩いてアプリが出るか、終わると UI に戻るか（DRM を手放したあと、アプリがフレームバッファに描けるか。Doom は KMSDRM で出るか）。アプリが `--app-user` のユーザーで画面・キー・音を開けるか。アプリが出るまでと、UI に戻るまでに、コンソールの文字が見えないか。待っている間に systemd のウォッチドッグで止められないか。`skjar-neko` が UART を開けるか（UI が手放した直後）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか
 - トラックパッドの速さ・加速・スクロールの量（`trackpad.c` の先頭の定数）
