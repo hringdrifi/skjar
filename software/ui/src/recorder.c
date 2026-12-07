@@ -123,6 +123,12 @@ static void run_event(const event_t *e)
         int index, down;
         if (sscanf(e->arg, "%d %d", &index, &down) == 2)
             ui_demo_touch_key(index, down != 0);
+    } else if (strcmp(e->cmd, "finger") == 0) {
+        int x, y;
+        if (sscanf(e->arg, "%d %d", &x, &y) == 2)
+            ui_demo_finger(x, y, true);
+        else
+            ui_demo_finger(0, 0, false);
     } else if (strcmp(e->cmd, "tab") == 0) {
         int t = name_index(e->arg, tabs, 5);
         if (t >= 0)

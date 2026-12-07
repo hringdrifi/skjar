@@ -29,6 +29,7 @@ static float acc_x, acc_y;      /* カーソルの端数 */
 static float acc_v, acc_h;      /* スクロールの端数 */
 static bool strip_touching;     /* スクロールの帯 */
 static float strip_prev_y, strip_acc;
+static bool continue_swipe;     /* 次の触れはじめは、叩いたとみなさない */
 
 static uint8_t buttons_now(void)
 {
@@ -87,8 +88,14 @@ void trackpad_reset(void)
     acc_x = acc_y = acc_v = acc_h = 0;
     strip_touching = false;
     strip_acc = 0;
+    continue_swipe = false;
     if (had_buttons)
         send_buttons();
+}
+
+void trackpad_continue_swipe(void)
+{
+    continue_swipe = true;
 }
 
 void trackpad_strip_update(bool touching, float y)
@@ -187,7 +194,8 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
         /* 触れはじめ */
         touch_start_ms = now_ms;
         max_count = n;
-        moved = 0;
+        moved = continue_swipe ? TAP_MAX_MOVE_PX + 1.0f : 0;
+        continue_swipe = false;
         drag_candidate = have_last_tap && now_ms - last_tap_ms <= DRAG_WINDOW_MS;
         have_last_tap = false;
     } else if (n != prev_count) {

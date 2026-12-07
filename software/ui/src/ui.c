@@ -40,6 +40,7 @@
 #include "skin.h"
 #include "sysinfo.h"
 #include "touch_source.h"
+#include "keytap.h"
 #include "trackpad.h"
 #include "widgets.h"
 
@@ -207,6 +208,12 @@ static void glass_matrix(lv_obj_t *m)
 
 static lv_obj_t *keys_matrix;
 static lv_obj_t *pad_area, *pad_strip, *pad_btn_left, *pad_btn_middle, *pad_btn_right;
+static bool pad_grab;       /* タッチキーの上から滑ってきた指が、まだ離れていない */
+static bool pad_by_swipe;   /* Pad タブを、タッチキーの上のスワイプで開いた（Swipe to pad） */
+static uint32_t pad_touched_ms;     /* パッドに最後に指があった時刻 */
+/* Swipe to pad が Return のとき：スワイプで開いた Pad タブを、触らないままこれだけたったら Keys タブに戻す */
+#define SWIPE_RETURN_MS 2000
+static void show_tab(int tab, bool by_key);
 static void refresh_chips(void);
 /* Apps タブのタイル（タッチキーと同じ暗い色にする） */
 static lv_obj_t *app_tiles[32];
@@ -513,6 +520,7 @@ static const char *keys_map[TOUCH_KEYS + 2];
 static lv_obj_t *keys_panel;
 static bool labels_dirty = true;
 static uint32_t keys_down;          /* 押しているタッチキー（ビット i） */
+static uint32_t keys_held;          /* 指が載っていて、まだ打っていないタッチキー（Swipe to pad。keytap.h） */
 
 /* 透過（T）は下のレイヤーを見る。RMK は「有効になっている下のレイヤー」を見るが、UI に届くのは
  * 一番上のレイヤーだけなので、今のレイヤーの次はレイヤー 0 を見る（スペースの長押しで 1 つだけ
@@ -553,7 +561,7 @@ static void refresh_labels(void)
     for (int i = 0; i < TOUCH_KEYS; i++) {
         if (empty & (1u << i))
             lv_buttonmatrix_set_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_DISABLED);
-        if (keys_down & (1u << i))
+        if ((keys_down | keys_held) & (1u << i))
             lv_buttonmatrix_set_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
     }
     labels_dirty = false;
@@ -568,26 +576,47 @@ void ui_set_touch_label(int layer, int index, const char *code)
     labels_dirty = true;    /* まとめて届くので、次の入力の周期でまとめて描き直す */
 }
 
+/* 押している・指が載っているキーに、印（CHECKED）を付ける */
+static void show_key(int i)
+{
+    if ((keys_down | keys_held) & (1u << i))
+        lv_buttonmatrix_set_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
+    else
+        lv_buttonmatrix_clear_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
+}
+
 static void set_key_down(int i, bool down)
 {
     uint32_t bit = 1u << i;
     if (((keys_down & bit) != 0) == down)
         return;
-    if (down) {
-        keys_down |= bit;
-        lv_buttonmatrix_set_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
-    } else {
-        keys_down &= ~bit;
-        lv_buttonmatrix_clear_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
-    }
+    keys_down = down ? keys_down | bit : keys_down & ~bit;
+    show_key(i);
     link_send_touch_key(i, down);
+}
+
+/* keytap.h（Swipe to pad）から：キーを打つ、指が載っている印を付ける */
+static void tap_key(int i, bool down, void *user)
+{
+    (void)user;
+    set_key_down(i, down);
+}
+
+static void tap_held(int i, bool held, void *user)
+{
+    (void)user;
+    keys_held = held ? keys_held | (1u << i) : keys_held & ~(1u << i);
+    show_key(i);
 }
 
 static void release_all_keys(void)
 {
+    keytap_reset();     /* 載っていた指は打たない。打っている途中のキーは離す */
     for (int i = 0; i < TOUCH_KEYS; i++)
         set_key_down(i, false);
 }
+
+static void swipe_to_pad(void);
 
 /* 触れている指から、押しているキーを決める（マルチタッチなら同時押しできる） */
 static void keys_input(const touch_contacts_t *c)
@@ -596,14 +625,24 @@ static void keys_input(const touch_contacts_t *c)
     lv_area_t a;
     lv_obj_get_coords(keys_matrix, &a);
     uint32_t now = 0;
+    keytap_finger_t on_keys[TOUCH_MAX_CONTACTS];
+    int on_keys_count = 0;
     for (int k = 0; k < c->count; k++) {
         const lv_point_t *p = &c->points[k];
         if (p->x < a.x1 || p->x > a.x2 || p->y < a.y1 || p->y > a.y2)
             continue;
         int col = (p->x - a.x1) / KEY_PITCH;
         int row = (p->y - a.y1) / KEY_PITCH;
-        if (col >= 0 && col < KEY_COLS && row >= 0 && row < KEY_ROWS)
+        if (col >= 0 && col < KEY_COLS && row >= 0 && row < KEY_ROWS) {
             now |= 1u << (row * KEY_COLS + col);
+            on_keys[on_keys_count++] = (keytap_finger_t){ row * KEY_COLS + col, p->x, p->y };
+        }
+    }
+    if (settings()->swipe_pad != SWIPE_PAD_OFF) {
+        /* 離したときに打つ。キーの上で指を動かしたら、打たずに Pad タブへ移る */
+        if (keytap_update(on_keys, on_keys_count, c->count, lv_tick_get()))
+            swipe_to_pad();
+        return;
     }
     for (int i = 0; i < TOUCH_KEYS; i++)
         set_key_down(i, (now & (1u << i)) != 0);
@@ -659,6 +698,8 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(keys_matrix, LV_OPA_20, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_border_opa(keys_matrix, LV_OPA_40, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_shadow_width(keys_matrix, 0, LV_PART_ITEMS | LV_STATE_DISABLED);
+    static const keytap_output_t tap_out = { .key = tap_key, .held = tap_held };
+    keytap_init(&tap_out);
     refresh_labels();
 }
 
@@ -693,9 +734,15 @@ static void pad_input(const touch_contacts_t *c)
     uint8_t side = 0;
     bool strip = false;
     float strip_y = 0;
+    /* タッチキーの上から滑ってきた指（swipe_to_pad）は、離すまで、どこにあってもパッドの指にする
+     * （Pad タブでは帯や L / M / R になる場所から滑りはじめても、そのままカーソルを動かせるように） */
+    if (c->count == 0)
+        pad_grab = false;
+    else
+        pad_touched_ms = lv_tick_get();
     for (int i = 0; i < c->count; i++) {
         const lv_point_t *p = &c->points[i];
-        if (point_in(pad_area, p)) {
+        if (pad_grab || point_in(pad_area, p)) {
             f.x += (float)p->x;
             f.y += (float)p->y;
             f.count++;
@@ -722,6 +769,10 @@ static void pad_input(const touch_contacts_t *c)
     lv_obj_set_state(pad_btn_right, LV_STATE_PRESSED, (side & TRACKPAD_BTN_RIGHT) != 0);
     trackpad_strip_update(strip, strip_y);
     trackpad_update(&f, lv_tick_get());
+    /* スワイプで開いて、しばらく触っていない：Keys タブに戻る（Swipe to pad の Return） */
+    if (pad_by_swipe && settings()->swipe_pad == SWIPE_PAD_RETURN && c->count == 0 &&
+        lv_tick_get() - pad_touched_ms >= SWIPE_RETURN_MS)
+        show_tab(TAB_KEYS, false);
 }
 
 static lv_obj_t *pad_button(lv_obj_t *parent, const char *label)
@@ -901,6 +952,16 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_
     glass(b, LV_PART_MAIN, 150);
     glass(b, LV_PART_MAIN | LV_STATE_PRESSED, GLASS_SELECTED_OPA);
     return b;
+}
+
+static void swipe_selector_cb(lv_event_t *e)
+{
+    uint32_t id = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
+    if (id <= SWIPE_PAD_RETURN) {
+        settings()->swipe_pad = (swipe_pad_t)id;
+        settings_save();
+        release_all_keys();
+    }
 }
 
 static void return_selector_cb(lv_event_t *e)
@@ -1089,6 +1150,16 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_size(cpu_chart, 0, 0, LV_PART_INDICATOR);
     cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
 
+    /* タッチキーの上で指を動かすと Pad タブへ移る（Stay と Return の間、タッチキーは離したときに打つ。keytap.h）。
+     * Return は、移ったあとパッドを触らないまま SWIPE_RETURN_MS たつか、物理キーで文字を打つと、Keys タブに戻る。
+     * 左の列（Look、Back on typing）には入りきらないので、グラフの下に置く */
+    static const char *swipe_map[] = { "Off", "Stay", "Return", "" };
+    lv_obj_t *swipe_selector = selector(stats, NULL, LV_SYMBOL_SHUFFLE "  Swipe to pad", swipe_map, LV_PCT(100));
+    lv_buttonmatrix_set_button_ctrl(swipe_selector, (uint32_t)settings()->swipe_pad, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_obj_add_event_cb(swipe_selector, swipe_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    /* 高さは、左の Back on typing の箱と同じ（列の高さから間の 12 px を引いた 3 / 7）。上下の端が揃う */
+    lv_obj_set_height(lv_obj_get_parent(swipe_selector), (BODY_H - 2 * 12 - 12) * 3 / 7);
+
     /* 押し続けると動くボタン（UF2、電源）と、技適・ライセンスの画面を開くボタン */
     lv_obj_t *btns = plain_box(*panel);
     lv_obj_set_size(btns, 320, LV_PCT(100));
@@ -1201,6 +1272,8 @@ static void show_tab(int tab, bool by_key)
     }
     if (active_tab == TAB_PAD) {
         trackpad_reset();
+        pad_grab = false;
+        pad_by_swipe = false;
         lv_obj_set_state(pad_btn_left, LV_STATE_PRESSED, false);
         lv_obj_set_state(pad_btn_middle, LV_STATE_PRESSED, false);
         lv_obj_set_state(pad_btn_right, LV_STATE_PRESSED, false);
@@ -1216,6 +1289,18 @@ static void show_tab(int tab, bool by_key)
     if (tab != TAB_APPS)
         apps_without_pc = false;
     pc_notice_update();
+}
+
+/* タッチキーの上で指を動かした（Swipe to pad）：Pad タブへ移り、その指をそのままトラックパッドの指にする。
+ * 指が離れるのを待たない（show_tab の wait_release を取り消す）。滑ってきた指は、すぐ離してもクリックにしない */
+static void swipe_to_pad(void)
+{
+    show_tab(TAB_PAD, false);
+    wait_release = false;
+    pad_grab = true;
+    pad_by_swipe = true;
+    pad_touched_ms = lv_tick_get();
+    trackpad_continue_swipe();
 }
 
 /* 「PC につないで」のお知らせの Apps：お知らせを引っ込めて、Apps タブを開く */
@@ -1245,7 +1330,9 @@ void ui_activity(void)
     if (active_tab == TAB_KEYS)
         return;
     return_mode_t mode = settings()->return_mode;
-    if (mode == RETURN_ALWAYS || (mode == RETURN_KEY_OPENED && opened_by_key)) {
+    /* Swipe to pad の Return で、スワイプで開いた Pad：Back on typing の設定によらず、打ったらすぐ戻る */
+    bool swiped = active_tab == TAB_PAD && pad_by_swipe && settings()->swipe_pad == SWIPE_PAD_RETURN;
+    if (swiped || mode == RETURN_ALWAYS || (mode == RETURN_KEY_OPENED && opened_by_key)) {
         /* 戻る先は、いつも Keys（打ち始めたのだから。開く前に見ていたタブではない）。
          * 戻ったあとは、USER0 をもう一度押しても、いま出てきたタブへは行かない */
         show_tab(TAB_KEYS, false);
@@ -1257,6 +1344,8 @@ void ui_activity(void)
 /* ---- 録画（recorder.c）：台本どおりに見せる ---- */
 
 static bool demo_mode;
+static touch_contacts_t demo_contacts;  /* 台本の指（finger） */
+static bool demo_fingers;               /* 台本の指を読む（離したあと、もう 1 回読むまで） */
 
 void ui_demo_start(void)
 {
@@ -1272,6 +1361,13 @@ void ui_demo_touch_key(int index, bool down)
 {
     if (index >= 0 && index < TOUCH_KEYS)
         set_key_down(index, down);
+}
+
+void ui_demo_finger(int x, int y, bool down)
+{
+    demo_contacts.count = down ? 1 : 0;
+    demo_contacts.points[0] = (lv_point_t){ x, y };
+    demo_fingers = true;
 }
 
 void ui_demo_look(int look)
@@ -1445,10 +1541,20 @@ static void input_timer_cb(lv_timer_t *t)
     }
     if (active_tab != TAB_KEYS && active_tab != TAB_PAD)
         return;
-    if (demo_mode)
-        return;     /* 録画中は、台本が押したキーを指の状態で上書きしない */
     touch_contacts_t c;
-    touch_source_read(&c);
+    if (demo_mode) {
+        /* 録画中は、台本が押したキー（touch）を指の状態で上書きしない。台本の指（finger）があるときだけ読む */
+        if (!demo_fingers) {
+            wait_release = false;   /* 台本の指は、置いていない間は離れている */
+            if (active_tab != TAB_PAD)
+                return;
+            demo_contacts.count = 0;    /* Pad は、指がない間も読む（しばらく触らないと Keys に戻る、のため） */
+        }
+        c = demo_contacts;
+        demo_fingers = c.count > 0;
+    } else {
+        touch_source_read(&c);
+    }
     if (wait_release) {
         if (c.count > 0)
             return;

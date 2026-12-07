@@ -13,6 +13,7 @@ add_executable(skjar-ui
     ${SKJAR_COMMON_DIR}/src/serial_port.c
     ${SKJAR_COMMON_DIR}/src/platform.c
     src/trackpad.c
+    src/keytap.c
     src/touch_source.c
     src/keylabel.c
     src/icons.c
@@ -63,6 +64,12 @@ if(NOT WIN32)
     target_link_libraries(trackpad-test PRIVATE m)
 endif()
 add_test(NAME trackpad COMMAND trackpad-test)
+
+add_executable(keytap-test tests/keytap_test.c src/keytap.c)
+if(NOT MSVC)
+    target_compile_options(keytap-test PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME keytap COMMAND keytap-test)
 
 add_executable(applist-test tests/applist_test.c src/applist.c)
 if(NOT MSVC)

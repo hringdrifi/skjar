@@ -21,6 +21,7 @@ static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ
 static char dir_path[512];
 
 static const char *const return_names[] = { "never", "key", "always" };
+static const char *const swipe_pad_names[] = { "off", "stay", "return" };
 static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
@@ -92,6 +93,10 @@ void settings_load(const char *path)
             snprintf(current.news_feeds, sizeof current.news_feeds, "%s", val);
         } else if (strcmp(key, "weather_city") == 0) {
             snprintf(current.weather_city, sizeof current.weather_city, "%s", val);
+        } else if (strcmp(key, "swipe_pad") == 0) {
+            for (int i = 0; i < 3; i++)
+                if (strcmp(val, swipe_pad_names[i]) == 0)
+                    current.swipe_pad = (swipe_pad_t)i;
         } else if (strcmp(key, "screen_off") == 0) {
             /* 秒。0 は消さない。System タブで選べる値のほかも書ける（試すときの 10 など） */
             char *end;
@@ -152,6 +157,7 @@ void settings_save(void)
         fprintf(f, "news_feeds=%s\n", current.news_feeds);
     if (current.weather_city[0])
         fprintf(f, "weather_city=%s\n", current.weather_city);
+    fprintf(f, "swipe_pad=%s\n", swipe_pad_names[current.swipe_pad]);
     fprintf(f, "screen_off=%d\n", current.screen_off_s);
     fclose(f);
 }

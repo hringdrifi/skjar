@@ -15,6 +15,13 @@ typedef enum {
     RETURN_ALWAYS,          /* いつでも戻る */
 } return_mode_t;
 
+/* タッチキーの上で指を動かすと Pad タブへ移るか（System タブの Swipe to pad。ui の keytap.h） */
+typedef enum {
+    SWIPE_PAD_OFF = 0,      /* 移らない。タッチキーは触れたときに打つ */
+    SWIPE_PAD_STAY,         /* 移る（タッチキーは離したときに打つ）。Pad タブに残る */
+    SWIPE_PAD_RETURN,       /* 移る。パッドを触らないまましばらくたつか、文字を打つと、Keys タブに戻る */
+} swipe_pad_t;
+
 /* 画面の見た目（System タブの Look） */
 typedef enum {
     LOOK_PLAIN = 0,         /* 背景なし、ボタンは不透明 */
@@ -34,6 +41,7 @@ typedef struct {
     int shown_widget;                   /* Widget strip に出していたもの（次の起動でも同じものから） */
     char news_feeds[160];               /* News のジャンル（fetch_news.py の名前をカンマで。空なら主要ニュース） */
     char weather_city[48];              /* Weather の場所（英語の地名。空なら fetch_weather.py の初期値の東京） */
+    swipe_pad_t swipe_pad;              /* タッチキーを離したときに打ち、キーの上で指を動かすと Pad タブへ移る */
     int screen_off_s;                   /* 触らず、打たずにこの秒数がたったら画面を消す。0 なら消さない */
 } settings_t;
 
