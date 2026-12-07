@@ -8,7 +8,7 @@
  * PC（windows）：Windows で同じ窓を開く（Win32）。
  *
  * 使い方：skjar-ui [--link <tty か COMn か ->] [--rotate 0|90|180|270] [--drm <path か off>] [--fb <path>]
- *                  [--touch <path>] [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <skm>]
+ *                  [--touch <path>] [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <mp4>]
  *                  [--start boot|manual] [--no-poweroff]
  *
  * キーボードモードとサイバーデッキモード：このタッチ UI を出している間がキーボードモード（物理キーは PC へ）。
@@ -59,7 +59,7 @@ typedef struct {
     int zoom;                   /* 窓の大きさ（%）。PC の窓だけ */
     const char *config_path;    /* 設定のファイル。NULL なら settings.h の場所 */
     const char *background;     /* 背景の画像（PNG）。NULL なら描いた絵 */
-    const char *movie;          /* 隠し機能の動画（.skm）。NULL なら設定のフォルダの movie.skm */
+    const char *movie;          /* 隠し機能の動画（mp4 など）。NULL なら設定のフォルダの movie.mp4 */
     const char *font;           /* 日本語のフォント（TTF / OTF / TTC）。NULL なら決まった場所を探す */
     const char *record;         /* 録画の出力（.mp4）。--demo の台本どおりに動かして撮る（recorder.h） */
     const char *demo;           /* 録画の台本 */
@@ -87,7 +87,7 @@ static void usage(const char *argv0)
     fprintf(stderr,
             "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--drm <path|off>] [--fb <path>]\n"
             "          [--touch <path>]\n"
-            "          [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <skm>]\n"
+            "          [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <mp4>]\n"
             "          [--font <ttf>] [--start boot|manual] [--no-poweroff]\n"
             "          [--record <mp4> --demo <script>]\n", argv0);
 }
@@ -448,15 +448,15 @@ int main(int argc, char **argv)
         fprintf(stderr, "running without the RP2040 link\n");
     lv_timer_create(link_timer_cb, 10, NULL);
 
-    /* 隠し機能の動画：渡されなければ、設定のフォルダの movie.skm（音は movie.wav） */
+    /* 隠し機能の動画：渡されなければ、設定のフォルダの movie.mp4 */
     static char movie_path[600];
     if (opt.movie)
         snprintf(movie_path, sizeof movie_path, "%s", opt.movie);
     else
 #if defined(_WIN32)
-        snprintf(movie_path, sizeof movie_path, "%s\\movie.skm", settings_dir());
+        snprintf(movie_path, sizeof movie_path, "%s\\movie.mp4", settings_dir());
 #else
-        snprintf(movie_path, sizeof movie_path, "%s/movie.skm", settings_dir());
+        snprintf(movie_path, sizeof movie_path, "%s/movie.mp4", settings_dir());
 #endif
 
     const ui_actions_t actions = {

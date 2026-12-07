@@ -5,7 +5,7 @@
 //!
 //! いまできること：
 //! - CM0 → RP2040：`HELLO`、`ALIVE`、`BYE`、`TK`（画面のタッチキー。キーマップの 7〜10 行目として RMK に渡す）、
-//!   `KEY`（Media タブなどの固定のキー）、`PTR` / `WHEEL`（トラックパッド）、`LEDF`（キーのライトの 1 コマ）、
+//!   `KEY`（Media タブなどの固定のキー）、`PTR` / `WHEEL`（トラックパッド）、`LEDF` / `LEDC`（キーのライトの 1 コマ。白・色）、
 //!   `LCD`（power.rs に渡す）、`UF2`
 //! - RP2040 → CM0：`ALIVE`、`PWR` / `BLMAX`（給電の判定。power.rs）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
 //!   `TKL`（タッチキーの割り当て）、
@@ -493,6 +493,33 @@ fn handle_line(line: &[u8]) {
                 *l = v;
             }
             rgb::show_frame(levels);
+        }
+        "LEDC" => {
+            // キーのライトの色（最初のキーの番号、1 キーに 16 進 3 文字：R、G、B 各 0〜15。マトリクスの順）。
+            // 1 行に 14 キーまで（1 行 64 バイトに収めるため）。書かれたキーだけを書き換える
+            const PART: usize = 14;
+            let hex = args[1].as_bytes();
+            let count = hex.len() / 3;
+            let Ok(first) = args[0].parse::<usize>() else {
+                warn!("cm0_link: bad LEDC {}", body);
+                return;
+            };
+            if count == 0 || count > PART || hex.len() != count * 3 {
+                warn!("cm0_link: bad LEDC length {}", hex.len());
+                return;
+            }
+            let mut colors = [[0u8; 3]; PART];
+            for (color, chunk) in colors.iter_mut().zip(hex.chunks_exact(3)) {
+                for (ch, &c) in color.iter_mut().zip(chunk) {
+                    let Some(v) = hex_digit(c) else {
+                        return;
+                    };
+                    *ch = v;
+                }
+            }
+            if !rgb::show_colors(first, &colors[..count]) {
+                warn!("cm0_link: bad LEDC range {} + {}", first, count);
+            }
         }
         "PTR" => {
             let (Some(dx), Some(dy), Ok(buttons)) = (parse_rel(args[0]), parse_rel(args[1]), args[2].parse::<u8>()) else {

@@ -12,7 +12,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | タブ：上のボタンと、Vial の USER0〜3 キーで開く。キー入力で元のタブに戻る（戻らない / キーで開いたときだけ / いつでも。System タブで選ぶ） | 実装した |
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
-| 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画は自分で用意して [tools/make_movie.py](tools/make_movie.py) で変換する（下の「隠し機能の動画」） |
+| 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Picture を選ぶ | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | トラックパッド（Pad）：1 本指で移動・叩いてクリック・叩いてすぐ動かしてドラッグ、2 本指でスクロール・叩いて右クリック、3 本指で叩いて中クリック、スクロールの帯、L / M / R ボタン | 実装した。UART の `PTR` / `WHEEL` で RP2040 に送る。実機（Linux）ではタッチパネルの evdev からマルチタッチを読む。実機のパネルでは未確認 |
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
@@ -50,9 +50,9 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [tests/trackpad_test.c](tests/trackpad_test.c) | トラックパッドの判定のテスト |
 | [tests/keylabel_test.c](tests/keylabel_test.c) | キーの表示のテスト |
 | [tools/fake_rp2040.py](tools/fake_rp2040.py) | RP2040 の代わりに UART のやり取りをする道具（Linux 用） |
-| [tools/make_movie.py](tools/make_movie.py) | 隠し機能の動画を作る（手元の動画 → .skm と .wav。ffmpeg を使う） |
 | [tools/fetch_news.py](tools/fetch_news.py) | ニュースの見出しを RSS / Atom から取ってきて `news.txt` にする（Python の標準ライブラリだけ） |
 | [tools/make_demo.py](tools/make_demo.py) と [tools/demo/](tools/demo/) | デモ動画を撮る（台本、見本の設定・ニュース・天気） |
+| [tools/aurora.py](tools/aurora.py) | 隠し機能の動画の見本「オーロラの海」を描く（numpy、Pillow、ffmpeg が要る。下の「隠し機能の動画」） |
 | [tools/fetch_weather.py](tools/fetch_weather.py) | 天気を Open-Meteo から取ってきて `weather.txt` にする（Python の標準ライブラリだけ） |
 | [tools/make_licenses.py](tools/make_licenses.py) | LVGL・フォントなどのライセンスの原文を `src/licenses.inc` にする（LVGL の版を上げたら走らせ直す） |
 
@@ -160,19 +160,17 @@ py tools\make_demo.py
 
 ヘッダーの時計を続けて 5 回叩くと、動画が全画面で流れ、キーのライトも映像に合わせて光る。画面のどこかを叩くと止まる（始まって 1 秒は止まらない）。
 
-- **動画は自分で用意する。** リポジトリには入れない（作品の著作権のため。`.skm` と `.wav` は `.gitignore` で外してある）。
-- 手元の動画を [tools/make_movie.py](tools/make_movie.py) で変換する（ffmpeg が要る）。白黒の影絵のような動画が向いている。
-
-```bat
-py tools/make_movie.py 手元の動画.mp4 movie
-```
-
-- できた `movie.skm` と `movie.wav` を、設定と同じフォルダ（Windows：`%APPDATA%\skjar`、Linux：`~/.config/skjar`）に置くか、`--movie <path>.skm` で渡す。音は同じ名前の `.wav`（なければ映像だけ）。
-- **スクリーンとキーボードを 1 枚の画面に見立てて、動画を上下に分けて映す。** 実物の位置関係（スクリーンの表示領域と、キーの位置）のとおりに、動画を枠（横はキーボードの幅、縦はスクリーンの上端からキーボードの下端まで）に重ねる。動画は全体が枠に収まるように合わせる（`--fit cover` なら枠を覆って、はみ出しを切る）。
-  - 上（スクリーン）：表示領域にあたる部分を 960 × 240、4 段階の濃淡、30 fps で切り出し、縦横 2 倍にして画面いっぱいに出す。
-  - 下（キーボード）：各キーの位置にあたる明るさ（16 段階）を、コマごとに UART の `LEDF` で RP2040 に送る。
+- **動画は自分で用意する。** リポジトリには入れない（作品の著作権のため。`.mp4` は `.gitignore` で外してある）。
+- 見本の動画は [tools/aurora.py](tools/aurora.py) で作れる（空にオーロラ、下はオーロラを映す海、小舟に人、最後に SKJÁR のロゴ。60 秒、音つき）。`python ui/tools/aurora.py aurora.mp4` で可逆の動画（約 590 MB。描くのに 15 分ほど）ができ、`ffmpeg -i aurora.mp4 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -b:a 192k movie.mp4` でふつうの mp4（約 20 MB）にする。
+- ふつうの動画ファイル（mp4 など、ffmpeg が読めるもの）を、`movie.mp4` という名前で、設定と同じフォルダ（Windows：`%APPDATA%\skjar`、Linux：`~/.config/skjar`）に置くか、`--movie <path>` で渡す。変換は要らない。白黒もカラーも同じ扱い。
+- **ffmpeg が要る**（PATH に置く。Raspberry Pi OS なら `sudo apt install ffmpeg`）。再生のとき、UI が ffmpeg を子プロセスで動かして、コマを受け取る。実機では、H.264 のハードウェアの復号（V4L2 M2M）を先に試し、使えなければソフトウェアで復号する。
+- **スクリーンとキーボードを 1 枚の画面に見立てて、動画を上下に分けて映す。** 実物の位置関係（スクリーンの表示領域と、キーの位置）のとおりに、動画を枠（998 × 604。横はキーボードの幅、縦はスクリーンの上端からキーボードの下端まで）に重ねる。動画は全体が枠に収まるように合わせる（余りは黒）。
+  - 上（スクリーン）：表示領域にあたる部分（枠の x 19〜978、y 1〜240 の 960 × 240）を、30 fps で、縦横 2 倍にして画面いっぱいに出す。
+  - 下（キーボード）：各キーの位置にあたる色（1 色 16 段階）を、コマごとに UART の `LEDC` で RP2040 に送る。
   - RP2040 とつながっていないとき（PC で試すとき）は、左下にキーのライトの見本（42 キーの並び）を小さく重ねる。
-- 音：Linux は `aplay`、Windows は PlaySound で鳴らす。音を鳴らし始めた時刻からの経過時間で、コマを決める。
+- 自分で動画を作るなら、998 × 604 で作ると枠にちょうど合う（上の 240 行がスクリーン、その下がキーのライト）。実機のハードウェアの復号を使うには、H.264 の `yuv420p` にする。
+- 音：始めるときに、ffmpeg で一時ファイルの `.wav` に取り出して鳴らす（Linux は `aplay`、Windows は PlaySound）。最初のコマが届いた時刻からの経過時間で、コマを決める。ffmpeg が遅くて追いつかないときは、コマを飛ばす。
+- CM0 での速さは未確認。
 
 ## 実機での設定
 
@@ -192,7 +190,7 @@ py tools/make_movie.py 手元の動画.mp4 movie
 | `--vt <path>` | `/dev/tty1` | グラフィックモードにする仮想端末。`-` で触らない |
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
 | `--background <png>` | 起動時に描くオーロラ風の絵 | 背景の画像（Look が Picture のとき）。1920 × 480 だと描き換えが軽い。ほかの大きさは画面を覆うように拡大・縮小する |
-| `--movie <skm>` | 設定のフォルダの `movie.skm` | 隠し機能の動画 |
+| `--movie <mp4>` | 設定のフォルダの `movie.mp4` | 隠し機能の動画 |
 | `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（元のタブに戻るか、見た目、Widget strip に出すもの、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
 | `--font <ttf>` | 決まった場所を探す（上の「Widget strip」） | ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC。TTC は 1 つ目の書体） |
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
