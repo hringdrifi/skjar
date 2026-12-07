@@ -340,7 +340,7 @@
 	(pad "2" smd circle
 		(at 0 0)
 		(size 10 10)
-		(layers "F.Cu" "F.Paste" "F.Mask")
+		(layers "F.Cu" "F.Mask")
 		(uuid "9c14e553-0996-44ec-8753-a90ee4f7c786")
 	)
 	(embedded_fonts no)

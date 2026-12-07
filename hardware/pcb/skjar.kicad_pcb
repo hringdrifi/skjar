@@ -22314,7 +22314,7 @@
 		(pad "2" smd circle
 			(at 0 0)
 			(size 10 10)
-			(layers "B.Cu" "B.Mask" "B.Paste")
+			(layers "B.Cu" "B.Mask")
 			(net "GND")
 			(pinfunction "-_2")
 			(pintype "passive")
