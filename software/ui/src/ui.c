@@ -212,7 +212,7 @@ static bool pad_grab;       /* タッチキーの上から滑ってきた指が�
 static bool pad_by_swipe;   /* Pad タブを、タッチキーの上のスワイプで開いた（Swipe to pad） */
 static uint32_t pad_touched_ms;     /* パッドに最後に指があった時刻 */
 /* Swipe to pad が Return のとき：スワイプで開いた Pad タブを、触らないままこれだけたったら Keys タブに戻す */
-#define SWIPE_RETURN_MS 2000
+#define SWIPE_RETURN_MS 1500
 static void show_tab(int tab, bool by_key);
 static void refresh_chips(void);
 /* Apps タブのタイル（タッチキーと同じ暗い色にする） */
@@ -799,7 +799,7 @@ static void create_pad_panel(lv_obj_t *parent)
     pad_panel = plain_box(parent);
     lv_obj_set_size(pad_panel, SCREEN_W, BODY_H);
     lv_obj_set_style_pad_all(pad_panel, 8, 0);
-    lv_obj_set_style_pad_column(pad_panel, 24, 0);
+    lv_obj_set_style_pad_column(pad_panel, 8, 0);    /* 帯・パッド・ボタンの間は、外の余白と同じ */
     lv_obj_set_flex_flow(pad_panel, LV_FLEX_FLOW_ROW);
 
     pad_area = lv_obj_create(pad_panel);
@@ -828,6 +828,8 @@ static void create_pad_panel(lv_obj_t *parent)
     lv_obj_set_style_text_align(arrows, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(arrows, lv_palette_main(LV_PALETTE_GREY), 0);
     lv_obj_center(arrows);
+    /* 帯は左の端に置く（パッドの左。L / M / R は右の端のまま） */
+    lv_obj_move_to_index(pad_strip, 0);
 
     /* L / M / R（1 キー分の幅） */
     lv_obj_t *col = plain_box(pad_panel);
