@@ -186,6 +186,15 @@ static void test_volume(void)
     music_mute_toggle();
     music_volume_step(-MUSIC_VOLUME_STEP);
     CHECK(!music_muted() && last_volume == 95);
+    /* スライダー：値をそのまま決める。範囲の外は端に寄せ、消音は解ける */
+    music_set_volume(42);
+    CHECK(music_volume() == 42 && last_volume == 42);
+    music_mute_toggle();
+    music_set_volume(130);
+    CHECK(!music_muted() && music_volume() == 100 && last_volume == 100);
+    music_set_volume(-5);
+    CHECK(music_volume() == 0 && last_volume == 0);
+    music_set_volume(95);
     for (int i = 0; i < 30; i++)
         music_volume_step(-MUSIC_VOLUME_STEP);
     CHECK(music_volume() == 0 && last_volume == 0);

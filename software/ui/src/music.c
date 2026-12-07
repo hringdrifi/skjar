@@ -183,12 +183,16 @@ void music_prev(void)
     step(state != MUSIC_STOPPED && music_elapsed_ms() > RESTART_AFTER_MS ? 0 : -1);
 }
 
-void music_volume_step(int delta)
+void music_set_volume(int v)
 {
-    int v = volume + delta;
     volume = v < 0 ? 0 : v > 100 ? 100 : v;
     muted = false;
     apply_volume();
+}
+
+void music_volume_step(int delta)
+{
+    music_set_volume(volume + delta);
 }
 
 void music_mute_toggle(void)

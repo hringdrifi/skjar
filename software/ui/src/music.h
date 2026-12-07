@@ -27,6 +27,7 @@ void music_stop(void);          /* 止める（次に鳴らすと、同じ曲の
 void music_next(void);          /* 次の曲を鳴らす */
 void music_prev(void);          /* 3 秒より先なら同じ曲の頭から、そうでなければ前の曲を鳴らす */
 void music_volume_step(int delta);
+void music_set_volume(int volume);  /* 0〜100（スライダー）。消音は解ける */
 void music_mute_toggle(void);
 
 /* ときどき呼ぶ：曲が終わっていたら次の曲へ。表示が変わるようなことが起きたら true */
