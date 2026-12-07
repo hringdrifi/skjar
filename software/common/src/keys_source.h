@@ -1,6 +1,6 @@
 /*
- * 物理キーの文字を読む（コンソールから起動するアプリ用。いまは打鍵練習の skjar-type
- * ＝ software/apps/type/src/practice.c）。
+ * 物理キーの文字を読む（コンソールから起動するアプリ用。打鍵練習の skjar-type、skjar-agent、
+ * ワープロの skjar-write など）。
  *
  * skjar-type はコンソール（サイバーデッキモード）から起動するので、物理キーは HID over I²C で
  * CM0 の Linux に届いている（docs/protocol.md の 2 章）。
@@ -30,6 +30,20 @@
 #define KEYS_UP        0x11
 #define KEYS_DOWN      0x12
 
+/* keys_source_set_editor(true) のときだけ届くキー（skjar-write 用） */
+#define KEYS_HOME      0x01
+#define KEYS_END       0x02
+#define KEYS_PGUP      0x03
+#define KEYS_PGDN      0x04
+#define KEYS_DELETE    0x7F
+/* keys_source_set_editor(true) のとき、キーに重ねて届く修飾キー（下の 16 ビットがキー）。
+ *   文字でないキー（矢印、Home、Enter など）：押されている Shift と Ctrl が付く。
+ *   文字のキー：Ctrl を押していなければ、Shift を反映した文字だけが届く（KEYS_SHIFT は付かない）。
+ *     Ctrl を押していれば、Shift なしの文字（英字は小文字）に KEYS_CTRL（と KEYS_SHIFT）が付く */
+#define KEYS_SHIFT     0x10000u
+#define KEYS_CTRL      0x20000u
+#define KEYS_KEY(k)    ((k) & 0xFFFFu)
+
 typedef void (*keys_cb_t)(uint32_t key);
 
 void keys_source_open(lv_display_t *disp, keys_cb_t cb);
@@ -39,6 +53,12 @@ void keys_source_enable(bool on);
 
 /* ↑ ↓ と Tab も渡す（初めは渡さない。skjar-type は、知らないキーを打ち間違いに数えるため） */
 void keys_source_set_extended(bool on);
+
+/* 文章を編集するアプリ用（初めは切）。入れると、↑ ↓ Tab に加えて Home・End・PageUp・PageDown・Delete と、
+ * 修飾キー（KEYS_SHIFT、KEYS_CTRL）が届き、押しっぱなしの繰り返しがどのキーでも届く。
+ * Windows の窓では、Ctrl ＋ 英字はキーの状態を見て拾う（窓が前に出ているときだけ）。
+ * SDL の窓では、修飾キーは届かない */
+void keys_source_set_editor(bool on);
 
 /* 定期的に呼ぶ（10 ms ごとくらい）。届いたキーを cb に渡す */
 void keys_source_poll(void);

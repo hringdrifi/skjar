@@ -6,10 +6,18 @@
 static keys_cb_t callback;
 static bool enabled;
 static bool extended;   /* ↑ ↓ と Tab も渡す */
+static bool editor;     /* 修飾キー、Home などのキー、どのキーでも繰り返し（skjar-write） */
 
 void keys_source_set_extended(bool on)
 {
     extended = on;
+}
+
+void keys_source_set_editor(bool on)
+{
+    editor = on;
+    if (on)
+        extended = true;
 }
 
 #if defined(SKJAR_UI_FBDEV)
@@ -28,6 +36,7 @@ void keys_source_set_extended(bool on)
 static int fds[MAX_KEYBOARDS];
 static int fd_count;
 static bool shift_left, shift_right;
+static bool ctrl_left, ctrl_right;
 static uint32_t last_scan_ms;
 
 /* US 配列。添字は Linux のキーコード（KEY_1 = 2 … KEY_SPACE = 57）。0 は文字でないキー */
@@ -66,6 +75,7 @@ static void close_all(void)
     }
     fd_count = 0;
     shift_left = shift_right = false;
+    ctrl_left = ctrl_right = false;
 }
 
 static void scan(void)
@@ -98,6 +108,46 @@ static void scan(void)
         fprintf(stderr, "keys: no keyboard device yet\n");
 }
 
+/* 編集用（keys_source_set_editor）：修飾キーを重ねて渡す */
+static void handle_editor_key(unsigned code)
+{
+    bool shift = shift_left || shift_right;
+    bool ctrl = ctrl_left || ctrl_right;
+    uint32_t mods = (shift ? KEYS_SHIFT : 0) | (ctrl ? KEYS_CTRL : 0);
+    uint32_t key = 0;
+    switch (code) {
+    case KEY_BACKSPACE: key = KEYS_BACKSPACE; break;
+    case KEY_ENTER:
+    case KEY_KPENTER:   key = KEYS_ENTER; break;
+    case KEY_ESC:       key = KEYS_ESC; break;
+    case KEY_TAB:       key = KEYS_TAB; break;
+    case KEY_LEFT:      key = KEYS_LEFT; break;
+    case KEY_RIGHT:     key = KEYS_RIGHT; break;
+    case KEY_UP:        key = KEYS_UP; break;
+    case KEY_DOWN:      key = KEYS_DOWN; break;
+    case KEY_HOME:      key = KEYS_HOME; break;
+    case KEY_END:       key = KEYS_END; break;
+    case KEY_PAGEUP:    key = KEYS_PGUP; break;
+    case KEY_PAGEDOWN:  key = KEYS_PGDN; break;
+    case KEY_DELETE:    key = KEYS_DELETE; break;
+    default: break;
+    }
+    if (key) {
+        callback(key | mods);
+        return;
+    }
+    if (code >= sizeof plain)
+        return;
+    if (ctrl) {
+        if (plain[code])
+            callback((uint32_t)plain[code] | mods);
+    } else {
+        char c = shift ? shifted[code] : plain[code];
+        if (c)
+            callback((uint32_t)c);
+    }
+}
+
 static void handle_event(const struct input_event *ev)
 {
     if (ev->type != EV_KEY)
@@ -110,8 +160,20 @@ static void handle_event(const struct input_event *ev)
         shift_right = ev->value != 0;
         return;
     }
+    if (ev->code == KEY_LEFTCTRL) {
+        ctrl_left = ev->value != 0;
+        return;
+    }
+    if (ev->code == KEY_RIGHTCTRL) {
+        ctrl_right = ev->value != 0;
+        return;
+    }
     if (ev->value == 0)
         return;     /* 離した */
+    if (editor) {
+        handle_editor_key(ev->code);    /* 繰り返し（value 2）も渡す */
+        return;
+    }
     /* 押しっぱなしの繰り返し（value 2）は Backspace だけ */
     if (ev->code == KEY_BACKSPACE) {
         callback(KEYS_BACKSPACE);
@@ -182,12 +244,70 @@ void keys_source_poll(void)
 
 #else /* Windows、SDL：窓に打ったキーを LVGL のキーボードの入力から読む */
 
+#if defined(SKJAR_UI_WINDOWS)
+#include <windows.h>
+
+static HWND window;
+
+static bool vk_down(int vk)
+{
+    return (GetKeyState(vk) & 0x8000) != 0;
+}
+
+static uint32_t current_mods(void)
+{
+    return (vk_down(VK_SHIFT) ? KEYS_SHIFT : 0) | (vk_down(VK_CONTROL) ? KEYS_CTRL : 0);
+}
+#else
+static uint32_t current_mods(void)
+{
+    return 0;
+}
+#endif
+
+/* 編集用（keys_source_set_editor）：修飾キーを重ねて渡す */
+static void editor_key(uint32_t key)
+{
+    uint32_t mods = current_mods();
+    uint32_t out = 0;
+    switch (key) {
+    case LV_KEY_BACKSPACE: out = KEYS_BACKSPACE; break;
+    case LV_KEY_ENTER:     out = KEYS_ENTER; break;
+    case LV_KEY_ESC:       out = KEYS_ESC; break;
+    case LV_KEY_LEFT:      out = KEYS_LEFT; break;
+    case LV_KEY_RIGHT:     out = KEYS_RIGHT; break;
+    case LV_KEY_UP:        out = KEYS_UP; break;
+    case LV_KEY_DOWN:      out = KEYS_DOWN; break;
+    case LV_KEY_HOME:      out = KEYS_HOME; break;
+    case LV_KEY_END:       out = KEYS_END; break;
+    case LV_KEY_DEL:       out = KEYS_DELETE; break;
+    case LV_KEY_PREV:      out = KEYS_PGUP; break;
+    case LV_KEY_NEXT:
+        /* LVGL の Windows のドライバは、Tab と PageDown をどちらも LV_KEY_NEXT にする */
+#if defined(SKJAR_UI_WINDOWS)
+        out = vk_down(VK_NEXT) ? KEYS_PGDN : KEYS_TAB;
+#else
+        out = KEYS_TAB;
+#endif
+        break;
+    default: break;
+    }
+    if (out)
+        callback(out | mods);
+    else if (key >= 0x20 && key <= 0x7E)
+        callback((mods & KEYS_CTRL) ? (key | mods) : key);     /* Ctrl ＋ Space など */
+}
+
 /* LVGL は、キーボードのキーを「選ばれている部品」に渡す。見えない部品を 1 つ作って、それに受けさせる */
 static void key_event_cb(lv_event_t *e)
 {
     if (!enabled || !callback)
         return;
     uint32_t key = lv_event_get_key(e);
+    if (editor) {
+        editor_key(key);
+        return;
+    }
     if (key == LV_KEY_BACKSPACE)
         callback(KEYS_BACKSPACE);
     else if (key == LV_KEY_ENTER)
@@ -211,6 +331,7 @@ void keys_source_open(lv_display_t *disp, keys_cb_t cb)
     callback = cb;
 #if defined(SKJAR_UI_WINDOWS)
     lv_indev_t *indev = lv_windows_acquire_keypad_indev(disp);
+    window = lv_windows_get_display_window_handle(disp);
 #else
     (void)disp;
     lv_indev_t *indev = lv_sdl_keyboard_create();
@@ -235,6 +356,20 @@ void keys_source_enable(bool on)
 
 void keys_source_poll(void)
 {
+#if defined(SKJAR_UI_WINDOWS)
+    /* Ctrl ＋ 英字は、LVGL の Windows のドライバが捨てる（WM_CHAR の制御文字）。編集用のときは、
+     * キーの状態を見て、押した瞬間を拾う（窓が前に出ているときだけ） */
+    static bool was_down[26];
+    if (!enabled || !callback || !editor)
+        return;
+    bool active = window && GetForegroundWindow() == window && (GetAsyncKeyState(VK_CONTROL) & 0x8000);
+    for (int i = 0; i < 26; i++) {
+        bool down = active && (GetAsyncKeyState('A' + i) & 0x8000);
+        if (down && !was_down[i])
+            callback((uint32_t)('a' + i) | KEYS_CTRL | ((GetAsyncKeyState(VK_SHIFT) & 0x8000) ? KEYS_SHIFT : 0));
+        was_down[i] = down;
+    }
+#endif
 }
 
 #endif
