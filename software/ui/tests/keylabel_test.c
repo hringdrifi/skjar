@@ -39,7 +39,9 @@ int main(void)
     expect("G2", "TG2");
     expect("U0", "Keys");
     expect("U1", "Pad");
-    expect("U3", "System");
+    expect("U3", "Apps");
+    expect("U4", "System");
+    expect("U5", "Power");
     expect("U9", "USER9");
     expect("K2C/L1", "Space\nL1");      /* タップ / ホールド */
     expect("K1E/M02", "1\nShift");

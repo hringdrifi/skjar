@@ -34,7 +34,7 @@ void ui_set_touch_label(int layer, int index, const char *code);
 /* USER キー（link の user_key から）：U0〜U3 でタブを開く */
 void ui_user_key(int id, bool pressed);
 
-/* 文字や機能のキーが押された（link の activity から）：設定によって元のタブに戻る。画面を消していたら点ける */
+/* 文字や機能のキーが押された（link の activity から）：設定によって Keys タブに戻る。画面を消していたら点ける */
 void ui_activity(void);
 
 /* 画面を消しているなら、待たずにすぐ戻す（UI を終わるとき） */

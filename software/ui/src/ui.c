@@ -13,8 +13,8 @@
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
  *          終わると UI に戻る（一覧は applist.c、起動は main.c）
  *
- * タブは、上のボタンのほかに、Vial の USER0〜3 キー（Keys / Pad / Media / System）でも開ける。
- * 文字や機能のキーを押すと、設定によって元のタブに戻る（settings.h）。
+ * タブは、上のボタンのほかに、Vial の USER0〜4 キー（Keys / Pad / Media / Apps / System）でも開ける。
+ * 文字や機能のキーを押すと、設定によって Keys タブに戻る（settings.h）。
  *
  * キーの大きさ：表示領域は 219.88 mm（TOUCH-A の図面）で 1920 px、1 px = 0.1145 mm。12 キーを
  * 19.05 mm（166 px）で並べると収まらないので、160 px（18.32 mm）で均等に並べる。真ん中は物理キーの
@@ -1002,6 +1002,11 @@ static lv_obj_t *selector(lv_obj_t *parent, const lv_image_dsc_t *icon, const ch
     lv_buttonmatrix_set_one_checked(m, true);
     lv_obj_set_width(m, LV_PCT(100));
     lv_obj_set_flex_grow(m, 1);
+    /* 並びの枠は出さず、枠のぶんの余白も取らない（箱の中に、ボタンだけを並べる） */
+    lv_obj_set_style_border_width(m, 0, 0);
+    lv_obj_set_style_pad_all(m, 0, 0);
+    lv_obj_set_style_pad_row(m, 8, 0);
+    lv_obj_set_style_pad_column(m, 8, 0);
     glass_matrix(m);
     press_look(m, LV_PART_ITEMS | LV_STATE_PRESSED);
     return m;
@@ -1041,7 +1046,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
             lv_buttonmatrix_set_button_ctrl(widget_selector, (uint32_t)(i - 1), LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(widget_selector, widget_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    /* Look（見た目）と、キー入力で元のタブに戻るかは、1 つの列に上下に重ねる */
+    /* Look（見た目）と、キー入力で Keys タブに戻るかは、1 つの列に上下に重ねる */
     lv_obj_t *stack = plain_box(*panel);
     lv_obj_set_size(stack, 340, LV_PCT(100));
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
@@ -1051,14 +1056,11 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     look_selector = selector(stack, icon_palette(22), "Look", look_map, 340);
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    /* 見た目は 4 つあるので 2 段に並べる。枠の余白を詰め、下の列（1 段）より背を高くする */
-    lv_obj_set_style_pad_all(look_selector, 0, 0);
-    lv_obj_set_style_pad_row(look_selector, 8, 0);
-    lv_obj_set_style_pad_column(look_selector, 8, 0);
+    /* 見た目は 4 つあるので 2 段に並べる。下の列（1 段）より背を高くする */
     lv_obj_set_height(lv_obj_get_parent(look_selector), 0);
     lv_obj_set_flex_grow(lv_obj_get_parent(look_selector), 4);
 
-    /* 文字を打ったら元のタブに戻るか（戻らない / USER キーで開いたときだけ / いつでも） */
+    /* 文字を打ったら Keys タブに戻るか（戻らない / USER キーで開いたときだけ / いつでも） */
     static const char *return_map[] = { "Never", "By key", "Always", "" };
     return_selector = selector(stack, NULL, LV_SYMBOL_LOOP "  Back on typing", return_map, 340);
     lv_buttonmatrix_set_button_ctrl(return_selector, (uint32_t)settings()->return_mode, LV_BUTTONMATRIX_CTRL_CHECKED);
@@ -1229,8 +1231,8 @@ void ui_user_key(int id, bool pressed)
 {
     if (pressed)
         screen_key_seen();
-    /* USER0〜3 は Keys / Pad / Media / System（Apps を開く USER キーはない） */
-    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_SYSTEM };
+    /* USER0〜4 は Keys / Pad / Media / Apps / System（USER5 は電源キーで、RP2040 が自分で扱う） */
+    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM };
     if (pressed && id >= 0 && id < (int)COUNT(user_tabs))
         show_tab(user_tabs[id], true);
 }
@@ -1239,13 +1241,14 @@ void ui_activity(void)
 {
     screen_key_seen();
     widgets_key_activity();     /* Widget strip の Typing が数える */
-    /* Keys では戻らない（打っている最中なので） */
-    if (active_tab == TAB_KEYS || active_tab == return_tab)
+    /* Keys では何もしない（打っている最中なので） */
+    if (active_tab == TAB_KEYS)
         return;
     return_mode_t mode = settings()->return_mode;
     if (mode == RETURN_ALWAYS || (mode == RETURN_KEY_OPENED && opened_by_key)) {
-        int back = return_tab;
-        show_tab(back, false);
+        /* 戻る先は、いつも Keys（打ち始めたのだから。開く前に見ていたタブではない）。
+         * 戻ったあとは、USER0 をもう一度押しても、いま出てきたタブへは行かない */
+        show_tab(TAB_KEYS, false);
         return_tab = TAB_KEYS;
     }
 }
