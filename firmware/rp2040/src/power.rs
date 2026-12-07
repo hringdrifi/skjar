@@ -13,7 +13,7 @@
 //! - **シャットダウン：** CM0 に頼むときは I²C の電源キー（`KEY_POWER`）。`CM0_HALT` が High になったら
 //!   （または [`STOP_TIMEOUT`] たったら）CM0 の電源を切る。UI の Power off などで CM0 が自分で止まった
 //!   ときも、`CM0_HALT` を見て電源を切る。
-//! - **電源キー（Vial の USER4）：** CM0 が止まっているときに押すと起動する。動いているときは
+//! - **電源キー（Vial の USER5）：** CM0 が止まっているときに押すと起動する。動いているときは
 //!   [`POWER_KEY_HOLD`] 押し続けるとシャットダウンを頼む（間違えて押しても止まらないように）。
 //! - **固まった CM0 の電源の入れ直し（2.5）：** cm0_link が「UI がいなくて、カーネルも I²C を読みに
 //!   来ない」と知らせてきたとき、または電源を入れて [`BOOT_TIMEOUT`] たっても UI もカーネルも
@@ -61,7 +61,7 @@ const HEALTHY_RESET: Duration = Duration::from_secs(600);
 /// 電源キーで CM0 を止めるときに押し続ける時間
 const POWER_KEY_HOLD: Duration = Duration::from_secs(3);
 /// 電源キーにする Vial の USER キーの番号（keymap.rs）
-pub const POWER_USER_KEY: u8 = 4;
+pub const POWER_USER_KEY: u8 = 5;
 
 /// バックライトの上限（`BLMAX`）。1.5 A のときの値は仮（実測後に決める。docs/design-decisions.md の 2.4）
 const BLMAX_1A5: u8 = 160;
@@ -139,7 +139,7 @@ fn send(e: Event) {
 
 // ---- 外から呼ぶもの ----
 
-/// 電源キー（Vial の USER4）を押した・離した（cm0_link）
+/// 電源キー（Vial の USER5）を押した・離した（cm0_link）
 pub fn power_key(pressed: bool) {
     send(Event::PowerKey(pressed));
 }

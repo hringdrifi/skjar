@@ -8,7 +8,7 @@
 
 #include <stdbool.h>
 
-/* キー入力で元のタブに戻るか */
+/* キー入力で Keys タブに戻るか */
 typedef enum {
     RETURN_NEVER = 0,       /* 戻らない */
     RETURN_KEY_OPENED,      /* キー（USER キー）で開いたときだけ戻る */

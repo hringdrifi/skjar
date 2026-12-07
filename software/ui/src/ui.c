@@ -13,8 +13,8 @@
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
  *          終わると UI に戻る（一覧は applist.c、起動は main.c）
  *
- * タブは、上のボタンのほかに、Vial の USER0〜3 キー（Keys / Pad / Media / System）でも開ける。
- * 文字や機能のキーを押すと、設定によって元のタブに戻る（settings.h）。
+ * タブは、上のボタンのほかに、Vial の USER0〜4 キー（Keys / Pad / Media / Apps / System）でも開ける。
+ * 文字や機能のキーを押すと、設定によって Keys タブに戻る（settings.h）。
  *
  * キーの大きさ：表示領域は 219.88 mm（TOUCH-A の図面）で 1920 px、1 px = 0.1145 mm。12 キーを
  * 19.05 mm（166 px）で並べると収まらないので、160 px（18.32 mm）で均等に並べる。真ん中は物理キーの
@@ -1046,7 +1046,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
             lv_buttonmatrix_set_button_ctrl(widget_selector, (uint32_t)(i - 1), LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(widget_selector, widget_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    /* Look（見た目）と、キー入力で元のタブに戻るかは、1 つの列に上下に重ねる */
+    /* Look（見た目）と、キー入力で Keys タブに戻るかは、1 つの列に上下に重ねる */
     lv_obj_t *stack = plain_box(*panel);
     lv_obj_set_size(stack, 340, LV_PCT(100));
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
@@ -1231,8 +1231,8 @@ void ui_user_key(int id, bool pressed)
 {
     if (pressed)
         screen_key_seen();
-    /* USER0〜3 は Keys / Pad / Media / System（Apps を開く USER キーはない） */
-    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_SYSTEM };
+    /* USER0〜4 は Keys / Pad / Media / Apps / System（USER5 は電源キーで、RP2040 が自分で扱う） */
+    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM };
     if (pressed && id >= 0 && id < (int)COUNT(user_tabs))
         show_tab(user_tabs[id], true);
 }
@@ -1241,13 +1241,14 @@ void ui_activity(void)
 {
     screen_key_seen();
     widgets_key_activity();     /* Widget strip の Typing が数える */
-    /* Keys では戻らない（打っている最中なので） */
-    if (active_tab == TAB_KEYS || active_tab == return_tab)
+    /* Keys では何もしない（打っている最中なので） */
+    if (active_tab == TAB_KEYS)
         return;
     return_mode_t mode = settings()->return_mode;
     if (mode == RETURN_ALWAYS || (mode == RETURN_KEY_OPENED && opened_by_key)) {
-        int back = return_tab;
-        show_tab(back, false);
+        /* 戻る先は、いつも Keys（打ち始めたのだから。開く前に見ていたタブではない）。
+         * 戻ったあとは、USER0 をもう一度押しても、いま出てきたタブへは行かない */
+        show_tab(TAB_KEYS, false);
         return_tab = TAB_KEYS;
     }
 }
