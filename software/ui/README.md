@@ -10,7 +10,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | 割り付け：ヘッダー（80 px）に時計・タブのボタン・状態の札、下の面（400 px、物理キーに近い側）にタブの中身 | 実装した（[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章） |
 | タッチキー（Keys）：2 段 × 12 キー、160 px（18.32 mm）ピッチ。割り当ては RMK のキーマップの 7〜10 行目（レイヤーで変わり、Vial で変えられる） | 実装した。押した・離したを番号で送り（`TK`）、表示は RP2040 から届く割り当て（`TKL`）。マルチタッチで同時押しできる |
 | タブ：上のボタンと、Vial の USER0〜4 キーで開く。キー入力で Keys タブに戻る（戻らない / キーで開いたときだけ / いつでも。System タブで選ぶ） | 実装した |
-| Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 2 秒たつか、物理キーで文字を打つと、Keys タブに戻る | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。Stay と Return の間は、タッチキーの押し続け（リピート、長押しで別の働きをするキー）が使えない |
+| Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 1.5 秒たつか、物理キーで文字を打つと、Keys タブに戻る | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。Stay と Return の間は、タッチキーの押し続け（リピート、長押しで別の働きをするキー）が使えない |
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
 | 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
