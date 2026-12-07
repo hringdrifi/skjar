@@ -1,7 +1,7 @@
 /*
  * skjar-run：パフィンが黒い砂浜を走り、岩を跳び越え、カモメの下をくぐる横スクロールのゲーム。
  * タッチ UI（skjar-ui）とは別の実行ファイルで、コンソール（サイバーデッキモード）から起動し、画面いっぱいに出す。
- * Esc で終わり、コンソールに戻る。
+ * Esc か、左上の × のボタン（タッチ）で終わり、コンソール（タッチ UI の Apps タブから起動したときは UI）に戻る。
  *
  * コンソールでは物理キーが CM0 に届いている（HID over I²C）ので、RP2040 とのやり取り（UART）は使わない。
  * 画面は run_view.c、中身（跳ぶ、障害物、当たり）は runner.c、キーは software/common/src/keys_source.c。
@@ -10,7 +10,7 @@
  *   出ている間は起動しない（フレームバッファのロックを skjar-ui と取り合う）。
  * PC（sdl、windows）：1920 × 480 の窓を開き、窓に打ったキーで遊ぶ。
  *
- * 使い方：skjar-run [--rotate 0|90|180|270] [--fb <path>] [--vt <path>] [--zoom <percent>]
+ * 使い方：skjar-run [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]
  *                   [--config <path>] [--snapshot <bmp> [--over]] [--record <mp4> [--events <txt>]]
  *
  * --record：紹介の動画用。台本（run_record()）どおりに動かし、画面（1920 × 480）を 1 コマずつ ffmpeg に渡して
@@ -60,6 +60,7 @@
 typedef struct {
     int rotate;
     const char *fb_path;
+    const char *touch_path;     /* タッチ（× のボタン用）。NULL なら /dev/input を探す */
     const char *vt_path;        /* グラフィックモードにする仮想端末。NULL なら触らない */
     int zoom;                   /* 窓の大きさ（%）。PC の窓だけ */
     const char *config_path;    /* 最高点のファイル。NULL なら skjar-ui の設定と同じフォルダの run.conf */
@@ -86,7 +87,7 @@ static void request_quit(void)
 static void usage(const char *argv0)
 {
     fprintf(stderr,
-            "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--vt <path>] [--zoom <percent>]\n"
+            "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
             "          [--config <path>] [--snapshot <bmp> [--over]] [--record <mp4> [--events <txt>]]\n", argv0);
 }
 
@@ -103,6 +104,7 @@ static int parse_args(int argc, char **argv)
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
         if (strcmp(a, "--rotate") == 0 && v) { opt.rotate = atoi(v); i++; }
         else if (strcmp(a, "--fb") == 0 && v) { opt.fb_path = v; i++; }
+        else if (strcmp(a, "--touch") == 0 && v) { opt.touch_path = v; i++; }
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
         else if (strcmp(a, "--config") == 0 && v) { opt.config_path = v; i++; }
@@ -123,7 +125,7 @@ static int parse_args(int argc, char **argv)
     return 0;
 }
 
-/* ---- 描画先（skjar-type と同じやり方。タッチは使わない） ---- */
+/* ---- 描画先（skjar-type と同じやり方。タッチは、終わるボタンだけに使う） ---- */
 
 #if defined(SKJAR_UI_SDL)
 
@@ -136,6 +138,7 @@ static int create_display(void)
     lv_sdl_window_set_title(disp, "SKJAR Run");
     if (opt.zoom != 100)
         lv_sdl_window_set_zoom(disp, opt.zoom / 100.0f);
+    lv_sdl_mouse_create();
     return 0;
 }
 
@@ -149,6 +152,7 @@ static int create_display(void)
     lv_display_t *disp = lv_windows_create_display(L"SKJAR Run", SCREEN_W, SCREEN_H, opt.zoom, true, true);
     if (!disp)
         return -1;
+    lv_windows_acquire_pointer_indev(disp);
     return 0;
 }
 
@@ -179,6 +183,15 @@ static void restore_console(void)
         close(vt_fd);
         vt_fd = -1;
     }
+}
+
+static void touch_found(lv_indev_t *indev, lv_evdev_type_t type, void *user)
+{
+    (void)user;
+    if (type == LV_EVDEV_TYPE_ABS)
+        return;
+    /* キーボードは keys_source.c が自分で読む。マウスは使わない */
+    lv_indev_delete(indev);
 }
 
 /* skjar-ui が出ている間は起動しない（skjar-type と同じ flock） */
@@ -216,6 +229,14 @@ static int create_display(void)
         LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90, LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270,
     };
     lv_display_set_rotation(disp, rot[opt.rotate / 90]);
+
+    /* タッチの座標は、パネルの向きのまま読む。LVGL が画面の回転に合わせて回す */
+    if (opt.touch_path) {
+        if (!lv_evdev_create(LV_INDEV_TYPE_POINTER, opt.touch_path))
+            fprintf(stderr, "cannot open touch device %s\n", opt.touch_path);
+    } else if (lv_evdev_discovery_start(touch_found, NULL) != LV_RESULT_OK) {
+        fprintf(stderr, "touch device discovery failed\n");
+    }
     take_console();
     return 0;
 }

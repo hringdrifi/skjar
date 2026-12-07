@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 
+#include "applist.h"
 #include "link.h"
 
 typedef struct {
@@ -13,6 +14,13 @@ typedef struct {
     const char *background_png;     /* 背景の画像（PNG）。NULL なら描いた絵を使う（background.h） */
     const char *movie_path;         /* 隠し機能の動画（mp4 など。movie.h） */
     const char *font_path;          /* 日本語のフォント（ニュースの電光掲示板）。NULL なら探す（widgets.h） */
+    /* Apps タブ：一覧（applist.h）と、叩かれたアプリを動かす関数（UI を手放してアプリを動かし、終わったら
+     * UI を起動し直す。main.c）。apps_dir は一覧を読んだフォルダ（1 つもないときの案内に出す） */
+    const app_entry_t *apps;
+    int app_count;
+    const char *apps_dir;
+    void (*launch_app)(const app_entry_t *app);
+    bool start_in_apps;             /* Apps タブを開いて始める（アプリから戻ったとき） */
 } ui_actions_t;
 
 void ui_create(const ui_actions_t *actions);
@@ -34,7 +42,7 @@ void ui_screen_restore(void);
 
 /* 録画（recorder.c）から：台本どおりに見せる操作。ui_demo_start のあとは、指を読まない */
 void ui_demo_start(void);
-void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 System */
+void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 Apps、4 System */
 void ui_demo_touch_key(int index, bool down);   /* タッチキーを押した・離した（見た目と TK） */
 void ui_demo_look(int look);                    /* 0 Plain、1 Picture、2 Steam、3 Sport（保存しない） */
 void ui_demo_movie(void);                       /* 隠し機能の動画を始める（時計を 5 回叩いたのと同じ） */

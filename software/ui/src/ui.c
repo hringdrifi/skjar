@@ -1,7 +1,7 @@
 /*
  * タッチ UI の画面（試作）。1920 × 480 を、ヘッダー（80 px）と下の面（400 px）に分ける。
  *
- * ヘッダー：時計、タブのボタン（Keys / Pad / Media / System）、状態の札（レイヤー、物理キーの出力先、
+ * ヘッダー：時計、タブのボタン（Keys / Pad / Media / Apps / System）、状態の札（レイヤー、物理キーの出力先、
  *           電源、CPU と温度。RP2040 とつながっていないときだけ赤い札）
  * 下の面（物理キーに近い側）：開いているタブの中身
  *   Keys   2 段 × 12 キーのタッチキーを一番下に寄せる。物理キーの代わりに使う。割り当ては RMK のキーマップ
@@ -10,6 +10,8 @@
  *   Media  メディアキー（固定）と、バックライトの明るさ
  *   System 物理キーの出力先、元のタブに戻る設定、CPU のグラフとメモリ、RP2040 の UF2、電源を切る、
  *          技適の表示とライセンス（about.c）
+ *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
+ *          終わると UI に戻る（一覧は applist.c、起動は main.c）
  *
  * タブは、上のボタンのほかに、Vial の USER0〜3 キー（Keys / Pad / Media / System）でも開ける。
  * 文字や機能のキーを押すと、設定によって元のタブに戻る（settings.h）。
@@ -55,7 +57,8 @@
 
 #define COUNT(a)      (sizeof(a) / sizeof((a)[0]))
 
-enum { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_SYSTEM, TAB_COUNT };
+/* ヘッダーのボタンの並び順 */
+enum { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, TAB_COUNT };
 
 static ui_actions_t actions;
 
@@ -149,7 +152,7 @@ typedef struct {
     lv_opa_t opa;
 } glass_t;
 
-static glass_t glass_list[96];
+static glass_t glass_list[160];
 static int glass_count;
 
 static void glass(lv_obj_t *obj, lv_style_selector_t sel, lv_opa_t opa)
@@ -173,7 +176,7 @@ typedef struct {
     lv_style_selector_t sel;
 } press_t;
 
-static press_t press_list[64];
+static press_t press_list[96];
 static int press_count;
 
 static void press_look(lv_obj_t *obj, lv_style_selector_t sel)
@@ -316,6 +319,7 @@ static chip_t cpu_chip(lv_obj_t *parent)
 static void show_tab(int tab, bool by_key);
 static void release_all_keys(void);
 static lv_obj_t *pc_notice;   /* 「PC につないでください」 */
+static void pc_notice_update(void);
 static void screen_idle_check(void);
 static void screen_wake(void);
 static void screen_key_seen(void);
@@ -404,14 +408,15 @@ static void create_top(lv_obj_t *parent)
 
     /* タブのボタン */
     static const char *tab_map[] = {
-        LV_SYMBOL_KEYBOARD "  Keys", LV_SYMBOL_GPS "  Pad", LV_SYMBOL_AUDIO "  Media", LV_SYMBOL_SETTINGS "  System", "",
+        LV_SYMBOL_KEYBOARD "  Keys", LV_SYMBOL_GPS "  Pad", LV_SYMBOL_AUDIO "  Media", LV_SYMBOL_PLAY "  Apps",
+        LV_SYMBOL_SETTINGS "  System", "",
     };
     tab_bar = lv_buttonmatrix_create(top);
     lv_buttonmatrix_set_map(tab_bar, tab_map);
     lv_buttonmatrix_set_button_ctrl_all(tab_bar, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
     lv_buttonmatrix_set_one_checked(tab_bar, true);
     lv_buttonmatrix_set_button_ctrl(tab_bar, TAB_KEYS, LV_BUTTONMATRIX_CTRL_CHECKED);
-    lv_obj_set_size(tab_bar, 800, 72);
+    lv_obj_set_size(tab_bar, 900, 72);
     lv_obj_set_style_pad_all(tab_bar, 4, 0);
     lv_obj_set_style_text_font(tab_bar, &lv_font_montserrat_20, 0);
     lv_obj_add_event_cb(tab_bar, tab_bar_cb, LV_EVENT_VALUE_CHANGED, NULL);
@@ -1084,10 +1089,81 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     column_button(btns, LV_SYMBOL_FILE "  Regulatory & licenses", about_cb, LV_EVENT_CLICKED);
 }
 
+/* ---- Apps：コンソールから起動するアプリのタイル ---- */
+
+#define APP_TILE_W 300
+
+static void app_tile_cb(lv_event_t *e)
+{
+    const app_entry_t *app = lv_event_get_user_data(e);
+    if (actions.launch_app)
+        actions.launch_app(app);
+}
+
+static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
+{
+    /* タイルを横に並べる。入りきらなければ、横になぞって送る */
+    *panel = plain_box(parent);
+    lv_obj_set_size(*panel, SCREEN_W, BODY_H);
+    lv_obj_set_style_pad_all(*panel, 12, 0);
+    lv_obj_set_style_pad_column(*panel, 16, 0);
+    lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
+    lv_obj_set_scrollable(*panel, true);
+    lv_obj_set_scroll_dir(*panel, LV_DIR_HOR);
+
+    if (actions.app_count <= 0) {
+        lv_obj_set_flex_align(*panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *none = lv_label_create(*panel);
+        lv_label_set_text_fmt(none, "No apps installed\n%s", actions.apps_dir ? actions.apps_dir : "");
+        lv_obj_set_style_text_align(none, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_color(none, lv_palette_main(LV_PALETTE_GREY), 0);
+        return;
+    }
+
+    for (int i = 0; i < actions.app_count; i++) {
+        const app_entry_t *app = &actions.apps[i];
+        lv_obj_t *b = lv_button_create(*panel);
+        lv_obj_set_size(b, APP_TILE_W, LV_PCT(100));
+        lv_obj_set_style_pad_all(b, 20, 0);
+        lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(b, 12, 0);
+        lv_obj_add_event_cb(b, app_tile_cb, LV_EVENT_CLICKED, (void *)app);
+        press_look(b, LV_STATE_PRESSED);
+        glass(b, LV_PART_MAIN, 150);
+        glass(b, LV_PART_MAIN | LV_STATE_PRESSED, GLASS_SELECTED_OPA);
+
+        lv_obj_t *name = lv_label_create(b);
+        lv_label_set_text(name, app->name);
+        lv_obj_set_style_text_font(name, &lv_font_montserrat_40, 0);
+        lv_obj_t *about = lv_label_create(b);
+        lv_label_set_text(about, app->about);
+        lv_label_set_long_mode(about, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_width(about, LV_PCT(100));
+        lv_obj_set_flex_grow(about, 1);
+        lv_obj_set_style_text_font(about, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_opa(about, LV_OPA_80, 0);
+        /* 動いている間、物理キーがどこへ行くか（ふつうのアプリは CM0 が受け取るので、PC には打てない） */
+        lv_obj_t *keys = lv_label_create(b);
+        lv_label_set_text(keys, app->keys_to_pc ? LV_SYMBOL_KEYBOARD "  Keys stay on the PC"
+                                                : LV_SYMBOL_KEYBOARD "  Takes the keys");
+        lv_obj_set_style_text_font(keys, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_opa(keys, LV_OPA_70, 0);
+    }
+}
+
 /* ---- タブの切り替え ---- */
 
 static lv_obj_t *panels[TAB_COUNT];
 static int active_tab = TAB_KEYS;
+/* 「PC につないで」のお知らせ：PC がない間（pc_missing）出す。そこから Apps を開いたとき（apps_without_pc）は、
+ * Apps タブを見ている間だけ引っ込める（PC がなくても、アプリは使えるように） */
+static bool pc_missing, apps_without_pc;
+
+static void pc_notice_update(void)
+{
+    if (pc_notice)
+        lv_obj_set_hidden(pc_notice, !pc_missing || (apps_without_pc && active_tab == TAB_APPS));
+}
 static int return_tab = TAB_KEYS;   /* 戻る先 */
 static bool opened_by_key;
 /* タブを替えたら、触れている指がすべて離れるまで入力を読まない。替える前から触れていた指
@@ -1124,14 +1200,28 @@ static void show_tab(int tab, bool by_key)
     for (int i = 0; i < TAB_COUNT; i++)
         lv_obj_set_hidden(panels[i], i != tab);
     lv_buttonmatrix_set_button_ctrl(tab_bar, (uint32_t)tab, LV_BUTTONMATRIX_CTRL_CHECKED);
+    if (tab != TAB_APPS)
+        apps_without_pc = false;
+    pc_notice_update();
+}
+
+/* 「PC につないで」のお知らせの Apps：お知らせを引っ込めて、Apps タブを開く */
+static void notice_apps_cb(lv_event_t *e)
+{
+    (void)e;
+    apps_without_pc = true;
+    show_tab(TAB_APPS, false);
+    pc_notice_update();     /* もう Apps タブだったときも */
 }
 
 void ui_user_key(int id, bool pressed)
 {
     if (pressed)
         screen_key_seen();
-    if (pressed && id >= 0 && id < TAB_COUNT)
-        show_tab(id, true);
+    /* USER0〜3 は Keys / Pad / Media / System（Apps を開く USER キーはない） */
+    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_SYSTEM };
+    if (pressed && id >= 0 && id < (int)COUNT(user_tabs))
+        show_tab(user_tabs[id], true);
 }
 
 void ui_activity(void)
@@ -1376,6 +1466,7 @@ void ui_create(const ui_actions_t *a)
     create_pad_panel(body);
     create_media_panel(body, &panels[TAB_MEDIA]);
     create_system_panel(body, &panels[TAB_SYSTEM]);
+    create_apps_panel(body, &panels[TAB_APPS]);
     panels[TAB_KEYS] = keys_panel;
     panels[TAB_PAD] = pad_panel;
     for (int i = 0; i < TAB_COUNT; i++)
@@ -1395,10 +1486,14 @@ void ui_create(const ui_actions_t *a)
     lv_label_set_text(msg, LV_SYMBOL_USB "  Connect SKJAR to a PC (USB-C port A) to use it as a keyboard");
     lv_obj_set_style_text_font(msg, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(msg, lv_color_white(), 0);
+    /* Open console と、アプリが入っていれば Apps（PC がなくても、アプリは使える）を横に並べる */
     lv_obj_t *btn_row = plain_box(pc_notice);
-    lv_obj_set_size(btn_row, 520, 110);
-    lv_obj_set_flex_flow(btn_row, LV_FLEX_FLOW_COLUMN);
-    action_button(btn_row, "> _  Open console", console_cb);
+    lv_obj_set_size(btn_row, actions.app_count > 0 ? 900 : 520, 110);
+    lv_obj_set_flex_flow(btn_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(btn_row, 24, 0);
+    lv_obj_set_height(action_button(btn_row, "> _  Open console", console_cb), LV_PCT(100));
+    if (actions.app_count > 0)
+        lv_obj_set_height(action_button(btn_row, LV_SYMBOL_PLAY "  Apps", notice_apps_cb), LV_PCT(100));
     /* PC がないときも、技適の表示とライセンスを開けるように */
     lv_obj_t *about_btn = lv_button_create(pc_notice);
     lv_obj_add_event_cb(about_btn, about_cb, LV_EVENT_CLICKED, NULL);
@@ -1430,6 +1525,12 @@ void ui_create(const ui_actions_t *a)
     update_clock();
     update_sysinfo();
     lv_timer_create(tick_1s, 1000, NULL);
+
+    /* アプリから戻ったとき：Apps タブから。PC がなくても、お知らせを重ねない */
+    if (actions.start_in_apps) {
+        apps_without_pc = true;
+        show_tab(TAB_APPS, false);
+    }
 }
 
 /* 札の色を、いまの見た目で塗り直す */
@@ -1481,8 +1582,8 @@ void ui_show_link_state(const link_state_t *s)
     chip_set(&chip_pwr, pc, buf);
 
     /* PC につながっていなければ（RP2040 が USB,0 と知らせてきたら）、案内を出す */
-    if (pc_notice)
-        lv_obj_set_hidden(pc_notice, !(s->connected && s->pc_connected == 0));
+    pc_missing = s->connected && s->pc_connected == 0;
+    pc_notice_update();
 
     /* バックライトの上限 */
     backlight_set_limit(s->bl_max);

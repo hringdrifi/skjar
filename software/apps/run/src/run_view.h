@@ -9,7 +9,7 @@
 
 #include "runner.h"
 
-/* conf_path：最高点のファイル（NULL なら読み書きしない）。quit：Esc で呼ぶ */
+/* conf_path：最高点のファイル（NULL なら読み書きしない）。quit：Esc か、左上の × のボタンで呼ぶ */
 void run_view_create(lv_obj_t *screen, const char *conf_path, void (*quit)(void));
 
 /* 定期的に呼ぶ（キーを読み、時間を進め、絵を動かす）。now_ms は lv_tick_get() と同じ時計 */

@@ -8,6 +8,7 @@ endif()
 add_executable(skjar-ui
     src/main.c
     src/ui.c
+    src/applist.c
     ${SKJAR_COMMON_DIR}/src/link.c
     ${SKJAR_COMMON_DIR}/src/serial_port.c
     ${SKJAR_COMMON_DIR}/src/platform.c
@@ -62,6 +63,12 @@ if(NOT WIN32)
     target_link_libraries(trackpad-test PRIVATE m)
 endif()
 add_test(NAME trackpad COMMAND trackpad-test)
+
+add_executable(applist-test tests/applist_test.c src/applist.c)
+if(NOT MSVC)
+    target_compile_options(applist-test PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME applist COMMAND applist-test)
 
 add_executable(keylabel-test tests/keylabel_test.c src/keylabel.c)
 target_link_libraries(keylabel-test PRIVATE lvgl::lvgl)
