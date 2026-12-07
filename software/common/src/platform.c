@@ -145,6 +145,13 @@ int platform_run_wait(const char *command)
     return (int)code;
 }
 
+const char *platform_exe_path(void)
+{
+    static char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, sizeof path);
+    return n > 0 && n < sizeof path ? path : NULL;
+}
+
 const char *platform_temp_dir(void)
 {
     const char *t = getenv("TEMP");
@@ -326,6 +333,16 @@ int platform_run_wait(const char *command)
 {
     int st = system(command);
     return st == -1 ? -1 : WEXITSTATUS(st);
+}
+
+const char *platform_exe_path(void)
+{
+    static char path[1024];
+    ssize_t n = readlink("/proc/self/exe", path, sizeof path - 1);
+    if (n <= 0)
+        return NULL;
+    path[n] = '\0';
+    return path;
 }
 
 const char *platform_temp_dir(void)

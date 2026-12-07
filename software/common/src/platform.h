@@ -26,6 +26,8 @@ size_t platform_pipe_read(void *buf, size_t size);
 void platform_pipe_close(void);         /* 読むのをやめて、子を終わらせる */
 /* コマンドを動かして、終わるまで待つ。終了コードを返す（動かせなければ −1） */
 int platform_run_wait(const char *command);
+/* 動いている実行ファイルのフルパス（わからなければ NULL）。隣のファイルを探すときと、自分を起動し直すときに使う */
+const char *platform_exe_path(void);
 /* 一時ファイルを置くフォルダ（Linux はメモリの上の /dev/shm、なければ /tmp。Windows は %TEMP%） */
 const char *platform_temp_dir(void);
 

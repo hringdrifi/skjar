@@ -9,7 +9,7 @@
  *
  * 使い方：skjar-ui [--link <tty か COMn か ->] [--rotate 0|90|180|270] [--drm <path か off>] [--fb <path>]
  *                  [--touch <path>] [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <mp4>]
- *                  [--start boot|manual] [--no-poweroff]
+ *                  [--start boot|manual] [--no-poweroff] [--apps <dir>] [--app-user <name か uid>]
  *
  * キーボードモードとサイバーデッキモード：このタッチ UI を出している間がキーボードモード（物理キーは PC へ）。
  * System タブの Console で UI を閉じるとサイバーデッキモード（コンソール。物理キーは CM0 へ）。コンソールで
@@ -17,14 +17,32 @@
  * RP2040 はモードごとのキーマップに切り替える。
  *   --start boot   ：電源を入れたとき。PC につながっていなければ、UI を出さずにコンソールへ
  *   --start manual ：コンソールで skjar と打ったとき（初期値）。PC がなければ「PC につないで」を出す
+ *
+ * Apps タブ：コンソールから起動するアプリ（software/apps/）を、UI から起動する。タイルを叩くと、
+ *   1. RP2040 に BYE を送り（物理キーが CM0 に届くようになる）、画面・タッチ・UART を手放す
+ *   2. UI のプロセスは残ったまま、アプリを子プロセスで動かして、終わるのを待つ（その間も systemd の
+ *      ウォッチドッグに応える。ユニットは動いたままなので、tty1 にログインは出ない）
+ *   3. アプリが終わったら、自分自身を exec し直す（--start manual --tab apps。起動時と同じ道で UI が出る）
+ * 仮想端末はグラフィックモードのままにしておく（アプリは、ログインしていない tty1 を自分では切り替えられない）。
  */
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(SKJAR_UI_FBDEV)
+#if defined(_WIN32)
+#include <process.h>
+#include <windows.h>
+#else
 #include <errno.h>
+#include <grp.h>
+#include <pwd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
+#if defined(SKJAR_UI_FBDEV)
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <linux/kd.h>
@@ -34,11 +52,11 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
-#include <unistd.h>
 #endif
 
 #include "lvgl.h"
 
+#include "applist.h"
 #include "backlight.h"
 #if defined(SKJAR_UI_FBDEV)
 #include "display_drm.h"
@@ -65,15 +83,20 @@ typedef struct {
     const char *demo;           /* 録画の台本 */
     int boot;                   /* --start boot：電源を入れたときの起動 */
     int no_poweroff;
+    const char *apps_dir;       /* Apps タブの登録ファイルのフォルダ。NULL なら実行ファイルの近くを探す */
+    const char *app_user;       /* Apps タブから起動するアプリのユーザー（名前か uid）。NULL なら UI と同じ */
+    int start_in_apps;          /* --tab apps：Apps タブを開いて始める（アプリから戻ったとき） */
 } options_t;
 
 static volatile sig_atomic_t quit;
+static volatile sig_atomic_t stop_signal;   /* SIGINT / SIGTERM が届いた（アプリを待っている間なら、アプリも止める） */
 static bool to_console;          /* コンソールへ移るために終わる */
 static options_t opt;
 
 static void on_signal(int sig)
 {
     (void)sig;
+    stop_signal = 1;
     quit = 1;
 }
 
@@ -89,6 +112,7 @@ static void usage(const char *argv0)
             "          [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <mp4>]\n"
             "          [--font <ttf>] [--start boot|manual] [--no-poweroff]\n"
+            "          [--apps <dir>] [--app-user <name|uid>]\n"
             "          [--record <mp4> --demo <script>]\n", argv0);
 }
 
@@ -123,6 +147,9 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--demo") == 0 && v) { opt.demo = v; i++; }
         else if (strcmp(a, "--start") == 0 && v) { opt.boot = strcmp(v, "boot") == 0; i++; }
         else if (strcmp(a, "--no-poweroff") == 0) { opt.no_poweroff = 1; }
+        else if (strcmp(a, "--apps") == 0 && v) { opt.apps_dir = v; i++; }
+        else if (strcmp(a, "--app-user") == 0 && v) { opt.app_user = v; i++; }
+        else if (strcmp(a, "--tab") == 0 && v) { opt.start_in_apps = strcmp(v, "apps") == 0; i++; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -149,6 +176,241 @@ static void open_console(void)
     to_console = true;
     quit = 1;
 }
+
+/* ---- Apps タブ：一覧と起動 ---- */
+
+#if defined(_WIN32)
+#define DIR_SEP '\\'
+#else
+#define DIR_SEP '/'
+#endif
+
+static app_entry_t apps[APPLIST_MAX];
+static int app_count;
+static char apps_dir[700];
+static app_entry_t launch;       /* 叩かれたアプリ */
+static bool launching;           /* アプリを動かすために、メインループを抜ける */
+
+/* 登録ファイルを読む。フォルダは --apps か、実行ファイルの近く：インストールしたときの
+ * <prefix>/share/skjar/apps（実行ファイルは <prefix>/bin）、なければビルドのフォルダの apps */
+static void load_apps(void)
+{
+    char bin[512] = "";
+    const char *self = platform_exe_path();
+    if (self) {
+        snprintf(bin, sizeof bin, "%s", self);
+        char *sep = strrchr(bin, DIR_SEP);
+        if (sep)
+            *sep = '\0';
+    }
+    if (opt.apps_dir) {
+        snprintf(apps_dir, sizeof apps_dir, "%s", opt.apps_dir);
+        app_count = applist_load(apps_dir, bin, apps, APPLIST_MAX);
+    } else {
+        static const char *const places[] = { "%s%c..%cshare%cskjar%capps", "%s%capps" };
+        app_count = -1;
+        for (size_t i = 0; i < sizeof places / sizeof places[0] && app_count < 0; i++) {
+            snprintf(apps_dir, sizeof apps_dir, places[i], bin, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP);
+            app_count = applist_load(apps_dir, bin, apps, APPLIST_MAX);
+        }
+    }
+    if (app_count < 0) {
+        fprintf(stderr, "apps: no folder %s\n", apps_dir);
+        app_count = 0;
+    }
+    fprintf(stderr, "apps: %d in %s\n", app_count, apps_dir);
+}
+
+/* Apps タブのタイルが叩かれた：RP2040 に知らせて（UI がいなくなるので、物理キーを CM0 へ）、メインループを
+ * 抜ける。そのあと main がアプリを動かす */
+static void launch_app(const app_entry_t *app)
+{
+    if (opt.record || launching)
+        return;
+    fprintf(stderr, "apps: starting %s (%s)\n", app->name, app->path);
+    launch = *app;
+    launching = true;
+    link_send_bye();
+    quit = 1;
+}
+
+static void watchdog_ping(void);
+
+#if defined(_WIN32)
+
+/* Windows（PC で試すとき）：アプリの窓が閉じるまで待つ。端末（ログの出る先）は受け継ぐ */
+static void quote_arg(char *out, size_t size, const char *arg)
+{
+    snprintf(out, size, strchr(arg, ' ') ? "\"%s\"" : "%s", arg);
+}
+
+static void run_app(const app_entry_t *app)
+{
+    char cmd[sizeof app->exec];
+    char *args[APPLIST_MAX_ARGS];
+    char self[600];
+    snprintf(cmd, sizeof cmd, "%s", app->exec);
+    if (applist_split(cmd, args, APPLIST_MAX_ARGS) == 0)
+        return;
+    quote_arg(self, sizeof self, app->path);
+    args[0] = self;
+    intptr_t rc = _spawnv(_P_WAIT, app->path, (const char *const *)args);
+    fprintf(stderr, "apps: %s ended (%d)\n", app->name, (int)rc);
+}
+
+/* Windows には exec がないので、新しい UI を動かして、それが終わるまで待つ。返すのは、その終了コード */
+static int restart_ui(int argc, char **argv)
+{
+    static char quoted[72][600];
+    static char *args[72];
+    const char *self = platform_exe_path();
+    if (!self)
+        self = argv[0];
+    int n = 0;
+    quote_arg(quoted[n], sizeof quoted[n], self);
+    n++;
+    for (int i = 1; i < argc && n < 64; i++) {
+        if ((strcmp(argv[i], "--start") == 0 || strcmp(argv[i], "--tab") == 0) && i + 1 < argc) {
+            i++;
+            continue;
+        }
+        quote_arg(quoted[n], sizeof quoted[n], argv[i]);
+        n++;
+    }
+    static const char *const extra[] = { "--start", "manual", "--tab", "apps" };
+    for (int i = 0; i < 4; i++)
+        snprintf(quoted[n++], sizeof quoted[0], "%s", extra[i]);
+    for (int i = 0; i < n; i++)
+        args[i] = quoted[i];
+    args[n] = NULL;
+    return (int)_spawnv(_P_WAIT, self, (const char *const *)args);
+}
+
+#else
+
+/* 子プロセスや、起動し直す UI に、開いたままのファイル（画面、タッチ、UART）を渡さない */
+static void close_files(void)
+{
+    for (int fd = 3; fd < 1024; fd++)
+        close(fd);
+}
+
+/* --app-user のユーザー（名前か uid）。root で動いていて、アプリが user=root でないときだけ切り替える */
+static const struct passwd *find_app_user(const app_entry_t *app, bool *ok)
+{
+    *ok = true;
+    if (!opt.app_user || app->as_root || geteuid() != 0)
+        return NULL;
+    const struct passwd *pw = getpwnam(opt.app_user);
+    if (!pw) {
+        char *end;
+        unsigned long uid = strtoul(opt.app_user, &end, 10);
+        if (*opt.app_user && !*end)
+            pw = getpwuid((uid_t)uid);
+    }
+    *ok = pw != NULL;
+    return pw;
+}
+
+/* アプリを子プロセスで動かして、終わるまで待つ。待つ間も、systemd のウォッチドッグに応える */
+static void run_app(const app_entry_t *app)
+{
+    char cmd[sizeof app->exec];
+    char *args[APPLIST_MAX_ARGS];
+    snprintf(cmd, sizeof cmd, "%s", app->exec);
+    if (applist_split(cmd, args, APPLIST_MAX_ARGS) == 0)
+        return;
+    args[0] = (char *)app->path;
+
+    bool ok;
+    const struct passwd *pw = find_app_user(app, &ok);
+    if (!ok) {
+        /* root のまま動かすことはしない（設定や記録が、思っていないユーザーのものになる） */
+        fprintf(stderr, "apps: no user \"%s\" (--app-user), not starting %s\n", opt.app_user, app->name);
+        return;
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        fprintf(stderr, "apps: fork failed: %s\n", strerror(errno));
+        return;
+    }
+    if (pid == 0) {
+        signal(SIGINT, SIG_DFL);
+        signal(SIGTERM, SIG_DFL);
+        if (pw) {
+            if (initgroups(pw->pw_name, pw->pw_gid) != 0 || setgid(pw->pw_gid) != 0 || setuid(pw->pw_uid) != 0) {
+                fprintf(stderr, "apps: cannot switch to %s: %s\n", pw->pw_name, strerror(errno));
+                _exit(126);
+            }
+            setenv("HOME", pw->pw_dir, 1);
+            setenv("USER", pw->pw_name, 1);
+            setenv("LOGNAME", pw->pw_name, 1);
+            if (chdir(pw->pw_dir) != 0 && chdir("/") != 0)
+                _exit(126);
+        } else if (!getenv("HOME")) {
+            /* systemd のサービスには HOME が無い。シェルのスクリプト（skjar-doom）が設定の場所を決められるように */
+            const struct passwd *me = getpwuid(getuid());
+            if (me)
+                setenv("HOME", me->pw_dir, 1);
+        }
+        /* ウォッチドッグの相手は UI だけ */
+        unsetenv("NOTIFY_SOCKET");
+        unsetenv("WATCHDOG_USEC");
+        unsetenv("WATCHDOG_PID");
+        close_files();
+        execv(app->path, args);
+        fprintf(stderr, "apps: cannot run %s: %s\n", app->path, strerror(errno));
+        _exit(127);
+    }
+
+    int status = 0;
+    bool told = false;
+    for (;;) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid || (r < 0 && errno != EINTR))
+            break;
+        if (stop_signal && !told) {     /* UI を止められた（systemctl stop など）：アプリも止める */
+            kill(pid, SIGTERM);
+            told = true;
+        }
+        watchdog_ping();
+        platform_sleep_ms(100);
+    }
+    if (WIFSIGNALED(status))
+        fprintf(stderr, "apps: %s was stopped by signal %d\n", app->name, WTERMSIG(status));
+    else
+        fprintf(stderr, "apps: %s ended (%d)\n", app->name, WEXITSTATUS(status));
+}
+
+/* 自分自身を起動し直す（同じプロセスのまま。systemd から見ると、UI は動き続けている）。
+ * 起動のしかたは manual にする（boot のままだと、PC がないときにコンソールへ抜けてしまう）。
+ * 戻ってくるのは、起動し直せなかったときだけ */
+static int restart_ui(int argc, char **argv)
+{
+    static char *args[72];
+    int n = 0;
+    args[n++] = argv[0];
+    for (int i = 1; i < argc && n < 64; i++) {
+        if ((strcmp(argv[i], "--start") == 0 || strcmp(argv[i], "--tab") == 0) && i + 1 < argc) {
+            i++;
+            continue;
+        }
+        args[n++] = argv[i];
+    }
+    args[n++] = "--start";
+    args[n++] = "manual";
+    args[n++] = "--tab";
+    args[n++] = "apps";
+    args[n] = NULL;
+    const char *self = platform_exe_path();
+    close_files();
+    execv(self ? self : argv[0], args);
+    fprintf(stderr, "apps: cannot restart the UI (%s): %s\n", self ? self : argv[0], strerror(errno));
+    return 1;
+}
+
+#endif
 
 /* --start boot：電源を入れたとき。RP2040 から PC につながっているかが届くのを 3 秒まで待ち、
  * つながっていれば UI のまま（キーボードモード）、そうでなければコンソールへ */
@@ -240,6 +502,7 @@ static int create_display(void)
 static void restore_console(void) {}
 static void watchdog_ping(void) {}
 static void screen_power(bool on) { (void)on; }    /* 窓は、UI が黒い面で覆うだけ */
+static void release_display(void) { lv_deinit(); } /* アプリを動かす前に、窓を閉じる */
 
 #elif defined(SKJAR_UI_WINDOWS)
 
@@ -257,6 +520,14 @@ static int create_display(void)
 static void restore_console(void) {}
 static void watchdog_ping(void) {}
 static void screen_power(bool on) { (void)on; }    /* 窓は、UI が黒い面で覆うだけ */
+/* アプリを動かす前に、窓を閉じる（閉じるボタンと同じ。ドライバが表示を片付ける） */
+static void release_display(void)
+{
+    lv_display_t *disp = lv_display_get_default();
+    HWND window = disp ? lv_windows_get_display_window_handle(disp) : NULL;
+    if (window)
+        SendMessageW(window, WM_CLOSE, 0, 0);
+}
 
 #else /* fbdev */
 
@@ -354,6 +625,8 @@ static void touch_found(lv_indev_t *indev, lv_evdev_type_t type, void *user)
 /* 同じフレームバッファに UI を 2 つ描かせない。2 つ動くと（たとえば回転ありと --rotate 0）、
  * Look の切り替えなどで描き直したほうが勝ち、画面の向きが戻ったように見える。フレームバッファの
  * ファイルに flock を掛け、掛けられなければ終わる。fd は終わるまで開いたまま（閉じると外れる） */
+static int fb_lock_fd = -1;
+
 static bool lock_framebuffer(void)
 {
     int fd = open(opt.fb_path, O_RDONLY | O_CLOEXEC);
@@ -370,8 +643,19 @@ static bool lock_framebuffer(void)
         /* ほかの理由で掛けられない（flock が使えないなど）：止めずに、ロックなしで続ける */
         fprintf(stderr, "cannot lock %s (%s), starting anyway\n", opt.fb_path, strerror(errno));
         close(fd);
+        return true;
     }
+    fb_lock_fd = fd;
     return true;
+}
+
+/* アプリを動かす前に、画面を手放す：アプリも同じロックを取りにくるので外す。DRM は main が先に閉じている。
+ * 仮想端末はグラフィックモードのまま（戻すと、アプリが描くまでコンソールの文字が出る） */
+static void release_display(void)
+{
+    if (fb_lock_fd >= 0)
+        close(fb_lock_fd);
+    fb_lock_fd = -1;
 }
 
 static int create_display(void)
@@ -436,6 +720,7 @@ int main(int argc, char **argv)
     backlight_open();
 
     settings_load(opt.config_path);
+    load_apps();
 
     const link_callbacks_t cb = {
         .changed = link_changed,
@@ -466,6 +751,11 @@ int main(int argc, char **argv)
         .font_path = opt.font,
         .open_console = open_console,
         .screen_power = screen_power,
+        .apps = apps,
+        .app_count = app_count,
+        .apps_dir = apps_dir,
+        .launch_app = launch_app,
+        .start_in_apps = opt.start_in_apps,
     };
     /* 録画：時計を録画の時計にしてから画面を作る（タイマーや動きが、録画の時計で進むように） */
     if (opt.record && (!opt.demo || !recorder_open(opt.demo, opt.record, 30))) {
@@ -502,6 +792,16 @@ int main(int argc, char **argv)
 #if defined(SKJAR_UI_FBDEV)
     display_drm_close();    /* 先に画面をコンソールに返す（そのあとで文字のモードに戻すと、コンソールが描き直す） */
 #endif
+    /* Apps タブ：アプリを動かして、終わったら UI を起動し直す。止められたとき（SIGTERM）は、起動し直さない */
+    if (launching && !stop_signal) {
+        release_display();
+        run_app(&launch);
+        if (!stop_signal) {
+            int rc = restart_ui(argc, argv);    /* 実機では、起動し直せなかったときだけ戻る */
+            restore_console();
+            return rc;
+        }
+    }
     restore_console();
     return 0;
 }

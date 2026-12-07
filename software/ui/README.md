@@ -18,6 +18,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
 | サイバーデッキモードへ（System の Open console で UI を閉じる。コンソールで `skjar` と打つと戻る）、CPU のグラフ、RP2040 の UF2、電源を切る（System） | 実装した。UF2 と電源は長押し |
+| アプリの起動（Apps）：コンソールから起動するアプリ（[apps/](../apps/)）のタイルを叩くと、UI を手放してそのアプリを動かし、終わると UI に戻る。「PC につないで」のお知らせからも開ける | 実装した（下の「Apps タブ」）。Windows の窓で、タイルを叩く → UI の窓が閉じてアプリが出る → アプリを閉じる → UI が Apps タブで出直す、を確かめた（2026-12-07）。実機（Linux）の側はコンパイルまでで、動かしていない |
 | 技適の表示とライセンス（System の「Regulatory & licenses」と、「PC につないで」のお知らせのボタン）：内蔵の CM0 の技適マーク・記号 R・番号（電磁的表示）と、ライセンス・出典の一覧と原文。天気のウィジェットに Open-Meteo の出典 | 実装した（[src/about.c](src/about.c)。[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章）。Windows の窓で、開く・閉じる・項目を選ぶを確かめた。技適は CM0 の個体の表示とアンテナを現物で確かめた（2026-12-03）ので、「PROVISIONAL」は出さない |
 | PC につないでいないとき（RP2040 から `USB,0`）に「Connect SKJAR to a PC」と Open console のボタンを重ねて出す。`--start boot` では、PC がなければ UI を出さずにコンソールへ | 実装した。標準入力の `USB,0` / `USB,1` で確かめた |
 | RP2040 との UART（[docs/protocol.md](../../docs/protocol.md) の 1 章。形式は案） | 実装した。RP2040 側も [firmware/rp2040/](../../firmware/rp2040/) にある |
@@ -49,6 +50,8 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [tests/link_test.c](tests/link_test.c) | UART の行の組み立てと読み取りのテスト |
 | [tests/trackpad_test.c](tests/trackpad_test.c) | トラックパッドの判定のテスト |
 | [tests/keylabel_test.c](tests/keylabel_test.c) | キーの表示のテスト |
+| [src/applist.c](src/applist.c) | Apps タブの一覧：アプリごとの登録ファイル（`<名前>.app`）を読み、実行ファイルを探す。起動と、UI への戻りは [src/main.c](src/main.c) |
+| [tests/applist_test.c](tests/applist_test.c) | 登録ファイルの読み取りのテスト |
 | [tools/fake_rp2040.py](tools/fake_rp2040.py) | RP2040 の代わりに UART のやり取りをする道具（Linux 用） |
 | [tools/fetch_news.py](tools/fetch_news.py) | ニュースの見出しを RSS / Atom から取ってきて `news.txt` にする（Python の標準ライブラリだけ） |
 | [tools/make_demo.py](tools/make_demo.py) と [tools/demo/](tools/demo/) | デモ動画を撮る（台本、見本の設定・ニュース・天気） |
@@ -101,7 +104,7 @@ build-windows\skjar-ui.exe
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：
   - `LAYER,1` / `LAYER,2` / `LAYER,0`：レイヤーを切り替えたことにする（タッチキーの表示が変わる）
-  - `USER,1,1`：USER1 キー（Pad を開く）を押したことにする。`USER,0,1` は Keys、`USER,2,1` は Media、`USER,3,1` は System
+  - `USER,1,1`：USER1 キー（Pad を開く）を押したことにする。`USER,0,1` は Keys、`USER,2,1` は Media、`USER,3,1` は System（Apps を開く USER キーはない）
   - `ACT`：文字のキーを押したことにする（設定によって元のタブに戻る）
   - `USB,0`：PC が外れたことにする（「PC につないで」が出る）。`USB,1` で消える
   - `PWR,B,1.5A`、`BLMAX,100`、`OUT,PC` なども同じように打てる
@@ -141,6 +144,19 @@ Keys タブの、ヘッダーとタッチキーの間の帯（1920 × 80 px）�
 ```bat
 python tools/fetch_news.py
 ```
+
+## Apps タブ
+
+コンソールから起動するアプリ（[apps/](../apps/)。打鍵練習、エージェント、ランナー、猫、Doom）を、タッチ UI から起動する。ヘッダーの Apps を開き、タイルを叩く。タイルが画面に入りきらなければ、横になぞって送る。
+
+- **一覧：** アプリごとの登録ファイル（`apps/<名前>/<名前>.app`。項目は [src/applist.h](src/applist.h)）を、1 つのフォルダから読む。インストールしたときは `/usr/local/share/skjar/apps/`、ビルドのフォルダから動かすときは実行ファイルの隣の `apps/`（`--apps` で変えられる）。**実行ファイルが入っていないアプリは出さない**（Doom は、[apps/doom/](../apps/doom/) の `build.sh install` で入れると出る）。起動時のログに `apps: 5 in …` と、出さなかったアプリが出る。
+- **起動：** タイルを叩くと、UI は RP2040 に `BYE` を送り（物理キーが CM0 に届くようになる）、画面・タッチ・UART を手放して、アプリを動かす。UI のプロセスは残ったまま、アプリが終わるのを待つ（systemd のウォッチドッグには応え続ける。tty1 にログインは出ない）。
+- **戻る：** アプリを終わる（Esc など）と、UI が自分自身を起動し直し、Apps タブで出る（起動と同じ約 1 秒）。ポモドーロの残り時間などの、保存していない状態は消える。
+- **キーの行き先：** タイルの下に出す。「Takes the keys」のアプリが動いている間は、物理キーは CM0 が受け取り、PC には打てない。「Keys stay on the PC」（`keys=pc`。猫）は、動いている間もキーを PC に送る。
+- **PC がなくても使える：** 「PC につないで」のお知らせの Apps を叩くと、お知らせが引っ込んで Apps タブが出る（ほかのタブに替えると、お知らせが戻る）。
+- **動かすユーザー：** UI は root で動いているので、`--app-user` のユーザーに切り替えてからアプリを動かす（設定や記録が、コンソールから起動したときと同じ `~/.config/skjar/` に入るように）。[skjar-ui@.service](../os/systemd/skjar-ui@.service) には `--app-user 1000`（Raspberry Pi OS の最初のユーザー）と書いてある。違うユーザーなら書き換える。そのユーザーが見つからなければ、起動しない。登録ファイルに `user=root` とあるアプリ（Doom）は、root のまま動かす。
+- そのユーザーは、アプリが使うものを開けること：画面（`video`）、キー（`input`）、音（`audio`）、UART（`dialout`。猫だけ）。Raspberry Pi OS の最初のユーザーは、どのグループにも入っている。
+- Windows と SDL の窓でも同じ流れ（UI の窓が閉じ、アプリの窓が出て、閉じると UI の窓が出直す）。Windows には `exec` がないので、新しい UI を別のプロセスで動かして、元のプロセスはそれを待つ。
 
 ## デモ動画
 
@@ -196,6 +212,8 @@ py tools\make_demo.py
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |
 | `--no-poweroff` | SDL と Windows では常に有効 | 電源を切る要求を受けても、表示だけにする |
+| `--apps <dir>` | 実行ファイルの隣の `../share/skjar/apps`、なければ `apps` | Apps タブの登録ファイルのフォルダ |
+| `--app-user <名前か uid>` | なし（UI と同じユーザー） | Apps タブから起動するアプリを動かすユーザー（UI が root のときだけ切り替える）。ユニットに書く（下の「Apps タブ」） |
 
 ## 実機で確かめること
 
@@ -205,6 +223,7 @@ py tools\make_demo.py
 - 動画（隠し機能）や電光掲示板で、絵が途中で切れて見えないか（ティアリング）。起動のログに `drm: /dev/dri/card… page flipping` と出ていれば、ページフリップで描いている。`--drm off` と見比べる
 - 無操作で画面を消したあと、戻るか（DRM の DPMS（`--drm off` のときは FBIOBLANK）、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
+- Apps タブ：タイルを叩いてアプリが出るか、終わると UI に戻るか（DRM を手放したあと、アプリがフレームバッファに描けるか。Doom は KMSDRM で出るか）。アプリが `--app-user` のユーザーで画面・キー・音を開けるか。アプリが出るまでと、UI に戻るまでに、コンソールの文字が見えないか。待っている間に systemd のウォッチドッグで止められないか。`skjar-neko` が UART を開けるか（UI が手放した直後）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか
 - トラックパッドの速さ・加速・スクロールの量（`trackpad.c` の先頭の定数）
 - 背景の画像（Look が Picture）のときの描き換えの速さ。キーを押すたびに、背景ごと重ねて描き直す（画面を回して描くので、Plain より重い）

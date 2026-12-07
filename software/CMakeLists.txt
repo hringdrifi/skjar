@@ -64,3 +64,13 @@ foreach(app_list ${skjar_app_lists})
     get_filename_component(app_dir ${app_list} DIRECTORY)
     add_subdirectory(${app_dir})
 endforeach()
+
+# Apps タブの登録ファイル（apps/<名前>/<名前>.app。項目は ui/src/applist.h）：1 つのフォルダに集める。
+# ビルドのフォルダでは apps/、インストールでは share/skjar/apps/（skjar-ui がこの順で探す）。
+# CMakeLists.txt のない apps/doom/ のものも入れる（skjar-doom が入っていなければ、タブに出ないだけ）
+file(GLOB skjar_app_files CONFIGURE_DEPENDS apps/*/*.app)
+foreach(app_file ${skjar_app_files})
+    get_filename_component(app_file_name ${app_file} NAME)
+    configure_file(${app_file} ${CMAKE_BINARY_DIR}/apps/${app_file_name} COPYONLY)
+endforeach()
+install(FILES ${skjar_app_files} DESTINATION share/skjar/apps)
