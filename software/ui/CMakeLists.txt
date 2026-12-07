@@ -17,6 +17,7 @@ add_executable(skjar-ui
     src/keylabel.c
     src/icons.c
     src/background.c
+    src/skin.c
     src/movie.c
     ${SKJAR_COMMON_DIR}/src/settings.c
     src/sysinfo.c

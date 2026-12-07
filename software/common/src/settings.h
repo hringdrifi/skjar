@@ -15,10 +15,13 @@ typedef enum {
     RETURN_ALWAYS,          /* いつでも戻る */
 } return_mode_t;
 
-/* 画面の見た目（試し） */
+/* 画面の見た目（System タブの Look） */
 typedef enum {
     LOOK_PLAIN = 0,         /* 背景なし、ボタンは不透明 */
-    LOOK_PICTURE,           /* 背景の画像（background.h）と、半透明のボタン */
+    LOOK_GLASS,           /* 背景の画像（background.h）と、半透明のボタン */
+    LOOK_STEAM,             /* スチームパンク風：真鍮と銅のボタン、歯車の背景（ui の skin.h） */
+    LOOK_SPORT,             /* スポーツカーの内装風：黒地に白と赤、カーボン織りの背景（ui の skin.h） */
+    LOOK_COUNT
 } look_t;
 
 /* ウィジェット（widgets.h の widget_id_t の順。0 の None はいつも出す） */

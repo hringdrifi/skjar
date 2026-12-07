@@ -44,7 +44,7 @@ void ui_screen_restore(void);
 void ui_demo_start(void);
 void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 Apps、4 System */
 void ui_demo_touch_key(int index, bool down);   /* タッチキーを押した・離した（見た目と TK） */
-void ui_demo_look(int look);                    /* 0 Plain、1 Picture（保存しない） */
+void ui_demo_look(int look);                    /* 0 Plain、1 Glass、2 Steam、3 Sport（保存しない） */
 void ui_demo_movie(void);                       /* 隠し機能の動画を始める（時計を 5 回叩いたのと同じ） */
 
 #endif /* SKJAR_UI_H */
