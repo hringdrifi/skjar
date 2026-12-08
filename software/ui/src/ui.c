@@ -935,6 +935,43 @@ static enum { KEY_NONE, KEY_TYPED, KEY_ENTER } key_heard;
  * 音の種類の名前を出す */
 static const char *key_sound_map[2];
 
+/* Enter bell：Enter のときにベルを鳴らすか、ほかのキーと同じ音にするか。Key sound が切の間は、押せない */
+static const char *enter_bell_map[2];
+static lv_obj_t *enter_bell_button;
+
+static void enter_bell_show(void)
+{
+    lv_obj_t *eb = enter_bell_button;
+    if (!eb)
+        return;
+    bool on = settings()->enter_bell;
+    enter_bell_map[0] = on ? LV_SYMBOL_BELL "  Enter bell" : LV_SYMBOL_BELL "  Bell off";
+    enter_bell_map[1] = "";
+    lv_buttonmatrix_set_map(eb, enter_bell_map);
+    lv_buttonmatrix_set_button_ctrl_all(eb, LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+    if (!settings()->key_sound)
+        lv_buttonmatrix_set_button_ctrl(eb, 0, LV_BUTTONMATRIX_CTRL_DISABLED);
+    else if (on)
+        lv_buttonmatrix_set_button_ctrl(eb, 0, LV_BUTTONMATRIX_CTRL_CHECKED);
+}
+
+static void enter_bell_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!settings()->key_sound)
+        return;
+    settings()->enter_bell = !settings()->enter_bell;
+    settings_save();
+    enter_bell_show();
+    fprintf(stderr, "enter bell: %d\n", settings()->enter_bell);
+    if (!demo_mode) {       /* Enter で鳴る音を、1 回鳴らして聞かせる（録画の間は鳴らさない） */
+        if (settings()->enter_bell)
+            keysound_enter();
+        else
+            keysound_key();
+    }
+}
+
 static void key_sound_show(lv_obj_t *ks)
 {
     static const char *const names[] = { "Key sound off", "Clack", "Thock", "Snap" };
@@ -950,6 +987,7 @@ static void key_sound_show(lv_obj_t *ks)
         lv_buttonmatrix_set_button_ctrl(ks, 0, LV_BUTTONMATRIX_CTRL_CHECKED);
         keysound_set_style(k - 1);
     }
+    enter_bell_show();
 }
 
 static void key_sound_cb(lv_event_t *e)
@@ -1115,6 +1153,14 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_add_event_cb(ks, key_sound_cb, LV_EVENT_VALUE_CHANGED, NULL);
     glass_matrix(ks);
     press_look(ks, LV_PART_ITEMS | LV_STATE_PRESSED);
+    /* Enter でベルを鳴らすか（Key sound の右） */
+    lv_obj_t *eb = enter_bell_button = lv_buttonmatrix_create(src);
+    enter_bell_show();
+    lv_obj_set_size(eb, 230, LV_PCT(100));
+    lv_obj_set_style_pad_all(eb, 0, 0);
+    lv_obj_add_event_cb(eb, enter_bell_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    glass_matrix(eb);
+    press_look(eb, LV_PART_ITEMS | LV_STATE_PRESSED);
     keysound_init();
 
     music_init(settings_music_dir(), settings()->music_mixer, settings()->music_volume);
@@ -1612,7 +1658,7 @@ void ui_keys_done(void)
 {
     /* 録画の間と、隠し機能の動画の間（動画の音がある）は鳴らさない */
     if (key_heard != KEY_NONE && settings()->key_sound && !demo_mode && !movie_playing()) {
-        if (key_heard == KEY_ENTER)
+        if (key_heard == KEY_ENTER && settings()->enter_bell)
             keysound_enter();
         else
             keysound_key();

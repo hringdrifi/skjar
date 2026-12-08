@@ -14,7 +14,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
 | CM0 で音楽を鳴らす（Media タブの「PC / SKJAR」。初期値は PC）：SKJAR にすると、同じボタン（前・再生 / 一時停止・停止・次・消音・音量）が、SD カードのフォルダ（`~/Music`）の曲を操作する。ほかのタブで打っている間も鳴り続ける | 実装した（[src/music.c](src/music.c)、[src/music_player.c](src/music_player.c)。下の「CM0 で音楽を鳴らす」）。曲の並びと状態はテスト（`music-test`）で、Windows では ffplay で、再生・一時停止・次の曲・曲が終わると次へ・停止と、画面の表示（録画。台本の `media`）を確かめた（2026-12-07）。実機の側（ffmpeg → aplay、amixer の音量）は aarch64 向けのコンパイルまでで、動かしていない |
-| キーの音（Media タブの「Key sound」。押すたびに 切 → Clack → Thock → Snap。初期値は切、`ui.conf` の `key_sound=clack` など）：キーを打つと、CM0 がタイプライターのような音を鳴らす。Enter はベルが付く | 実装した（[src/keysound.c](src/keysound.c)。下の「キーの音」）。音を作るところはテスト（`keysound-test`）で、ボタンと、画面のキーを押して鳴るところは Windows で確かめた（2026-12-08）。実機では動かして確かめていない（aarch64 向けのコンパイルまで） |
+| キーの音（Media タブの「Key sound」。押すたびに 切 → Clack → Thock → Snap。初期値は切、`ui.conf` の `key_sound=clack` など）：キーを打つと、CM0 がタイプライターのような音を鳴らす。Enter はベルが付く（隣の「Enter bell」で、ほかのキーと同じ音にもできる。`enter_bell=off`） | 実装した（[src/keysound.c](src/keysound.c)。下の「キーの音」）。音を作るところはテスト（`keysound-test`）で、ボタンと、画面のキーを押して鳴るところは Windows で確かめた（2026-12-08）。実機では動かして確かめていない（aarch64 向けのコンパイルまで） |
 | 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Glass を選ぶ（`ui.conf` の `look=glass`。前の名前の `look=picture` も読む） | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[src/skin.c](src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [src/background.c](src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
@@ -204,6 +204,8 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 
 Media タブの上の行の右端の「Key sound」を押すと、キーを打つたびに、CM0 がタイプライターのような音を鳴らす。ボタンは押すたびに 切 → Clack → Thock → Snap → 切 と回り、選んだ音を 1 回鳴らして、名前をボタンに出す（切のときの表示は「Key sound off」）（`ui.conf` の `key_sound=off` / `clack` / `thock` / `snap`。初期値は切）。
 
+その右の「Enter bell」は、Enter のときにベルを鳴らすかを選ぶ。押すたびに入・切が替わり、Enter で鳴る音を 1 回鳴らす。切（表示は「Bell off」）にすると、Enter もほかのキーと同じ音になる（`ui.conf` の `enter_bell=on` / `off`。初期値は入）。Key sound が切の間は、押せない。録画（`--record`）で 3 通りの表示（Key sound 切、ベル入、ベル切）を確かめた（2026-12-08）。押して切り替えるところは、動かして確かめていない。
+
 | 音 | 聞こえ方 |
 |---|---|
 | Clack | 中くらい。標準的な打鍵 |
@@ -211,7 +213,7 @@ Media タブの上の行の右端の「Key sound」を押すと、キーを打�
 | Snap | 高くて乾いた短い音。軽い携帯型 |
 
 - **鳴るキー：** RP2040 が `ACT` で知らせるキー（文字や機能のキー。物理キーもタッチキーも）。修飾キー、レイヤーキー、USER キー、メディアキー、マウスキーでは鳴らない。押したときに 1 回で、押し続けても繰り返さない。
-- **音：** ふつうのキーは、活字が紙を打つ音（選んだ音ごとに、少しずつ違う 4 種類から、前と違うものを選ぶ）。Enter は、キーの音に続けてベルが鳴る。どのキーかは RP2040 が知らせない（Enter だけ `ACT,E`）ので、スペースや Backspace の音は分けていない。
+- **音：** ふつうのキーは、活字が紙を打つ音（選んだ音ごとに、少しずつ違う 4 種類から、前と違うものを選ぶ）。Enter は、キーの音に続けてベルが鳴る（Enter bell を切にすると、ふつうのキーと同じ音）。どのキーかは RP2040 が知らせない（Enter だけ `ACT,E`）ので、スペースや Backspace の音は分けていない。
 - **音の作り方：** 録音は使わず、起動時に計算で作る（雑音を 3 つの帯域で切り出した短い破裂と、低い胴鳴り。澄んだ高い音を重ねると空き缶を叩いたように聞こえたので、キーの音には使っていない。ベルは 2093 Hz と、その整数倍でない上の音）。48 kHz・モノラルの .wav を一時フォルダ（実機は `/dev/shm`）に書き、UI を閉じるときに消す。
 - **音量：** Media タブの音量（スライダー）。音楽と同じ ALSA のコントロールなので、音楽を鳴らしながら打つと、同じ音量で重なる。
 - **鳴らし方：** 1 回ごとに `aplay` を動かす（前の音と重なって鳴る。同時に 8 つまで）。Windows は PlaySound で、前の音は止まる。
@@ -253,7 +255,7 @@ Media タブの上の行の右端の「Key sound」を押すと、キーを打�
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
 | `--background <png>` | 起動時に描くオーロラ風の絵 | 背景の画像（Look が Glass のとき）。1920 × 480 だと描き換えが軽い。ほかの大きさは画面を覆うように拡大・縮小する |
 | `--movie <mp4>` | 設定のフォルダの `movie.mp4` | 隠し機能の動画 |
-| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける、Media タブの相手 `media_source`、音楽の `music_dir` / `music_mixer` / `music_volume`、キーの音 `key_sound=clack` など）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
+| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける、Media タブの相手 `media_source`、音楽の `music_dir` / `music_mixer` / `music_volume`、キーの音 `key_sound=clack` と `enter_bell=off` など）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
 | `--font <ttf>` | 決まった場所を探す（上の「Widget strip」） | ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC。TTC は 1 つ目の書体） |
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |

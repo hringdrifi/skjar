@@ -17,7 +17,7 @@
 #endif
 
 static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN, .screen_off_s = 15 * 60,
-                              .music_mixer = "DAC", .music_volume = 60 };
+                              .music_mixer = "DAC", .music_volume = 60, .enter_bell = true };
 static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ */
 static char dir_path[512];
 
@@ -130,6 +130,8 @@ void settings_load(const char *path)
             for (int i = 0; i < 4; i++)
                 if (strcmp(val, key_sound_names[i]) == 0)
                     current.key_sound = i;
+        } else if (strcmp(key, "enter_bell") == 0) {
+            current.enter_bell = strcmp(val, "off") != 0;
         } else if (strcmp(key, "music_volume") == 0) {
             char *end;
             long v = strtol(val, &end, 10);
@@ -197,6 +199,7 @@ void settings_save(void)
     fprintf(f, "music_mixer=%s\n", current.music_mixer);
     fprintf(f, "music_volume=%d\n", current.music_volume);
     fprintf(f, "key_sound=%s\n", key_sound_names[current.key_sound]);
+    fprintf(f, "enter_bell=%s\n", current.enter_bell ? "on" : "off");
     fclose(f);
 }
 
