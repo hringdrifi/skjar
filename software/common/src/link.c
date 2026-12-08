@@ -285,6 +285,11 @@ static void poll_stdin(uint32_t now_ms)
     }
 }
 
+bool link_is_dry_run(void)
+{
+    return dry_run;
+}
+
 bool link_inject(const char *in, uint32_t now_ms)
 {
     char line[LINE_MAX_LEN + 2];

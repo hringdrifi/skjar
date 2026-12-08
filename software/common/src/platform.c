@@ -24,6 +24,11 @@ void platform_audio_stop(void)
     PlaySoundA(NULL, NULL, 0);
 }
 
+void platform_audio_click(const char *wav_path)
+{
+    PlaySoundA(wav_path, NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+}
+
 uint32_t platform_now_ms(void)
 {
     return (uint32_t)GetTickCount64();
@@ -233,6 +238,29 @@ void platform_audio_stop(void)
         waitpid(audio_pid, NULL, 0);
         audio_pid = -1;
     }
+}
+
+/* キーの音：1 回ごとに aplay を動かす。終わった子は、次に鳴らすときに片付ける */
+#define CLICK_SLOTS 8
+static pid_t click_pids[CLICK_SLOTS];
+
+void platform_audio_click(const char *wav_path)
+{
+    int slot = -1;
+    for (int i = 0; i < CLICK_SLOTS; i++) {
+        if (click_pids[i] > 0 && waitpid(click_pids[i], NULL, WNOHANG) != 0)
+            click_pids[i] = 0;
+        if (click_pids[i] <= 0 && slot < 0)
+            slot = i;
+    }
+    if (slot < 0)
+        return;     /* 鳴っている音が多すぎる。この 1 回は鳴らさない */
+    pid_t pid = fork();
+    if (pid == 0) {
+        execlp("aplay", "aplay", "-q", wav_path, (char *)NULL);
+        _exit(127);
+    }
+    click_pids[slot] = pid > 0 ? pid : 0;
 }
 
 uint32_t platform_now_ms(void)

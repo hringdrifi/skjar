@@ -14,6 +14,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
 | CM0 で音楽を鳴らす（Media タブの「PC / SKJAR」。初期値は PC）：SKJAR にすると、同じボタン（前・再生 / 一時停止・停止・次・消音・音量）が、SD カードのフォルダ（`~/Music`）の曲を操作する。ほかのタブで打っている間も鳴り続ける | 実装した（[src/music.c](src/music.c)、[src/music_player.c](src/music_player.c)。下の「CM0 で音楽を鳴らす」）。曲の並びと状態はテスト（`music-test`）で、Windows では ffplay で、再生・一時停止・次の曲・曲が終わると次へ・停止と、画面の表示（録画。台本の `media`）を確かめた（2026-12-07）。実機の側（ffmpeg → aplay、amixer の音量）は aarch64 向けのコンパイルまでで、動かしていない |
+| キーの音（Media タブの「Key sound」。押すたびに 切 → Clack → Thock → Snap。初期値は切、`ui.conf` の `key_sound=clack` など）：キーを打つと、CM0 がタイプライターのような音を鳴らす。Enter はベルが付く | 実装した（[src/keysound.c](src/keysound.c)。下の「キーの音」）。音を作るところはテスト（`keysound-test`）で、ボタンと、画面のキーを押して鳴るところは Windows で確かめた（2026-12-08）。実機では動かして確かめていない（aarch64 向けのコンパイルまで） |
 | 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Glass を選ぶ（`ui.conf` の `look=glass`。前の名前の `look=picture` も読む） | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[src/skin.c](src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [src/background.c](src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
@@ -46,6 +47,8 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/music.c](src/music.c) | CM0 で鳴らす音楽：曲の並びと状態（再生・一時停止・次・前・音量）。LVGL も OS も使わない |
 | [src/music_player.c](src/music_player.c) | 音楽を鳴らす側：フォルダから曲を探す、ffmpeg と aplay の子プロセス（Windows は ffplay）、amixer の音量 |
 | [tests/music_test.c](tests/music_test.c) | 曲の並びと状態のテスト（鳴らす側は、テストの中のにせもの） |
+| [src/keysound.c](src/keysound.c) | キーの音：タイプライターのような音を計算で作り、一時フォルダの .wav にして鳴らす |
+| [tests/keysound_test.c](tests/keysound_test.c) | キーの音を作るところのテスト |
 | [src/icons.c](src/icons.c) | LVGL の記号にないアイコン（明るさの太陽、見た目のパレット、天気、技適マーク）を、起動時に描く |
 | [src/trackpad.c](src/trackpad.c) | トラックパッドの判定（指の数と重心から、動き・クリック・スクロール） |
 | [src/keytap.c](src/keytap.c) | Swipe to pad のときのタッチキーの判定（離したときに打つ、動かしたらスワイプ） |
@@ -197,6 +200,24 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 - **止まるとき：** PC に切り替えたとき、UI を閉じたとき（Open console、Apps タブからアプリを起動、電源を切る）。隠し機能の動画を始めると、一時停止になる。画面が消えている間（Screen off）は鳴り続ける。
 - **Windows で試す：** `%USERPROFILE%\Music` の曲を、ffplay（ffmpeg に付いてくる）で鳴らす。音量は、次の曲から効く。
 
+## キーの音
+
+Media タブの上の行の右端の「Key sound」を押すと、キーを打つたびに、CM0 がタイプライターのような音を鳴らす。ボタンは押すたびに 切 → Clack → Thock → Snap → 切 と回り、選んだ音を 1 回鳴らして、名前をボタンに出す（`ui.conf` の `key_sound=off` / `clack` / `thock` / `snap`。初期値は切）。
+
+| 音 | 聞こえ方 |
+|---|---|
+| Clack | 中くらい。標準的な打鍵 |
+| Thock | 低くて重い。机に置いた大きな機械 |
+| Snap | 高くて乾いた短い音。軽い携帯型 |
+
+- **鳴るキー：** RP2040 が `ACT` で知らせるキー（文字や機能のキー。物理キーもタッチキーも）。修飾キー、レイヤーキー、USER キー、メディアキー、マウスキーでは鳴らない。押したときに 1 回で、押し続けても繰り返さない。
+- **音：** ふつうのキーは、活字が紙を打つ音（選んだ音ごとに、少しずつ違う 4 種類から、前と違うものを選ぶ）。Enter は、キーの音に続けてベルが鳴る。どのキーかは RP2040 が知らせない（Enter だけ `ACT,E`）ので、スペースや Backspace の音は分けていない。
+- **音の作り方：** 録音は使わず、起動時に計算で作る（雑音を 3 つの帯域で切り出した短い破裂と、低い胴鳴り。澄んだ高い音を重ねると空き缶を叩いたように聞こえたので、キーの音には使っていない。ベルは 2093 Hz と、その整数倍でない上の音）。48 kHz・モノラルの .wav を一時フォルダ（実機は `/dev/shm`）に書き、UI を閉じるときに消す。
+- **音量：** Media タブの音量（スライダー）。音楽と同じ ALSA のコントロールなので、音楽を鳴らしながら打つと、同じ音量で重なる。
+- **鳴らし方：** 1 回ごとに `aplay` を動かす（前の音と重なって鳴る。同時に 8 つまで）。Windows は PlaySound で、前の音は止まる。
+- **鳴らないとき：** 隠し機能の動画の間と、録画の間。画面が消えている間（Screen off）は鳴る。
+- **PC で試す：** 標準入力に `ACT`（ふつうのキー）か `ACT,E`（Enter）と打つと、RP2040 から届いたことになる。線を開いていないとき（`--link` なし）は、画面のタッチキーを押しても、RP2040 の代わりに UI が自分で `ACT`（Enter は `ACT,E`）を返す（修飾キーやレイヤーのキーでは返さない）。
+
 ## 隠し機能の動画
 
 ヘッダーの時計を続けて 5 回叩くと、動画が全画面で流れ、キーのライトも映像に合わせて光る。画面のどこかを叩くと止まる（始まって 1 秒は止まらない）。
@@ -232,7 +253,7 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 | `--zoom <%>` | 100 | 窓の大きさ（SDL と Windows のみ） |
 | `--background <png>` | 起動時に描くオーロラ風の絵 | 背景の画像（Look が Glass のとき）。1920 × 480 だと描き換えが軽い。ほかの大きさは画面を覆うように拡大・縮小する |
 | `--movie <mp4>` | 設定のフォルダの `movie.mp4` | 隠し機能の動画 |
-| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける、Media タブの相手 `media_source`、音楽の `music_dir` / `music_mixer` / `music_volume`）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
+| `--config <path>` | Linux：`~/.config/skjar/ui.conf`、Windows：`%APPDATA%\skjar\ui.conf` | 設定のファイル（Keys タブに戻るか、見た目、Widget strip に出すもの、Swipe to pad（`swipe_pad=stay`）、画面を消すまでの秒数 `screen_off=900`。0 で消さない。試すときは `screen_off=10` のようにも書ける、Media タブの相手 `media_source`、音楽の `music_dir` / `music_mixer` / `music_volume`、キーの音 `key_sound=clack` など）。ニュースの `news.txt` と隠し機能の動画も、このファイルと同じフォルダから読む |
 | `--font <ttf>` | 決まった場所を探す（上の「Widget strip」） | ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC。TTC は 1 つ目の書体） |
 | `--start <boot/manual>` | `manual` | `boot`：電源を入れたときの起動。RP2040 から PC がつながっているかを 3 秒まで待ち、なければ UI を閉じてコンソールへ。`manual`：コンソールで `skjar` と打ったとき。PC がなければ「PC につないで」を出す |
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |
@@ -248,6 +269,7 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 - 動画（隠し機能）や電光掲示板で、絵が途中で切れて見えないか（ティアリング）。起動のログに `drm: /dev/dri/card… page flipping` と出ていれば、ページフリップで描いている。`--drm off` と見比べる
 - 無操作で画面を消したあと、戻るか（DRM の DPMS（`--drm off` のときは FBIOBLANK）、LCD の電源の入れ直し、タッチパネル。[docs/open-items.md](../../docs/open-items.md)）
 - CPU の負荷（1920 × 480 を回して描くので、ソフトウェアの回転が重くないか）
+- キーの音（Media タブの Key sound）：打ってから鳴るまでの遅れ（1 回ごとに `aplay` を動かすので、CM0 では数十 ms かかる見込み。遅くて気になるなら、`aplay` を 1 つ動かしたままにして音を流し込む形に変える）、速く打ったときに音が抜けないか、打鍵や画面が重くならないか、スピーカー（F0 1.5 kHz）での聞こえ方と音量、音楽と重ねたときの聞こえ方
 - CM0 で音楽を鳴らす（Media タブの SKJAR）：ffmpeg → aplay で鳴るか、曲の変わり目と一時停止（SIGSTOP）・続きで音が乱れないか、音量（`amixer sset DAC -- -20.0dB` の形が TLV320DAC3100 のドライバで通るか、0 dB を上限にしてスピーカーで割れないか、0 で聞こえなくなるか）、イヤホンを挿したときの音量、mp3 / flac を鳴らしている間の CPU の負荷、打鍵やタッチが遅れないか
 - Apps タブ：タイルを叩いてアプリが出るか、終わると UI に戻るか（DRM を手放したあと、アプリがフレームバッファに描けるか。Doom は KMSDRM で出るか）。アプリが `--app-user` のユーザーで画面・キー・音を開けるか。アプリが出るまでと、UI に戻るまでに、コンソールの文字が見えないか。待っている間に systemd のウォッチドッグで止められないか。`skjar-neko` が UART を開けるか（UI が手放した直後）
 - タッチパネルのマルチタッチ（evdev で `ABS_MT_SLOT` が出るか、何本まで取れるか）と、Pad の指の座標が画面と合うか

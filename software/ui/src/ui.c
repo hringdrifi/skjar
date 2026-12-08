@@ -23,6 +23,7 @@
 #include "ui.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -33,6 +34,7 @@
 #include "backlight.h"
 #include "icons.h"
 #include "keylabel.h"
+#include "keysound.h"
 #include "link.h"
 #include "movie.h"
 #include "music.h"
@@ -369,6 +371,7 @@ static void pc_notice_update(void);
 static void screen_idle_check(void);
 static void screen_wake(void);
 static void screen_key_seen(void);
+static bool demo_mode;      /* 録画（recorder.c）の間 */
 
 /* ---- 隠し機能：時計を 5 回叩くと動画（movie.h） ---- */
 
@@ -624,6 +627,23 @@ static void show_key(int i)
         lv_buttonmatrix_clear_button_ctrl(keys_matrix, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
 }
 
+/* PC で試すとき（線を開いていない）は、RP2040 の代わりに ACT を返す：文字や機能のキー（HID の
+ * 0x04〜0x73）で `ACT`、Enter（0x28 とテンキーの 0x58）で `ACT,E`。修飾キーやレイヤーのキーでは
+ * 返さない。RP2040 の判定（cm0_link.rs）をおおよそまねたもので、実機では何もしない */
+static void echo_activity(int i)
+{
+    if (!link_is_dry_run() || demo_mode)
+        return;
+    int layer = link_state()->layer;
+    const char *c = code_for(layer < 0 ? 0 : layer, i);
+    if (c[0] != 'K')
+        return;
+    long usage = strtol(c + 1, NULL, 16);
+    if (usage < 0x04 || usage > 0x73)
+        return;
+    link_inject(usage == 0x28 || usage == 0x58 ? "ACT,E" : "ACT", platform_now_ms());
+}
+
 static void set_key_down(int i, bool down)
 {
     uint32_t bit = 1u << i;
@@ -632,6 +652,8 @@ static void set_key_down(int i, bool down)
     keys_down = down ? keys_down | bit : keys_down & ~bit;
     show_key(i);
     link_send_touch_key(i, down);
+    if (down)
+        echo_activity(i);
 }
 
 /* keytap.h（Swipe to pad）から：キーを打つ、指が載っている印を付ける */
@@ -904,6 +926,41 @@ static void screen_off_selector_cb(lv_event_t *e)
 
 /* ボタンの相手（PC / SKJAR）と、CM0 で鳴らしている曲の表示 */
 static lv_obj_t *media_source_matrix, *media_title, *media_status;
+
+/* Key sound：キーを打つと、CM0 がタイプライターのような音を鳴らす（keysound.h）。
+ * RP2040 からの 1 回の読み取りで、ACT と ACT,E が続けて届く（Enter）ので、読み終えてから 1 つだけ鳴らす */
+static enum { KEY_NONE, KEY_TYPED, KEY_ENTER } key_heard;
+
+/* ボタンは 1 つで、押すたびに 切 → Clack → Thock → Snap → 切 と回る。切のほかは、印（CHECKED）を付けて、
+ * 音の種類の名前を出す */
+static const char *key_sound_map[2];
+
+static void key_sound_show(lv_obj_t *ks)
+{
+    static const char *const names[] = { "Key sound", "Clack", "Thock", "Snap" };
+    static char label[32];
+    int k = settings()->key_sound;
+    snprintf(label, sizeof label, LV_SYMBOL_KEYBOARD "  %s", names[k]);
+    key_sound_map[0] = label;
+    key_sound_map[1] = "";
+    lv_buttonmatrix_set_map(ks, key_sound_map);
+    /* 知らせ（VALUE_CHANGED）は、離したときに受ける（CLICK_TRIG） */
+    lv_buttonmatrix_set_button_ctrl_all(ks, LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+    if (k > 0) {
+        lv_buttonmatrix_set_button_ctrl(ks, 0, LV_BUTTONMATRIX_CTRL_CHECKED);
+        keysound_set_style(k - 1);
+    }
+}
+
+static void key_sound_cb(lv_event_t *e)
+{
+    settings()->key_sound = (settings()->key_sound + 1) % (KEYSOUND_STYLES + 1);
+    settings_save();
+    key_sound_show(lv_event_get_target_obj(e));
+    fprintf(stderr, "keysound: %d\n", settings()->key_sound);
+    if (settings()->key_sound && !demo_mode)
+        keysound_key();     /* 選んだ音を、1 回鳴らして聞かせる（録画の間は鳴らさない） */
+}
 /* CM0 から出す音の音量：数字とスライダー。ボタンの相手が PC のときも出す（CM0 の音量で、PC の音量ではない。
  * PC のときにも CM0 が鳴らす音のため） */
 static lv_obj_t *media_volume_label, *media_volume_slider;
@@ -1050,8 +1107,19 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_grow(media_title, 1);
     lv_obj_set_height(media_title, LV_SIZE_CONTENT);
     media_status = text(src, &lv_font_montserrat_28);
+    /* Key sound の切と、音の種類（右端） */
+    lv_obj_t *ks = lv_buttonmatrix_create(src);
+    key_sound_show(ks);
+    lv_obj_set_size(ks, 230, LV_PCT(100));
+    lv_obj_set_style_pad_all(ks, 0, 0);
+    lv_obj_add_event_cb(ks, key_sound_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    glass_matrix(ks);
+    press_look(ks, LV_PART_ITEMS | LV_STATE_PRESSED);
+    keysound_init();
 
     music_init(settings_music_dir(), settings()->music_mixer, settings()->music_volume);
+    /* 保存してある音量に合わせておく（音楽を鳴らさなくても、キーの音がこの音量で鳴るように） */
+    music_set_volume(settings()->music_volume);
     if (settings()->media_source == MEDIA_LOCAL)
         music_rescan();
     lv_timer_create(music_timer_cb, 200, NULL);
@@ -1535,8 +1603,32 @@ void ui_user_key(int id, bool pressed)
         show_tab(user_tabs[id], true);
 }
 
+void ui_enter(void)
+{
+    key_heard = KEY_ENTER;
+}
+
+void ui_keys_done(void)
+{
+    /* 録画の間と、隠し機能の動画の間（動画の音がある）は鳴らさない */
+    if (key_heard != KEY_NONE && settings()->key_sound && !demo_mode && !movie_playing()) {
+        if (key_heard == KEY_ENTER)
+            keysound_enter();
+        else
+            keysound_key();
+    }
+    key_heard = KEY_NONE;
+}
+
+void ui_shutdown(void)
+{
+    keysound_cleanup();
+}
+
 void ui_activity(void)
 {
+    if (key_heard == KEY_NONE)
+        key_heard = KEY_TYPED;
     screen_key_seen();
     widgets_key_activity();     /* Widget strip の Typing が数える */
     /* Keys では何もしない（打っている最中なので） */
@@ -1556,7 +1648,6 @@ void ui_activity(void)
 /* 10 ms ごと：開いているタブが指を使うものなら、指を読んで渡す */
 /* ---- 録画（recorder.c）：台本どおりに見せる ---- */
 
-static bool demo_mode;
 static touch_contacts_t demo_contacts;  /* 台本の指（finger） */
 static bool demo_fingers;               /* 台本の指を読む（離したあと、もう 1 回読むまで） */
 

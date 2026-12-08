@@ -53,6 +53,8 @@ typedef struct {
     char music_dir[256];                /* CM0 で鳴らす曲のフォルダ。空なら settings_music_dir の初期値 */
     char music_mixer[48];               /* 音量を変える ALSA のコントロール（amixer sset の名前）。空なら変えない */
     int music_volume;                   /* CM0 で鳴らす音量（0〜100。100 が 0 dB） */
+    int key_sound;                      /* キーを打つと、CM0 がタイプライターのような音を鳴らす（ui の keysound.h）。
+                                         * 0 切、1 Clack、2 Thock、3 Snap */
 } settings_t;
 
 /* 画面を消すまでの秒数の上限（1 日） */
