@@ -477,10 +477,17 @@ static void link_activity(void *user)
     ui_activity();
 }
 
+static void link_enter(void *user)
+{
+    (void)user;
+    ui_enter();
+}
+
 static void link_timer_cb(lv_timer_t *t)
 {
     (void)t;
     link_poll(now_ms());
+    ui_keys_done();
 }
 
 /* ---- 描画先 ---- */
@@ -729,6 +736,7 @@ int main(int argc, char **argv)
         .touch_label = link_touch_label,
         .user_key = link_user_key,
         .activity = link_activity,
+        .enter = link_enter,
     };
     if (!link_open(opt.link_path, &cb))
         fprintf(stderr, "running without the RP2040 link\n");
@@ -766,6 +774,7 @@ int main(int argc, char **argv)
     ui_create(&actions);
     if (opt.record) {
         int r = recorder_run();
+        ui_shutdown();
         music_shutdown();
         link_close();
         return r;
@@ -785,6 +794,7 @@ int main(int argc, char **argv)
         platform_sleep_ms(idle);
     }
 
+    ui_shutdown();
     music_shutdown();       /* 鳴らしている音楽（Media タブの SKJAR）を止める。UI を閉じたあとには残さない */
     if (to_console)
         fprintf(stderr, "closed for the console\n");

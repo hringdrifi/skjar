@@ -17,6 +17,10 @@ bool platform_read_stdin_line(char *buf, size_t size);
 /* .wav を鳴らす（待たない）・止める。Linux は aplay、Windows は PlaySound。鳴らせなければ何もしない */
 void platform_audio_play(const char *wav_path);
 void platform_audio_stop(void);
+/* 短い .wav を鳴らす（待たない。キーの音）。platform_audio_play とは別に鳴り、止める関数はない。
+ * Linux は 1 回ごとに aplay を動かし、前の音と重なって鳴る（同時に 8 つまで。それより多ければ鳴らさない）。
+ * Windows は PlaySound なので、前の音（platform_audio_play の音も）は止まる */
+void platform_audio_click(const char *wav_path);
 
 /* 子プロセスを動かして、その標準出力を読む（隠し機能の動画で、ffmpeg からコマを受け取る）。同時に 1 つだけ。
  * command はコマンドの 1 行（引数の空白は "…" で囲む）。動かせたら true */

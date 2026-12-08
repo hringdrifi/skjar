@@ -16,6 +16,7 @@ add_executable(skjar-ui
     src/keytap.c
     src/touch_source.c
     src/keylabel.c
+    src/keysound.c
     src/icons.c
     src/background.c
     src/skin.c
@@ -79,6 +80,17 @@ if(NOT MSVC)
     target_compile_options(music-test PRIVATE -Wall -Wextra)
 endif()
 add_test(NAME music COMMAND music-test)
+
+# キーの音を作るところのテスト（鳴らす側 platform.c は、テストの中のにせものに差し替える）
+add_executable(keysound-test tests/keysound_test.c src/keysound.c)
+target_include_directories(keysound-test PRIVATE ${SKJAR_COMMON_DIR}/src)
+if(NOT MSVC)
+    target_compile_options(keysound-test PRIVATE -Wall -Wextra)
+endif()
+if(NOT WIN32)
+    target_link_libraries(keysound-test PRIVATE m)
+endif()
+add_test(NAME keysound COMMAND keysound-test)
 
 add_executable(applist-test tests/applist_test.c src/applist.c)
 if(NOT MSVC)

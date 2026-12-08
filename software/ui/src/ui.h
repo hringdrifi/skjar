@@ -37,6 +37,15 @@ void ui_user_key(int id, bool pressed);
 /* 文字や機能のキーが押された（link の activity から）：設定によって Keys タブに戻る。画面を消していたら点ける */
 void ui_activity(void);
 
+/* Enter が押された（link の enter から。ui_activity の後に呼ばれる） */
+void ui_enter(void);
+
+/* RP2040 から届いた行を読み終えた（link_poll のあとで呼ぶ）：その間に押されたキーの音を鳴らす */
+void ui_keys_done(void);
+
+/* UI を終わるとき：キーの音のファイルを消す */
+void ui_shutdown(void);
+
 /* 画面を消しているなら、待たずにすぐ戻す（UI を終わるとき） */
 void ui_screen_restore(void);
 

@@ -96,5 +96,7 @@ bool link_handle_line(const char *line, uint32_t now_ms);
 /* RP2040 から届いたことにする（PC で試すときの標準入力と、録画の台本）。`LAYER,1` のように中身だけ
  * なら CRC を付け足す。`$SK,...*CC` の形もそのまま受ける */
 bool link_inject(const char *body, uint32_t now_ms);
+/* 線を開いていないか（link_open に NULL か "-" を渡した。PC で試すとき） */
+bool link_is_dry_run(void);
 
 #endif /* SKJAR_LINK_H */

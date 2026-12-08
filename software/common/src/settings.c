@@ -24,6 +24,7 @@ static char dir_path[512];
 static const char *const return_names[] = { "never", "key", "always" };
 static const char *const swipe_pad_names[] = { "off", "stay", "return" };
 static const char *const media_source_names[] = { "pc", "skjar" };
+static const char *const key_sound_names[] = { "off", "clack", "thock", "snap" };
 static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
@@ -124,6 +125,11 @@ void settings_load(const char *path)
             snprintf(current.music_dir, sizeof current.music_dir, "%s", val);
         } else if (strcmp(key, "music_mixer") == 0) {
             snprintf(current.music_mixer, sizeof current.music_mixer, "%s", val);
+        } else if (strcmp(key, "key_sound") == 0) {
+            current.key_sound = 0;
+            for (int i = 0; i < 4; i++)
+                if (strcmp(val, key_sound_names[i]) == 0)
+                    current.key_sound = i;
         } else if (strcmp(key, "music_volume") == 0) {
             char *end;
             long v = strtol(val, &end, 10);
@@ -190,6 +196,7 @@ void settings_save(void)
         fprintf(f, "music_dir=%s\n", current.music_dir);
     fprintf(f, "music_mixer=%s\n", current.music_mixer);
     fprintf(f, "music_volume=%d\n", current.music_volume);
+    fprintf(f, "key_sound=%s\n", key_sound_names[current.key_sound]);
     fclose(f);
 }
 
