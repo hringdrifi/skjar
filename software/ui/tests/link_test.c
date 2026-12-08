@@ -70,11 +70,11 @@ int main(void)
     CHECK(link_handle_line(line, 600));
     CHECK(shutdown_count == 1);
 
-    /* ACT は activity だけ、ACT,E は activity と enter。ほかの引数は捨てる */
+    /* ACT は activity だけ、ACT,ENT は activity と enter。ほかの引数は捨てる */
     link_format(line, sizeof line, "ACT");
     line[strlen(line) - 1] = '\0';
     CHECK(link_handle_line(line, 610));
-    link_format(line, sizeof line, "ACT,E");
+    link_format(line, sizeof line, "ACT,ENT");
     line[strlen(line) - 1] = '\0';
     CHECK(link_handle_line(line, 620));
     link_format(line, sizeof line, "ACT,X");
