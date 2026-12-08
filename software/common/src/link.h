@@ -44,7 +44,7 @@ typedef struct {
     void (*touch_label)(int layer, int index, const char *code, void *user);
     void (*user_key)(int id, bool pressed, void *user);     /* USER：Vial の USER キー */
     void (*activity)(void *user);                            /* ACT：文字や機能のキーが押された（Enter も） */
-    void (*enter)(void *user);                               /* ACT,E：Enter が押された（activity の後に呼ぶ） */
+    void (*enter)(void *user);                               /* ACT,ENT：Enter が押された（activity の後に呼ぶ） */
     void *user;
 } link_callbacks_t;
 

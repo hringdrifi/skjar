@@ -9,7 +9,7 @@
 //!   `LCD`（power.rs に渡す）、`UF2`
 //! - RP2040 → CM0：`ALIVE`、`PWR` / `BLMAX`（給電の判定。power.rs）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
 //!   `TKL`（タッチキーの割り当て）、
-//!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された。Enter は `ACT,E`）
+//!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された。Enter は `ACT,ENT`）
 //! - シャットダウンの依頼は、UART ではなく I²C の電源キー（power.rs が `hid_i2c::press_power_key` で出す。
 //!   UI がいなくても効く）。Vial の USER5 は電源キーで、UI には送らず power.rs に渡す
 //!
@@ -69,7 +69,7 @@ enum Msg {
     User(u8, bool),
     /// 文字や機能のキーが押された
     Act,
-    /// Enter が押された（`ACT,E`。ほかのキーとはまとめない）
+    /// Enter が押された（`ACT,ENT`。ほかのキーとはまとめない）
     ActEnter,
     /// PC につながっているか（USB）
     Usb,
@@ -620,7 +620,7 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
             let _ = body.push_str("ACT");
         }
         Msg::ActEnter => {
-            let _ = body.push_str("ACT,E");
+            let _ = body.push_str("ACT,ENT");
         }
     }
     write_body(tx, &body).await;

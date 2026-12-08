@@ -150,7 +150,7 @@ static void handle_message(char **f, int n)
         int id, pressed;
         if (parse_int(f[1], 0, 31, &id) && parse_int(f[2], 0, 1, &pressed) && cbs.user_key)
             cbs.user_key(id, pressed != 0, cbs.user);
-    } else if (strcmp(cmd, "ACT") == 0 && (n == 1 || (n == 2 && strcmp(f[1], "E") == 0))) {
+    } else if (strcmp(cmd, "ACT") == 0 && (n == 1 || (n == 2 && strcmp(f[1], "ENT") == 0))) {
         if (cbs.activity)
             cbs.activity(cbs.user);
         if (n == 2 && cbs.enter)

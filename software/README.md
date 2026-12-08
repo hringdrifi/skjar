@@ -33,7 +33,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 
 - [common/src/link.c](common/src/link.c) を使う。`link_set_touch_keys(false)` のあと `link_open("/dev/serial0", …)` で `HELLO,0` を送り、`link_poll` を 10 ms ごとに呼ぶ（1 秒ごとの `ALIVE,<seq>,0`）。終わるときは `link_send_bye()`。落ちても、`ALIVE` が 3 秒途切れればキーはコンソールに戻る。
 - タッチキーは出さない前提（`0`）。RP2040 は既定のレイヤーを 3（物理キーだけで全部打てる配列）にする。
-- キーの中身は届かない。届くのは「何か打たれた」（`activity`、`ACT`）と「Enter が押された」（`enter`、`ACT,E`）だけ。
+- キーの中身は届かない。届くのは「何か打たれた」（`activity`、`ACT`）と「Enter が押された」（`enter`、`ACT,ENT`）だけ。
 - PC がつながっていないと、RP2040 はキーを CM0 に送る（`OUT,CM0`）。そのときはキーを `keys_source.c` で自分で読む（読まないと、起動元のシェルにたまる）。
 - UART はタッチ UI と同時には開けない。フレームバッファのロック（skjar-type と同じ）で、UI が出ている間は起動しない。
 - ユーザーが `dialout` のグループに入っていること（`/dev/serial0`。Raspberry Pi OS の最初のユーザーは入っている）。

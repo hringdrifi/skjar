@@ -5,7 +5,7 @@
  *   キー  ：活字が紙を打つ音。種類は 3 つ（Clack、Thock、Snap）から選ぶ。それぞれ、少しずつ違う KEYSOUND_VARIANTS 種類から、順不同に選ぶ
  *   Enter ：キーの音に続けて、行の終わりのベル「チーン」
  * 鳴らすのは platform_audio_click（Linux は aplay、Windows は PlaySound）。音量は Media タブの音量。
- * どのキーかは RP2040 が知らせない（docs/protocol.md の ACT。Enter だけ ACT,E）ので、音の違いは Enter だけ。
+ * どのキーかは RP2040 が知らせない（docs/protocol.md の ACT。Enter だけ ACT,ENT）ので、音の違いは Enter だけ。
  */
 #ifndef SKJAR_KEYSOUND_H
 #define SKJAR_KEYSOUND_H

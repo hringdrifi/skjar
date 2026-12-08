@@ -628,7 +628,7 @@ static void show_key(int i)
 }
 
 /* PC で試すとき（線を開いていない）は、RP2040 の代わりに ACT を返す：文字や機能のキー（HID の
- * 0x04〜0x73）で `ACT`、Enter（0x28 とテンキーの 0x58）で `ACT,E`。修飾キーやレイヤーのキーでは
+ * 0x04〜0x73）で `ACT`、Enter（0x28 とテンキーの 0x58）で `ACT,ENT`。修飾キーやレイヤーのキーでは
  * 返さない。RP2040 の判定（cm0_link.rs）をおおよそまねたもので、実機では何もしない */
 static void echo_activity(int i)
 {
@@ -641,7 +641,7 @@ static void echo_activity(int i)
     long usage = strtol(c + 1, NULL, 16);
     if (usage < 0x04 || usage > 0x73)
         return;
-    link_inject(usage == 0x28 || usage == 0x58 ? "ACT,E" : "ACT", platform_now_ms());
+    link_inject(usage == 0x28 || usage == 0x58 ? "ACT,ENT" : "ACT", platform_now_ms());
 }
 
 static void set_key_down(int i, bool down)
@@ -928,7 +928,7 @@ static void screen_off_selector_cb(lv_event_t *e)
 static lv_obj_t *media_source_matrix, *media_title, *media_status;
 
 /* Key sound：キーを打つと、CM0 がタイプライターのような音を鳴らす（keysound.h）。
- * RP2040 からの 1 回の読み取りで、ACT と ACT,E が続けて届く（Enter）ので、読み終えてから 1 つだけ鳴らす */
+ * RP2040 からの 1 回の読み取りで、ACT と ACT,ENT が続けて届く（Enter）ので、読み終えてから 1 つだけ鳴らす */
 static enum { KEY_NONE, KEY_TYPED, KEY_ENTER } key_heard;
 
 /* ボタンは 1 つで、押すたびに 切 → Clack → Thock → Snap → 切 と回る。切のほかは、印（CHECKED）を付けて、
