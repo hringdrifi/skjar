@@ -202,7 +202,7 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 
 ## キーの音
 
-Media タブの上の行の右端の「Key sound」を押すと、キーを打つたびに、CM0 がタイプライターのような音を鳴らす。ボタンは押すたびに 切 → Clack → Thock → Snap → 切 と回り、選んだ音を 1 回鳴らして、名前をボタンに出す（`ui.conf` の `key_sound=off` / `clack` / `thock` / `snap`。初期値は切）。
+Media タブの上の行の右端の「Key sound」を押すと、キーを打つたびに、CM0 がタイプライターのような音を鳴らす。ボタンは押すたびに 切 → Clack → Thock → Snap → 切 と回り、選んだ音を 1 回鳴らして、名前をボタンに出す（切のときの表示は「Key sound off」）（`ui.conf` の `key_sound=off` / `clack` / `thock` / `snap`。初期値は切）。
 
 | 音 | 聞こえ方 |
 |---|---|

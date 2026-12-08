@@ -937,7 +937,7 @@ static const char *key_sound_map[2];
 
 static void key_sound_show(lv_obj_t *ks)
 {
-    static const char *const names[] = { "Key sound", "Clack", "Thock", "Snap" };
+    static const char *const names[] = { "Key sound off", "Clack", "Thock", "Snap" };
     static char label[32];
     int k = settings()->key_sound;
     snprintf(label, sizeof label, LV_SYMBOL_KEYBOARD "  %s", names[k]);
@@ -1110,7 +1110,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     /* Key sound の切と、音の種類（右端） */
     lv_obj_t *ks = lv_buttonmatrix_create(src);
     key_sound_show(ks);
-    lv_obj_set_size(ks, 230, LV_PCT(100));
+    lv_obj_set_size(ks, 270, LV_PCT(100));
     lv_obj_set_style_pad_all(ks, 0, 0);
     lv_obj_add_event_cb(ks, key_sound_cb, LV_EVENT_VALUE_CHANGED, NULL);
     glass_matrix(ks);
