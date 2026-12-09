@@ -41,7 +41,7 @@ LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "background.c", "skin.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c", "applist.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
-COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c"]
+COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c"]
 UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c"]
 
 # コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
@@ -56,15 +56,22 @@ APP_LIST = [
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
     # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
-    {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c"],
-     "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c"],
-     "tests": []},
+    # 耳（マイク）があるので、mic.c も使う
+    {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c", "ears.c"],
+     "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c", "mic.c"],
+     "tests": [("ears_test.c", ["ears.c"])]},
     {"name": "run", "sources": ["run_main.c", "run_view.c", "runner.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("runner_test.c", ["runner.c"])]},
+    {"name": "tune", "sources": ["tune_main.c", "tune_view.c", "pitch.c", "mic.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("pitch_test.c", ["pitch.c"])]},
     {"name": "write", "sources": ["write_main.c", "editor.c", "layout.c", "text.c", "markdown.c", "romaji.c", "dict.c", "kkc.c", "files.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("write_test.c", ["text.c", "markdown.c", "romaji.c", "dict.c", "kkc.c", "files.c"])]},
+    {"name": "recorder", "sources": ["recorder_main.c", "recorder_view.c", "mic.c", "wav.c", "clips.c", "level.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("recorder_test.c", ["wav.c", "clips.c", "level.c"])]},
     # マイク（waveIn）を使う。winmm は LIBS に入っている
     {"name": "noise", "sources": ["noise_main.c", "noise_view.c", "level.c", "mic.c"],
      "shared": ["keys_source.c", "platform.c"],
