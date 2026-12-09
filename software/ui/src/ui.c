@@ -1255,6 +1255,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_buttonmatrix_set_button_ctrl_all(off, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
     lv_buttonmatrix_set_one_checked(off, true);
     lv_obj_set_size(off, 520, LV_PCT(100));
+    lv_obj_set_style_border_width(off, 0, 0);   /* 並びの枠は出さない（ボタンのすき間に線が見えないように） */
     lv_obj_set_style_pad_all(off, 0, 0);
     for (uint32_t i = 0; i < COUNT(screen_off_choices); i++)
         if (settings()->screen_off_s == screen_off_choices[i])
