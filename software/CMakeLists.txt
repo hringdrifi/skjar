@@ -65,6 +65,13 @@ foreach(app_list ${skjar_app_lists})
     add_subdirectory(${app_dir})
 endforeach()
 
+# System タブから起動する別アプリ：system/<名前>/（Wi-Fi の skjar-wifi）。Apps タブには出さないので、登録ファイルはない
+file(GLOB skjar_system_lists RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS system/*/CMakeLists.txt)
+foreach(system_list ${skjar_system_lists})
+    get_filename_component(system_dir ${system_list} DIRECTORY)
+    add_subdirectory(${system_dir})
+endforeach()
+
 # Apps タブの登録ファイル（apps/<名前>/<名前>.app。項目は ui/src/applist.h）：1 つのフォルダに集める。
 # ビルドのフォルダでは apps/、インストールでは share/skjar/apps/（skjar-ui がこの順で探す）。
 # CMakeLists.txt のない apps/doom/ のものも入れる（skjar-doom が入っていなければ、タブに出ないだけ）

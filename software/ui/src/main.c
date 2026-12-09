@@ -22,7 +22,8 @@
  *   1. RP2040 に BYE を送り（物理キーが CM0 に届くようになる）、画面・タッチ・UART を手放す
  *   2. UI のプロセスは残ったまま、アプリを子プロセスで動かして、終わるのを待つ（その間も systemd の
  *      ウォッチドッグに応える。ユニットは動いたままなので、tty1 にログインは出ない）
- *   3. アプリが終わったら、自分自身を exec し直す（--start manual --tab apps。起動時と同じ道で UI が出る）
+ *   3. アプリが終わったら、自分自身を exec し直す（--start manual --tab apps。起動時と同じ道で UI が出る。
+ *      System タブの Wi-Fi（skjar-wifi）から戻るときは --tab system）
  * 仮想端末はグラフィックモードのままにしておく（アプリは、ログインしていない tty1 を自分では切り替えられない）。
  */
 #include <signal.h>
@@ -87,6 +88,7 @@ typedef struct {
     const char *apps_dir;       /* Apps タブの登録ファイルのフォルダ。NULL なら実行ファイルの近くを探す */
     const char *app_user;       /* Apps タブから起動するアプリのユーザー（名前か uid）。NULL なら UI と同じ */
     int start_in_apps;          /* --tab apps：Apps タブを開いて始める（アプリから戻ったとき） */
+    int start_in_system;        /* --tab system：System タブを開いて始める（Wi-Fi から戻ったとき） */
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -150,7 +152,11 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--no-poweroff") == 0) { opt.no_poweroff = 1; }
         else if (strcmp(a, "--apps") == 0 && v) { opt.apps_dir = v; i++; }
         else if (strcmp(a, "--app-user") == 0 && v) { opt.app_user = v; i++; }
-        else if (strcmp(a, "--tab") == 0 && v) { opt.start_in_apps = strcmp(v, "apps") == 0; i++; }
+        else if (strcmp(a, "--tab") == 0 && v) {
+            opt.start_in_apps = strcmp(v, "apps") == 0;
+            opt.start_in_system = strcmp(v, "system") == 0;
+            i++;
+        }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -190,6 +196,9 @@ static app_entry_t apps[APPLIST_MAX];
 static int app_count;
 static char apps_dir[700];
 static app_entry_t launch;       /* 叩かれたアプリ */
+/* System タブの Wi-Fi ボタンで動かすアプリ。Apps タブには出さないので登録ファイルはなく、ここで作る。
+ * NetworkManager の設定を変えるので root のまま動かす */
+static app_entry_t wifi_app = { .name = "Wi-Fi", .exec = "skjar-wifi", .order = 100, .as_root = true };
 static bool launching;           /* アプリを動かすために、メインループを抜ける */
 
 /* 登録ファイルを読む。フォルダは --apps か、次のものを順にすべて読んで 1 つの一覧にする（同じ名前なら先のもの）：
@@ -206,6 +215,8 @@ static void load_apps(void)
         if (sep)
             *sep = '\0';
     }
+    wifi_app.installed = applist_find(wifi_app.exec, bin, wifi_app.path, sizeof wifi_app.path);
+    fprintf(stderr, "apps: Wi-Fi %s\n", wifi_app.installed ? wifi_app.path : "is not installed (skjar-wifi)");
     if (opt.apps_dir) {
         snprintf(apps_dir, sizeof apps_dir, "%s", opt.apps_dir);
         app_count = applist_load(apps_dir, bin, apps, 0, APPLIST_MAX);
@@ -257,6 +268,12 @@ static void launch_app(const app_entry_t *app)
 
 static void watchdog_ping(void);
 
+/* アプリが終わって UI を起動し直すときに開くタブ（起動したボタンのあるタブ） */
+static const char *return_tab(void)
+{
+    return strcmp(launch.exec, wifi_app.exec) == 0 ? "system" : "apps";
+}
+
 #if defined(_WIN32)
 
 /* Windows（PC で試すとき）：アプリの窓が閉じるまで待つ。端末（ログの出る先）は受け継ぐ */
@@ -298,7 +315,7 @@ static int restart_ui(int argc, char **argv)
         quote_arg(quoted[n], sizeof quoted[n], argv[i]);
         n++;
     }
-    static const char *const extra[] = { "--start", "manual", "--tab", "apps" };
+    const char *const extra[] = { "--start", "manual", "--tab", return_tab() };
     for (int i = 0; i < 4; i++)
         snprintf(quoted[n++], sizeof quoted[0], "%s", extra[i]);
     for (int i = 0; i < n; i++)
@@ -422,7 +439,7 @@ static int restart_ui(int argc, char **argv)
     args[n++] = "--start";
     args[n++] = "manual";
     args[n++] = "--tab";
-    args[n++] = "apps";
+    args[n++] = (char *)return_tab();
     args[n] = NULL;
     const char *self = platform_exe_path();
     close_files();
@@ -785,6 +802,8 @@ int main(int argc, char **argv)
         .apps_dir = apps_dir,
         .launch_app = launch_app,
         .start_in_apps = opt.start_in_apps,
+        .wifi_app = &wifi_app,
+        .start_in_system = opt.start_in_system,
     };
     /* 録画：時計を録画の時計にしてから画面を作る（タイマーや動きが、録画の時計で進むように） */
     if (opt.record && (!opt.demo || !recorder_open(opt.demo, opt.record, 30))) {

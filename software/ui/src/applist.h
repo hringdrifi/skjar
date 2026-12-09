@@ -20,6 +20,7 @@
 #define SKJAR_APPLIST_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #define APPLIST_MAX      24
 #define APPLIST_MAX_ARGS 8
@@ -40,6 +41,10 @@ bool applist_parse(const char *text, app_entry_t *out);
 
 /* コマンドの 1 行を、その場で空白で区切る。argv に入れた数を返す（最後に NULL を入れる。max は NULL を含む） */
 int applist_split(char *command, char **argv, int max);
+
+/* exec の最初の語から実行ファイルを探して out に入れる（パスでなければ bin_dir、次に PATH）。見つかれば true。
+ * 登録ファイルのないアプリ（System タブの Wi-Fi）にも使う */
+bool applist_find(const char *exec, const char *bin_dir, char *out, size_t size);
 
 /* dir の *.app を読んで、out の count 個目から足し、全体を並び順に並べ直す。同じ名前のアプリは足さない
  * （先に読んだものが勝つ。入っていないものは、入っているもので置き換える）。bin_dir は skjar-ui の

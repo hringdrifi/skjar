@@ -93,7 +93,7 @@ static bool has_separator(const char *s)
 }
 
 /* exec の最初の語から、実行ファイルを探す */
-static bool find_program(const char *exec, const char *bin_dir, char *out, size_t size)
+bool applist_find(const char *exec, const char *bin_dir, char *out, size_t size)
 {
     char name[200];
     copy(name, sizeof name, exec);
@@ -164,7 +164,7 @@ static void add_file(const char *dir, const char *file, const char *bin_dir, app
         fprintf(stderr, "apps: %s needs name= and exec=\n", path);
         return;
     }
-    e.installed = find_program(e.exec, bin_dir, e.path, sizeof e.path);
+    e.installed = applist_find(e.exec, bin_dir, e.path, sizeof e.path);
     app_entry_t *same = find_name(out, *count, e.name);
     if (same) {
         if (!same->installed && e.installed)

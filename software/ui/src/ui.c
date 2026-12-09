@@ -1337,6 +1337,15 @@ static void about_cb(lv_event_t *e)
     about_open();
 }
 
+/* Wi-Fi の接続先を変える別アプリ（software/system/wifi/ の skjar-wifi）。Apps タブのタイルと同じく、UI を手放して
+ * 動かし、終わったら UI が System タブで出直す */
+static void wifi_cb(lv_event_t *e)
+{
+    (void)e;
+    if (actions.launch_app && actions.wifi_app && actions.wifi_app->installed)
+        actions.launch_app(actions.wifi_app);
+}
+
 /* System タブの右の列のボタン。trigger は LV_EVENT_LONG_PRESSED（押し続けると動く）か LV_EVENT_CLICKED */
 static lv_obj_t *column_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb, lv_event_code_t trigger)
 {
@@ -1508,6 +1517,12 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     column_button(btns, LV_SYMBOL_POWER "  Power off (hold)", poweroff_cb, LV_EVENT_LONG_PRESSED);
     /* 技適の表示とライセンス（about.h）。叩けば開く（System タブを開いてから 1 回） */
     column_button(btns, LV_SYMBOL_FILE "  Regulatory & licenses", about_cb, LV_EVENT_CLICKED);
+    /* Wi-Fi の接続先（別アプリ）。入っていなければ薄くして叩けなくする */
+    lv_obj_t *wifi_btn = column_button(btns, LV_SYMBOL_WIFI "  Wi-Fi", wifi_cb, LV_EVENT_CLICKED);
+    if (!actions.wifi_app || !actions.wifi_app->installed) {
+        lv_obj_add_state(wifi_btn, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(wifi_btn, LV_OPA_50, 0);
+    }
 }
 
 /* ---- Apps：コンソールから起動するアプリのタイル ---- */
@@ -1598,14 +1613,15 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
 
 static lv_obj_t *panels[TAB_COUNT];
 static int active_tab = TAB_KEYS;
-/* 「PC につないで」のお知らせ：PC がない間（pc_missing）出す。そこから Apps を開いたとき（apps_without_pc）は、
- * Apps タブを見ている間だけ引っ込める（PC がなくても、アプリは使えるように） */
-static bool pc_missing, apps_without_pc;
+/* 「PC につないで」のお知らせ：PC がない間（pc_missing）出す。そこから Apps を開いたときと、アプリから戻ったとき
+ * （notice_off_tab）は、そのタブを見ている間だけ引っ込める（PC がなくても、アプリは使えるように） */
+static bool pc_missing;
+static int notice_off_tab = -1;
 
 static void pc_notice_update(void)
 {
     if (pc_notice)
-        lv_obj_set_hidden(pc_notice, !pc_missing || (apps_without_pc && active_tab == TAB_APPS));
+        lv_obj_set_hidden(pc_notice, !pc_missing || active_tab == notice_off_tab);
 }
 static int return_tab = TAB_KEYS;   /* 戻る先 */
 static bool opened_by_key;
@@ -1645,8 +1661,8 @@ static void show_tab(int tab, bool by_key)
     for (int i = 0; i < TAB_COUNT; i++)
         lv_obj_set_hidden(panels[i], i != tab);
     lv_buttonmatrix_set_button_ctrl(tab_bar, (uint32_t)tab, LV_BUTTONMATRIX_CTRL_CHECKED);
-    if (tab != TAB_APPS)
-        apps_without_pc = false;
+    if (tab != notice_off_tab)
+        notice_off_tab = -1;
     pc_notice_update();
 }
 
@@ -1666,7 +1682,7 @@ static void swipe_to_pad(void)
 static void notice_apps_cb(lv_event_t *e)
 {
     (void)e;
-    apps_without_pc = true;
+    notice_off_tab = TAB_APPS;
     show_tab(TAB_APPS, false);
     pc_notice_update();     /* もう Apps タブだったときも */
 }
@@ -2036,10 +2052,10 @@ void ui_create(const ui_actions_t *a)
     update_sysinfo();
     lv_timer_create(tick_1s, 1000, NULL);
 
-    /* アプリから戻ったとき：Apps タブから。PC がなくても、お知らせを重ねない */
-    if (actions.start_in_apps) {
-        apps_without_pc = true;
-        show_tab(TAB_APPS, false);
+    /* アプリから戻ったとき：起動したタブ（Apps、Wi-Fi なら System）から。PC がなくても、お知らせを重ねない */
+    if (actions.start_in_apps || actions.start_in_system) {
+        notice_off_tab = actions.start_in_apps ? TAB_APPS : TAB_SYSTEM;
+        show_tab(notice_off_tab, false);
     }
 }
 
