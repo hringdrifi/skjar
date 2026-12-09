@@ -1511,7 +1511,8 @@ static void app_tile_cb(lv_event_t *e)
 
 static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
 {
-    /* タイルを横に並べる。入りきらなければ、横になぞって送る */
+    /* タイルを横に並べる（幅は数によらず APP_TILE_W。画面に入るのは 6 枚）。入りきらなければ、横になぞって
+     * 送る。送れることが分かるよう、下のスクロールバーは触っていなくても出しておく */
     *panel = plain_box(parent);
     lv_obj_set_size(*panel, SCREEN_W, BODY_H);
     lv_obj_set_style_pad_all(*panel, 12, 0);
@@ -1519,6 +1520,11 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
     lv_obj_set_scrollable(*panel, true);
     lv_obj_set_scroll_dir(*panel, LV_DIR_HOR);
+    bool overflow = 12 + actions.app_count * (APP_TILE_W + 16) - 16 + 12 > SCREEN_W;
+    lv_obj_set_scrollbar_mode(*panel, overflow ? LV_SCROLLBAR_MODE_ON : LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_width(*panel, 6, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_bottom(*panel, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(*panel, LV_OPA_60, LV_PART_SCROLLBAR);
 
     if (actions.app_count <= 0) {
         lv_obj_set_flex_align(*panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -1553,12 +1559,26 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
         lv_obj_set_flex_grow(about, 1);
         lv_obj_set_style_text_font(about, &lv_font_montserrat_20, 0);
         lv_obj_set_style_text_opa(about, LV_OPA_80, 0);
-        /* 動いている間、物理キーがどこへ行くか（ふつうのアプリは CM0 が受け取るので、PC には打てない） */
-        lv_obj_t *keys = lv_label_create(b);
-        lv_label_set_text(keys, app->keys_to_pc ? LV_SYMBOL_KEYBOARD "  Keys stay on the PC"
-                                                : LV_SYMBOL_KEYBOARD "  Takes the keys");
-        lv_obj_set_style_text_font(keys, &lv_font_montserrat_14, 0);
-        lv_obj_set_style_text_opa(keys, LV_OPA_70, 0);
+        /* タイルの下の注記。ふつうのアプリは、動いている間は物理キーを CM0 が受け取る（PC には打てない）ので、
+         * 何も書かない。動いている間もキーを PC に送るアプリ（keys=pc）だけ、そう書く。
+         * 実行ファイルが入っていないアプリは、薄くして叩けなくし、探したコマンドを出す */
+        lv_obj_t *note = NULL;
+        if (!app->installed) {
+            char cmd[sizeof app->exec];
+            snprintf(cmd, sizeof cmd, "%s", app->exec);
+            cmd[strcspn(cmd, " \t")] = '\0';
+            note = lv_label_create(b);
+            lv_label_set_text_fmt(note, LV_SYMBOL_WARNING "  Not installed (%s)", cmd);
+            lv_obj_add_state(b, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(b, LV_OPA_50, 0);
+        } else if (app->keys_to_pc) {
+            note = lv_label_create(b);
+            lv_label_set_text(note, LV_SYMBOL_KEYBOARD "  Keys stay on the PC");
+        }
+        if (note) {
+            lv_obj_set_style_text_font(note, &lv_font_montserrat_14, 0);
+            lv_obj_set_style_text_opa(note, LV_OPA_70, 0);
+        }
     }
 }
 

@@ -21,6 +21,8 @@ sh software/apps/doom/build.sh
 sudo sh software/apps/doom/build.sh install
 ```
 
+`install` は、タッチ UI の Apps タブの登録（`/usr/local/share/skjar/apps/doom.app`）も置く。UI を起動し直すと、Apps タブに Doom が出る。
+
 UI を閉じて（System タブ → Open console）、コンソールから：
 
 ```sh
