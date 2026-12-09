@@ -65,6 +65,9 @@ APP_LIST = [
     {"name": "write", "sources": ["write_main.c", "editor.c", "layout.c", "text.c", "markdown.c", "romaji.c", "dict.c", "kkc.c", "files.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("write_test.c", ["text.c", "markdown.c", "romaji.c", "dict.c", "kkc.c", "files.c"])]},
+    {"name": "recorder", "sources": ["recorder_main.c", "recorder_view.c", "mic.c", "wav.c", "clips.c", "level.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("recorder_test.c", ["wav.c", "clips.c", "level.c"])]},
 ]
 
 
