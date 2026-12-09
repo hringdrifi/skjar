@@ -28,6 +28,7 @@ SW = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # software/
 UI = os.path.join(SW, "ui")
 COMMON = os.path.join(SW, "common")  # タッチ UI とアプリが共有するコードと lv_conf.h
 APPS = os.path.join(SW, "apps")
+SYSTEM = os.path.join(SW, "system")  # System タブから起動する別アプリ（software/system/<名前>/）
 LVGL = os.path.join(SW, ".deps", "lvgl")
 OUT = os.path.join(SW, "build-windows")
 OBJ = os.path.join(OUT, "obj")
@@ -76,6 +77,11 @@ APP_LIST = [
     {"name": "noise", "sources": ["noise_main.c", "noise_view.c", "level.c", "mic.c"],
      "shared": ["keys_source.c", "platform.c"],
      "tests": [("level_test.c", ["level.c"])]},
+    # System タブから起動する（software/system/wifi/。root はアプリのフォルダの親）。
+    # テストは、にせものの nmcli を通すので platform.c も使う（test_shared）
+    {"name": "wifi", "root": SYSTEM, "sources": ["wifi_main.c", "wifi_view.c", "wifi.c", "nmparse.c"],
+     "shared": ["keys_source.c", "platform.c"],
+     "tests": [("wifi_test.c", ["nmparse.c", "wifi.c"])], "test_shared": ["platform.c"]},
 ]
 
 
@@ -135,7 +141,7 @@ def main():
             os.path.join(UI, "tests", "music_test.c"), os.path.join(UI, "tests", "keysound_test.c")]
     apps = []
     for app in APP_LIST:
-        d = os.path.join(APPS, app["name"])
+        d = os.path.join(app.get("root", APPS), app["name"])
         apps += [os.path.join(d, "src", f) for f in app["sources"]]
         apps += [os.path.join(d, "tests", t) for t, _ in app["tests"]]
     mine = ui + common + test + apps
@@ -175,14 +181,15 @@ def main():
         shutil.copy(f, os.path.join(OUT, "apps"))
 
     for app in APP_LIST:
-        d = os.path.join(APPS, app["name"])
+        d = os.path.join(app.get("root", APPS), app["name"])
         src = [objs[os.path.join(d, "src", f)] for f in app["sources"]]
         exe = os.path.join(OUT, f"skjar-{app['name']}.exe")
         link(lv_objs + src + [common_objs[f] for f in app["shared"]], exe)
         print(f"built {exe}")
         for t, needs in app["tests"]:
             name = t[:-len("_test.c")] + "-test.exe"
-            link([objs[os.path.join(d, "tests", t)]] + [objs[os.path.join(d, "src", f)] for f in needs],
+            link([objs[os.path.join(d, "tests", t)]] + [objs[os.path.join(d, "src", f)] for f in needs]
+                 + [common_objs[f] for f in app.get("test_shared", [])],
                  os.path.join(OUT, name))
             tests.append(name)
 

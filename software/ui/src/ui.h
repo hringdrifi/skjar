@@ -21,6 +21,10 @@ typedef struct {
     const char *apps_dir;
     void (*launch_app)(const app_entry_t *app);
     bool start_in_apps;             /* Apps タブを開いて始める（アプリから戻ったとき） */
+    /* System タブの Wi-Fi ボタンで動かすアプリ（skjar-wifi。登録ファイルはなく、main.c が作る）。
+     * 動かすのは launch_app。installed が false ならボタンを薄くする */
+    const app_entry_t *wifi_app;
+    bool start_in_system;           /* System タブを開いて始める（Wi-Fi から戻ったとき） */
 } ui_actions_t;
 
 void ui_create(const ui_actions_t *actions);
