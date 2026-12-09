@@ -72,6 +72,10 @@ APP_LIST = [
     {"name": "recorder", "sources": ["recorder_main.c", "recorder_view.c", "mic.c", "wav.c", "clips.c", "level.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("recorder_test.c", ["wav.c", "clips.c", "level.c"])]},
+    # マイク（waveIn）を使う。winmm は LIBS に入っている
+    {"name": "noise", "sources": ["noise_main.c", "noise_view.c", "level.c", "mic.c"],
+     "shared": ["keys_source.c", "platform.c"],
+     "tests": [("level_test.c", ["level.c"])]},
 ]
 
 
