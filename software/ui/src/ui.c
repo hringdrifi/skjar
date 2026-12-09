@@ -1501,7 +1501,6 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
 /* ---- Apps：コンソールから起動するアプリのタイル ---- */
 
 #define APP_TILE_W 300
-#define APP_TILE_MIN_W 200
 
 static void app_tile_cb(lv_event_t *e)
 {
@@ -1512,7 +1511,8 @@ static void app_tile_cb(lv_event_t *e)
 
 static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
 {
-    /* タイルを横に並べる。入りきらなければ、横になぞって送る */
+    /* タイルを横に並べる（幅は数によらず APP_TILE_W。画面に入るのは 6 枚）。入りきらなければ、横になぞって
+     * 送る。送れることが分かるよう、下のスクロールバーは触っていなくても出しておく */
     *panel = plain_box(parent);
     lv_obj_set_size(*panel, SCREEN_W, BODY_H);
     lv_obj_set_style_pad_all(*panel, 12, 0);
@@ -1520,6 +1520,10 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
     lv_obj_set_scrollable(*panel, true);
     lv_obj_set_scroll_dir(*panel, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(*panel, LV_SCROLLBAR_MODE_ON);
+    lv_obj_set_style_width(*panel, 6, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_bottom(*panel, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(*panel, LV_OPA_60, LV_PART_SCROLLBAR);
 
     if (actions.app_count <= 0) {
         lv_obj_set_flex_align(*panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -1533,12 +1537,7 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
     for (int i = 0; i < actions.app_count; i++) {
         const app_entry_t *app = &actions.apps[i];
         lv_obj_t *b = lv_button_create(*panel);
-        /* 幅は APP_TILE_W まで。アプリが増えたら、全部が画面に入るよう細くする（APP_TILE_MIN_W より
-         * 細くはしない。それでも入らなければ、横になぞって送る） */
         lv_obj_set_size(b, APP_TILE_W, LV_PCT(100));
-        lv_obj_set_flex_grow(b, 1);
-        lv_obj_set_style_min_width(b, APP_TILE_MIN_W, 0);
-        lv_obj_set_style_max_width(b, APP_TILE_W, 0);
         lv_obj_set_style_pad_all(b, 20, 0);
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_pad_row(b, 12, 0);
