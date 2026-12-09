@@ -12,6 +12,10 @@ void cat_sound_hiss(void);
 /* 鳴っている音を止め、書いた .wav を消す */
 void cat_sound_cleanup(void);
 
+/* 鳴き声の長さ（ms。kind は "meow0"〜 か "hiss"。知らなければ 0） */
+#include <stdint.h>
+uint32_t cat_sound_ms(const char *kind);
+
 /* path に .wav を書く（確認用。kind は "meow0"〜 か "hiss"） */
 bool cat_sound_write(const char *path, const char *kind);
 

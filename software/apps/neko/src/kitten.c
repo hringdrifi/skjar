@@ -214,6 +214,47 @@ static const char *const HISS[] = {
     ".KKKKKKKKKKK.",
 };
 
+/* 振り向く：耳を立て、目を丸くしてこちらを見る */
+static const char *const LOOK[] = {
+    "K.........K",
+    "KK.......KK",
+    "KOK.....KOK",
+    "KOPKKKKKPOK",
+    "KOOSOSOSOOK",
+    "KOHEOOOHEOK",
+    "KOEEOPOEEOK",
+    "KPOWWKWWOPK",
+    ".KOOWWWOOK.",
+    "..KOOWOOK..",
+    ".KOOWWWOOK.",
+    ".KOOWWWOOK.",
+    "KOOOWWWOOOK",
+    "KOOOWWWOOOK.KK",
+    "KOOOOWOOOOKKOK",
+    "KOWWKOKWWOKOOK",
+    "KKKKKKKKKKKKK.",
+};
+
+/* 驚く：毛がふくらみ、目を見開いて、足を広げて跳び上がる */
+static const char *const STARTLE[] = {
+    "K.K.......K.K",
+    "KOKK.....KKOK",
+    ".KOOKKKKKOOK.",
+    "KOOOSOSOSOOOK",
+    ".KOHEOOOHEOK.",
+    "KOOEEOPOEEOOK",
+    ".KOOOWKWOOOK.",
+    "KOOOOKRKOOOOK",
+    ".KOOOWKWOOOK.",
+    "KOOOOWWWOOOOK",
+    ".KOOOWWWOOOK.",
+    "KOOOOWWWOOOOK",
+    ".KOOOOWOOOOK.",
+    "KOKKKKKKKKKOK",
+    "KWK.......KWK",
+    "KK.........KK",
+};
+
 /* 歩く（右向き）2 コマ。左向きは左右を返して描く */
 static const char *const WALK_A[] = {
     "..............K...K..",
@@ -315,6 +356,7 @@ static const sprite_t SP_GROOM_A = SPRITE(GROOM_A), SP_GROOM_B = SPRITE(GROOM_B)
 static const sprite_t SP_WALK_A = SPRITE(WALK_A), SP_WALK_B = SPRITE(WALK_B);
 static const sprite_t SP_EAT_A = SPRITE(EAT_A), SP_EAT_B = SPRITE(EAT_B);
 static const sprite_t SP_SLEEP_A = SPRITE(SLEEP_A), SP_SLEEP_B = SPRITE(SLEEP_B);
+static const sprite_t SP_LOOK = SPRITE(LOOK), SP_STARTLE = SPRITE(STARTLE);
 
 static uint32_t sprite_color(char ch)
 {
@@ -377,6 +419,7 @@ static const glyph_t GLYPHS[] = {
     { '!', { "#", "#", "#", ".", "#" } },
     { '?', { "##.", "..#", ".#.", "...", ".#." } },
     { '~', { ".....", ".#...", "#.#.#", "...#.", "....." } },
+    { '.', { ".", ".", ".", ".", "#" } },
     { ' ', { "..", "..", "..", "..", ".." } },
 };
 
@@ -437,6 +480,8 @@ typedef enum {
     ST_SLEEP,
     ST_REACT,       /* キーに鳴いて答えている */
     ST_HISS,
+    ST_LOOK,        /* 呼ばれて、こちらを見ている */
+    ST_STARTLE,     /* 大きな音に驚いて跳び上がった */
 } state_t;
 
 typedef enum {
@@ -451,6 +496,10 @@ typedef enum {
 #define WALK_SPEED   16.0f      /* ドット / 秒 */
 #define REACT_MS     650
 #define HISS_MS      1000
+#define FLEE_SPEED   52.0f      /* 驚いて逃げるとき（ドット / 秒） */
+#define LOOK_MS      1800
+#define STARTLE_MS   700
+#define WARY_MS      3000       /* 逃げた先で、まだ用心している */
 
 static struct {
     state_t state;
@@ -462,6 +511,11 @@ static struct {
     bool left;                  /* 左を向いている */
     int react;
     const char *words;          /* 吹き出しの言葉 */
+    const char *look_words;     /* こちらを見ているときの吹き出し（"?" "!" "..."） */
+    bool sleepy;                /* 寝ていたのを起こされた（はじめは目をしょぼしょぼさせる） */
+    bool fleeing;               /* 驚いて逃げている（速く歩く） */
+    uint32_t reply_at;          /* 鳴いて返事をする時刻（0 ならしない） */
+    int look_reply_percent;     /* 歩いて来て見るときに、返事をする確率 */
     uint32_t last_tick;
     uint32_t blink_at;
     uint32_t rng;
@@ -500,6 +554,7 @@ static void walk(int target, state_t after, uint32_t now)
     k.target = target;
     k.after_walk = after;
     k.left = target < (int)k.x;
+    k.fleeing = false;
     enter(ST_WALK, now, 0);
 }
 
@@ -509,6 +564,13 @@ static void arrive(uint32_t now)
     switch (k.after_walk) {
     case ST_SLEEP:
         enter(ST_SLEEP, now, 20000 + (uint32_t)rnd(40000));
+        break;
+    case ST_LOOK:
+        k.fleeing = false;
+        k.sleepy = false;
+        enter(ST_LOOK, now, k.look_words[0] == '.' ? WARY_MS : LOOK_MS);
+        if (k.look_reply_percent > 0 && rnd(100) < k.look_reply_percent)
+            k.reply_at = now + 500;
         break;
     case ST_EAT:
         k.left = false;
@@ -544,6 +606,7 @@ void kitten_init(uint32_t seed, uint32_t now_ms)
     k.last_tick = now_ms;
     k.react = -1;
     k.words = WORDS[0];
+    k.look_words = "?";
     sit(now_ms);
 }
 
@@ -556,7 +619,7 @@ void kitten_tick(uint32_t now_ms, bool night)
 
     switch (k.state) {
     case ST_WALK: {
-        float step = WALK_SPEED * (float)dt / 1000.0f;
+        float step = (k.fleeing ? FLEE_SPEED : WALK_SPEED) * (float)dt / 1000.0f;
         float d = (float)k.target - k.x;
         if (d > -step && d < step) {
             k.x = (float)k.target;
@@ -572,11 +635,81 @@ void kitten_tick(uint32_t now_ms, bool night)
         else if ((int32_t)(now_ms - k.blink_at) >= 160)
             k.blink_at = now_ms + 1500 + (uint32_t)rnd(3500);
         break;
+    case ST_STARTLE:
+        if ((int32_t)(now_ms - k.until) >= 0) {
+            /* 部屋の遠い方へ逃げて、用心して見る */
+            int far = k.x < (ROOM_WALK_MIN + ROOM_WALK_MAX) / 2 ? ROOM_WALK_MAX : ROOM_WALK_MIN;
+            k.look_words = "...";
+            k.look_reply_percent = 0;
+            walk(far, ST_LOOK, now_ms);
+            k.fleeing = true;
+        }
+        break;
     default:
         if ((int32_t)(now_ms - k.until) >= 0)
             sit(now_ms);
         break;
     }
+}
+
+/* こちらを向く。reply_percent の確率で、少しして鳴いて返事をする */
+static void look(const char *words, int reply_percent, uint32_t now_ms)
+{
+    k.sleepy = k.state == ST_SLEEP;
+    k.look_words = words;
+    k.reply_at = 0;
+    k.fleeing = false;
+    enter(ST_LOOK, now_ms, k.sleepy ? LOOK_MS + 600 : LOOK_MS);
+    if (rnd(100) < reply_percent)
+        k.reply_at = now_ms + (k.sleepy ? 1100 : 600);
+}
+
+/* 驚いている・用心している・威嚇している・鳴いているときは、呼んでも聞かない */
+static bool busy(void)
+{
+    return k.state == ST_HISS || k.state == ST_STARTLE || k.state == ST_REACT || k.fleeing ||
+           (k.state == ST_LOOK && k.look_words[0] == '.');
+}
+
+void kitten_hear_call(uint32_t now_ms)
+{
+    if (busy())
+        return;
+    /* 見ているところをもう一度呼ばれたら、たいてい返事をする */
+    int reply = k.state == ST_LOOK ? 80 : k.state == ST_SLEEP ? 30 : 55;
+    look("?", reply, now_ms);
+}
+
+void kitten_hear_clap(int count, uint32_t now_ms)
+{
+    if (busy())
+        return;
+    if (count >= 2 && k.state != ST_SLEEP) {
+        /* 続けて叩くと、部屋の真ん中まで来て見上げる */
+        k.look_words = "?";
+        k.look_reply_percent = 70;
+        k.reply_at = 0;
+        k.sleepy = false;
+        walk((ROOM_WALK_MIN + ROOM_WALK_MAX) / 2, ST_LOOK, now_ms);
+        return;
+    }
+    look(k.state == ST_SLEEP ? "?" : "!", 0, now_ms);
+}
+
+void kitten_startle(uint32_t now_ms)
+{
+    if (k.state == ST_HISS || k.state == ST_STARTLE || k.fleeing)
+        return;
+    k.reply_at = 0;
+    enter(ST_STARTLE, now_ms, STARTLE_MS);
+}
+
+bool kitten_reply_due(uint32_t now_ms)
+{
+    if (!k.reply_at || (int32_t)(now_ms - k.reply_at) < 0)
+        return false;
+    k.reply_at = 0;
+    return k.state == ST_LOOK;
 }
 
 void kitten_meow(uint32_t now_ms)
@@ -592,18 +725,23 @@ void kitten_meow(uint32_t now_ms)
         w = WORDS[rnd(WORD_COUNT)];
     } while (w == k.words);
     k.words = w;
+    k.reply_at = 0;
+    k.fleeing = false;
     enter(ST_REACT, now_ms, REACT_MS);
 }
 
 void kitten_hiss(uint32_t now_ms)
 {
+    k.reply_at = 0;
+    k.fleeing = false;
     enter(ST_HISS, now_ms, HISS_MS);
 }
 
 void kitten_walk_to(int x, uint32_t now_ms)
 {
-    if (k.state == ST_HISS || k.state == ST_REACT)
+    if (k.state == ST_HISS || k.state == ST_REACT || k.state == ST_STARTLE || k.fleeing)
         return;
+    k.reply_at = 0;
     walk(x, ST_SIT, now_ms);
 }
 
@@ -626,7 +764,7 @@ void kitten_draw(uint32_t *fb, uint32_t now_ms)
 
     switch (k.state) {
     case ST_WALK:
-        draw_sprite(fb, (t / 170) % 2 ? &SP_WALK_B : &SP_WALK_A, cx, ROOM_FLOOR_Y, k.left);
+        draw_sprite(fb, (t / (k.fleeing ? 70 : 170)) % 2 ? &SP_WALK_B : &SP_WALK_A, cx, ROOM_FLOOR_Y, k.left);
         break;
     case ST_GROOM:
         draw_sprite(fb, (t / 320) % 2 ? &SP_GROOM_B : &SP_GROOM_A, cx, ROOM_FLOOR_Y, false);
@@ -651,6 +789,27 @@ void kitten_draw(uint32_t *fb, uint32_t now_ms)
             hop = t < 90 ? 2 : t < 220 ? 4 : t < 320 ? 2 : 0;
         draw_sprite(fb, s, cx, ROOM_FLOOR_Y - hop, false);
         draw_bubble(fb, k.words, cx + 7, ROOM_FLOOR_Y - 16 - hop, paper, ink);
+        break;
+    }
+    case ST_LOOK: {
+        /* 起こされたときは、はじめ目をしょぼしょぼさせる */
+        bool drowsy = k.sleepy && t < 700 && (t / 175) % 2 == 0;
+        draw_sprite(fb, drowsy ? &SP_BLINK : &SP_LOOK, cx, ROOM_FLOOR_Y, false);
+        if (t >= (k.sleepy ? 500u : 120u))
+            draw_bubble(fb, k.look_words, cx + 7, ROOM_FLOOR_Y - 17, paper, ink);
+        break;
+    }
+    case ST_STARTLE: {
+        /* 跳び上がって（いちばん高くて 9 ドット）、降りたあとは震える */
+        int hop = 0, shake = 0;
+        if (t < 420) {
+            float u = (float)t / 420.0f;
+            hop = (int)(36.0f * u * (1.0f - u) + 0.5f);
+        } else {
+            shake = (t / 45) % 2 ? 1 : -1;
+        }
+        draw_sprite(fb, &SP_STARTLE, cx + shake, ROOM_FLOOR_Y - hop, false);
+        draw_bubble(fb, "!!", cx + 8, ROOM_FLOOR_Y - 17 - hop, RGB(255, 246, 200), RGB(200, 90, 20));
         break;
     }
     case ST_HISS: {
@@ -685,6 +844,9 @@ bool kitten_pose(const char *name, uint32_t now_ms)
     else if (strcmp(name, "eat") == 0) { k.x = ROOM_BOWL_X; enter(ST_EAT, now_ms, 100000); }
     else if (strcmp(name, "sleep") == 0) { k.x = ROOM_BED_X; enter(ST_SLEEP, now_ms, 100000); }
     else if (strcmp(name, "hiss") == 0) { enter(ST_HISS, now_ms - 500, 100000); }
+    else if (strcmp(name, "look") == 0) { k.look_words = "?"; enter(ST_LOOK, now_ms - 500, 100000); }
+    else if (strcmp(name, "startle") == 0) { enter(ST_STARTLE, now_ms, 100000); }
+    else if (strcmp(name, "flee") == 0) { k.x = 120; k.look_words = "..."; walk(40, ST_LOOK, now_ms); k.fleeing = true; }
     else return false;
     return true;
 }

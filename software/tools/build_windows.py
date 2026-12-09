@@ -41,7 +41,7 @@ LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "background.c", "skin.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c", "applist.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
-COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c"]
+COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c"]
 UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c"]
 
 # コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
@@ -56,9 +56,10 @@ APP_LIST = [
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
     # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
-    {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c"],
-     "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c"],
-     "tests": []},
+    # 耳（マイク）があるので、mic.c も使う
+    {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c", "ears.c"],
+     "shared": ["keys_source.c", "platform.c", "link.c", "serial_port.c", "mic.c"],
+     "tests": [("ears_test.c", ["ears.c"])]},
     {"name": "run", "sources": ["run_main.c", "run_view.c", "runner.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("runner_test.c", ["runner.c"])]},

@@ -1,6 +1,6 @@
 # skjar-neko（部屋でくつろぐ子猫）
 
-画面を部屋に見立てて、ドット絵の子猫がくつろぐファンアプリ。キーを打っていると、ときどき子猫がこちらを向いて「ニャー」と鳴く。Enter では、ときどき毛を逆立てて「シャー」と威嚇する。タッチ UI（`skjar-ui`）とは別の実行ファイルで、タッチ UI と一緒にビルドされ、`cmake --install` で一緒に入る。
+画面を部屋に見立てて、ドット絵の子猫がくつろぐファンアプリ。キーを打っていると、ときどき子猫がこちらを向いて「ニャー」と鳴く。Enter では、ときどき毛を逆立てて「シャー」と威嚇する。マイクで音も聞いていて、呼ぶと振り向き、大きな音には驚いて逃げる。タッチ UI（`skjar-ui`）とは別の実行ファイルで、タッチ UI と一緒にビルドされ、`cmake --install` で一緒に入る。
 
 - **コンソールから起動し、キーボードモードで動く。** タッチ UI からは System タブの「Open console」でコンソールに出て、ログインして打つ：
 
@@ -17,17 +17,25 @@ skjar-neko
 - **ふだん：** 放っておくと、座る（まばたき、しっぽ）・歩く・毛づくろい・ごはん・ベッドで寝る を気ままに繰り返す。夜は寝に行きやすい。
 - **キーを押すと：** ときどき（初期値は 8%。`--meow-chance <0〜100>` で変えられる）、こちらを向いて鳴く。鳴いたあと 4 秒は鳴かない。外れたときは何もせず、くつろいだまま（寝ていれば起こさない）。毎回鳴いて吹き出しが変わるとうるさいので、こうした。鳴くときは、同じ 1 匹の子猫のしぐさが前と違うものになる（目を細めて鳴く・目を開けて鳴く・ウインク・前足を上げる・ぴょんと跳ねる）。吹き出しの言葉も変わる（NYA、MEW、NYAN…）。
 - **Enter：** ときどき（初期値は 30%。`--hiss-chance <0〜100>` で変えられる）、毛を逆立てて牙をむき、震えて「SHAA!」。その間、部屋が赤くなる。外れたときは、ほかのキーと同じ扱い。
+- **音（耳）：** 本体のマイク（ICS-43434）の音を聞き分けて反応する。
+  - **呼ぶ**（声を 0.2 秒くらい）と、耳を立ててこちらを向き「?」。ときどき鳴いて返事をする（見ているところをもう一度呼ぶと、たいてい返事をする）。寝ていても起きる（はじめは目をしょぼしょぼさせる）。
+  - **手を 1 回叩く**と「!」とこちらを見る。**2 回続けて叩く**（0.9 秒のうち）と、部屋の真ん中まで歩いて来て見上げ、たいてい鳴く。
+  - **大きな音**（初期値は −28 dBFS、およそ 92 dB SPL より大きい。`--loud-dbfs` で変えられる）には、毛をふくらませて跳び上がり「!!」、部屋の遠い方へ走って逃げ、しばらく「...」と用心して見ている。その間は呼んでも来ない。
+  - 聞き分け方（[src/ears.c](src/ears.c)）：10 ms ごとに大きさを測り、まわりの静かなときの大きさ（床）をゆっくり追う。声は「80〜800 Hz の周期で同じ形を繰り返す音が、合わせて 200 ms」。手を叩く音は「30 ms 前より 18 dB 以上急に大きくなり、120 ms のうちに 15 dB 下がる」。換気扇のようにずっと鳴っている音には慣れる。
+  - **キーの音は聞かない：** キーを押した前後（前 150 ms・後 400 ms）の短い音は、手を叩いた音にしない。**自分の鳴き声も聞かない：** 鳴いている間と、そのあと 0.4 秒はマイクを聞かない（スピーカーの音を拾って、自分に反応しないように）。
+  - マイクは `arecord`（`/etc/asound.conf` の既定の録音のデバイス。[software/os/asound.conf](../../os/asound.conf)）で読む。`--mic <device>` でデバイスを変え、`--no-ears` で聞かない。マイクを開けなければ、音には反応しないで動く。Windows では既定の録音デバイス。
+  - しきい値を合わせるときは `--ears-debug`：大きさ・床・声らしさを 0.5 秒ごとに、聞き分けた音（`call` `clap` `loud`）をそのつど標準エラーに出す。
 - **部屋：** 窓の外は時刻で昼と夜が替わり（18 時〜6 時が夜）、壁の時計は今の時刻を指す。夜は部屋が少し暗くなり、ランプのまわりだけ明るい。
 - 絵は 320 × 80 ドットで描き、6 倍にして画面いっぱい（1920 × 480）に出す。部屋は四角の組み合わせ（[src/room.c](src/room.c)）、子猫は文字で書いたドット絵（[src/kitten.c](src/kitten.c)）で、画像のファイルは持たない。前のコマと違う所だけを描き直す。鳴き声は猫の録音（ニャー 3 種とシャー。Freesound の CC0：ニャーは [Luke100000](https://freesound.org/s/476918/)、シャーは [Zabuhailo](https://freesound.org/s/146963/)）を実行ファイルに埋め込み（[src/cat_recordings.inc](src/cat_recordings.inc)）、起動時に一時フォルダ（`$TMPDIR` か `/tmp`）に書いて、終わるときに消す（[src/cat_sound.c](src/cat_sound.c)）。音は `aplay` で鳴らす。
 - タッチ UI が出ている間は起動しない（画面と UART を取り合わない）。
 - `/dev/fb0`、`/dev/input/event*`、`/dev/tty1`、`/dev/serial0` を開くので、ユーザーが `video`、`input`、`dialout` のグループに入っていること（Raspberry Pi OS の最初のユーザーは入っている）。
-- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--link <tty|COMn|->` は RP2040 との UART（実機の初期値は `/dev/serial0`。`-` なら線を開かず、送る行を標準エラーに出す）。確認用に、`--snapshot <bmp>` は画面を BMP に書いて終わり（`--pose <名前>` で子猫の姿を選ぶ：`sit` `meow` `wink` `paw` `walk` `groom` `eat` `sleep` `hiss`）、`--hour <0〜23>` は時刻の「時」を決め（昼と夜を見る）、`--write-sounds <prefix>` は鳴き声を `<prefix>meow0.wav`〜`meow2.wav` と `<prefix>hiss.wav` に書いて終わる。`--record <mp4>` は紹介の動画用で、台本（[src/neko_main.c](src/neko_main.c) の `RECORD_CUES`）どおりに子猫を動かし、画面を動画にして終わる（ffmpeg が要る。音は入れない）。`--events <txt>` を付けると、台本の区切り・打った 1 打・鳴いた・威嚇した を時刻つきで書く。
+- オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--link <tty|COMn|->` は RP2040 との UART（実機の初期値は `/dev/serial0`。`-` なら線を開かず、送る行を標準エラーに出す）。確認用に、`--snapshot <bmp>` は画面を BMP に書いて終わり（`--pose <名前>` で子猫の姿を選ぶ：`sit` `meow` `wink` `paw` `walk` `groom` `eat` `sleep` `hiss` `look` `startle` `flee`）、`--hour <0〜23>` は時刻の「時」を決め（昼と夜を見る）、`--write-sounds <prefix>` は鳴き声を `<prefix>meow0.wav`〜`meow2.wav` と `<prefix>hiss.wav` に書いて終わる。`--record <mp4>` は紹介の動画用で、台本（[src/neko_main.c](src/neko_main.c) の `RECORD_CUES`）どおりに子猫を動かし、画面を動画にして終わる（ffmpeg が要る。音は入れない）。`--events <txt>` を付けると、台本の区切り・打った 1 打・鳴いた・威嚇した を時刻つきで書く。
 - **紹介の動画：** 画面を白く光らせた本体のレンダリング（[docs/images/render_blank.png](../../../docs/images/render_blank.png)）の画面に `--record` の動画をはめ込み（skjar-type の [make_type_demo.py](../type/tools/make_type_demo.py) を使う）、下の帯に説明の字幕を付け、鳴き声とキーの音（合成）を `--events` の時刻に置く。42 秒で、座る → ごはん → 毛づくろい → PC で打つと、ときどき鳴く → Enter でシャー → 夜になって寝る、の順。動画では、鳴くのは見せたいところだけにしてある（実際は 1 打ごとに 8%）。鳴き声の録音は大きさがまちまちなので、動画ではそろえて大きくしている。このフォルダの `build-demo/neko_render.mp4`（音つき）と、動く WebP（音なし）ができる（`build-demo/` は Git に入れない）。先に下の「ビルド」で `skjar-neko.exe` を作っておく。Python の numpy と Pillow、日本語のフォント（Windows なら游ゴシック）が要る。
 
 ```bat
 py tools\make_neko_demo.py
 ```
-- **Windows で試す：** 窓を選んで、PC のキーボードで打つ（Enter で威嚇、Esc で終わり）。RP2040 がないので、線は開かない（`--link -`）。標準入力に `OUT,PC` と打つとキーボードモードのつもりになり、`ACT` や `ACT,ENT` と打つと、RP2040 から届いたことになる。XIAO RP2040 を COM ポートでつなげば `--link COM5` のようにもできる。
+- **Windows で試す：** 窓を選んで、PC のキーボードで打つ（Enter で威嚇、Esc で終わり）。PC のマイクに向かって呼んだり手を叩いたりすると、実機と同じように反応する。RP2040 がないので、線は開かない（`--link -`）。標準入力に `OUT,PC` と打つとキーボードモードのつもりになり、`ACT` や `ACT,ENT` と打つと、RP2040 から届いたことになる。XIAO RP2040 を COM ポートでつなげば `--link COM5` のようにもできる。
 
 ```bat
 ..\..\build-windows\skjar-neko.exe --zoom 75
@@ -50,6 +58,7 @@ py tools\build_windows.py
 | [src/room.c](src/room.c) | 部屋のドット絵（窓の昼と夜、時計、家具。LVGL を使わない） |
 | [src/kitten.c](src/kitten.c) | 子猫のドット絵と動き、吹き出し（LVGL を使わない） |
 | [src/cat_sound.c](src/cat_sound.c) | 鳴き声を一時フォルダに書いて鳴らす |
+| [src/ears.c](src/ears.c) | 耳：マイクの音から、呼ぶ声・手を叩く音・大きな音を聞き分ける（テストは [tests/ears_test.c](tests/ears_test.c)） |
 | [tools/make_neko_demo.py](tools/make_neko_demo.py) | 説明付きの紹介の動画（レンダリングの画面にはめ込み、字幕と音を付ける） |
 | [src/cat_recordings.inc](src/cat_recordings.inc) | 鳴き声の録音（wav をそのまま C の配列にしたもの。CC0、出典はファイルの先頭） |
-| [software/common/src/](../../common/src/) の `link.c`、`serial_port.c`、`keys_source.c`、`platform.c` | RP2040 との UART、キーの読み取り、時刻と音。タッチ UI・ほかのアプリと共通 |
+| [software/common/src/](../../common/src/) の `link.c`、`serial_port.c`、`keys_source.c`、`platform.c`、`mic.c` | RP2040 との UART、キーの読み取り、時刻と音、マイク。タッチ UI・ほかのアプリと共通 |

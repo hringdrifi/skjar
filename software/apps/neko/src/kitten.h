@@ -4,6 +4,8 @@
  * 放っておくと、座る・歩く・毛づくろい・ごはん・ベッドで寝る を気ままに繰り返す。
  * kitten_meow（キーが押された）で、こちらを向いて鳴く。しぐさと吹き出しは押すたびに変わる。
  * kitten_hiss（Enter）で、毛を逆立てて威嚇する。寝ていても起きる。
+ * 音（ears.c が聞き分ける）にも反応する：呼ぶと振り向き、手を叩くと「!」、続けて叩くと寄って来る。
+ * 大きな音には跳び上がって驚き、部屋の遠い方へ逃げる。
  */
 #ifndef SKJAR_KITTEN_H
 #define SKJAR_KITTEN_H
@@ -18,6 +20,14 @@ void kitten_tick(uint32_t now_ms, bool night);
 
 void kitten_meow(uint32_t now_ms);
 void kitten_hiss(uint32_t now_ms);
+/* 呼ばれた（声）：振り向いて「?」。寝ていれば起きる。ときどき鳴いて返事をする（kitten_reply_due） */
+void kitten_hear_call(uint32_t now_ms);
+/* 手を叩いた：「!」とこちらを見る。count（続けて叩いた数）が 2 以上なら、部屋の真ん中まで来て見上げる */
+void kitten_hear_clap(int count, uint32_t now_ms);
+/* 大きな音：跳び上がって驚き、部屋の遠い方へ逃げて、しばらく用心して見る */
+void kitten_startle(uint32_t now_ms);
+/* 鳴いて返事をする時刻になったら true（1 回だけ）。呼んだ側が鳴き声を出して kitten_meow を呼ぶ */
+bool kitten_reply_due(uint32_t now_ms);
 /* 床の x（部屋のドット）まで歩かせる（画面を叩いたとき） */
 void kitten_walk_to(int x, uint32_t now_ms);
 /* 部屋の点（x, y）が子猫の上か */
@@ -28,7 +38,8 @@ void kitten_draw(uint32_t *fb, uint32_t now_ms);
 /* 威嚇している最中か（部屋を赤くする） */
 bool kitten_hissing(void);
 
-/* 確認用：決まった姿にする（"sit" "meow" "wink" "paw" "walk" "groom" "eat" "sleep" "hiss"）。
+/* 確認用：決まった姿にする（"sit" "meow" "wink" "paw" "walk" "groom" "eat" "sleep" "hiss"
+ * "look" "startle" "flee"）。
  * 知らない名前なら false */
 bool kitten_pose(const char *name, uint32_t now_ms);
 

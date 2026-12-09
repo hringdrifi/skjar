@@ -10,10 +10,13 @@
  * - PC がつながっていなければ、キーは CM0 に来る（サイバーデッキモード）。そのときはキーを自分で読む
  *   （common/src/keys_source.c）。Esc で終わる。
  * - 終わるのは、画面の右上の × か、（サイバーデッキモードの）Esc。終わると BYE を送り、キーはコンソールに戻る。
+ * - 耳がある：マイク（common/src/mic.c）の音を ears.c が聞き分け、呼ぶと振り向き、手を叩くと「!」と見て、
+ *   2 回続けて叩くと寄って来る。大きな音には跳び上がって驚き、逃げる。キーの音と、自分の鳴き声は聞かない。
  *
  * 使い方：skjar-neko [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]
  *                    [--vt <path>] [--zoom <percent>]
  *                    [--meow-chance <percent>] [--hiss-chance <percent>]
+ *                    [--no-ears] [--mic <device>] [--loud-dbfs <dBFS>] [--ears-debug]
  *                    [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]
  *                    [--record <mp4> [--events <txt>]]
  *
@@ -22,7 +25,12 @@
  * --meow-chance：キーを押したときに鳴く確率（%。初期値 8）。外れたときは何もしない（子猫はくつろいだまま）。
  *   鳴いたあと MEOW_QUIET_MS の間は鳴かない。
  * --hiss-chance：Enter で威嚇する確率（%。初期値 30）。外れたときは、ほかのキーと同じ扱い。
- * --snapshot：確認用。画面を BMP に書いて終わる（--pose で子猫の姿：sit meow wink paw walk groom eat sleep hiss。
+ * --no-ears：マイクを開かない（音に反応しない）。
+ * --mic：録音のデバイス（arecord の -D。初期値は既定のデバイス。Windows では使わない）。
+ * --loud-dbfs：これより大きな音で驚く（dBFS。初期値 −28。マイク ICS-43434 でおよそ 92 dB SPL）。
+ * --ears-debug：聞こえている大きさ・床・声らしさを 0.5 秒ごとに、聞き分けた音をそのつど標準エラーに出す（しきい値を合わせるとき）。
+ * --snapshot：確認用。画面を BMP に書いて終わる（--pose で子猫の姿：sit meow wink paw walk groom eat sleep hiss
+ *   look startle flee。
  *   --hour で時刻の「時」を決めて、昼と夜を見る）。
  * --record：紹介の動画用。台本（RECORD_CUES）どおりに子猫を動かし、画面（1920 × 480）を 1 コマずつ ffmpeg に
  *   渡して動画にする（skjar-type の --record と同じやり方。時計は動画の時刻で進める）。音は入れない。
@@ -57,9 +65,11 @@
 #include "lvgl.h"
 
 #include "cat_sound.h"
+#include "ears.h"
 #include "keys_source.h"
 #include "kitten.h"
 #include "link.h"
+#include "mic.h"
 #include "platform.h"
 #include "room.h"
 
@@ -72,6 +82,10 @@
 #define MEOW_QUIET_MS 4000
 /* Enter で威嚇する確率（%）。外れたときは、ほかのキーと同じ扱い */
 #define HISS_CHANCE_DEFAULT 30
+/* 手を叩く音が、前のからこれより短い間に続いたら「続けて叩いた」 */
+#define CLAP_PAIR_MS 900
+/* 自分の鳴き声のあと、響きが消えるまで聞かない時間 */
+#define OWN_SOUND_TAIL_MS 400
 
 typedef struct {
     const char *link_path;
@@ -89,6 +103,10 @@ typedef struct {
     const char *write_sounds;
     const char *record;         /* 紹介の動画用：台本どおりに動かして、画面を動画にして終わる */
     const char *events;         /* --record で起きたことを書くファイル */
+    bool no_ears;               /* マイクを開かない */
+    const char *mic;            /* 録音のデバイス（NULL なら既定） */
+    float loud_dbfs;            /* これより大きな音で驚く */
+    bool ears_debug;
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -106,6 +124,7 @@ static void usage(const char *argv0)
             "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>]\n"
             "          [--meow-chance <percent>] [--hiss-chance <percent>]\n"
+            "          [--no-ears] [--mic <device>] [--loud-dbfs <dBFS>] [--ears-debug]\n"
             "          [--snapshot <bmp> [--pose <name>]] [--hour <0-23>] [--seed <n>] [--write-sounds <prefix>]\n"
             "          [--record <mp4> [--events <txt>]]\n", argv0);
 }
@@ -125,6 +144,7 @@ static int parse_args(int argc, char **argv)
     opt.hour = -1;
     opt.hiss_chance = HISS_CHANCE_DEFAULT;
     opt.meow_chance = MEOW_CHANCE_DEFAULT;
+    opt.loud_dbfs = EARS_LOUD_DBFS_DEFAULT;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -143,6 +163,10 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--write-sounds") == 0 && v) { opt.write_sounds = v; i++; }
         else if (strcmp(a, "--record") == 0 && v) { opt.record = v; i++; }
         else if (strcmp(a, "--events") == 0 && v) { opt.events = v; i++; }
+        else if (strcmp(a, "--no-ears") == 0) { opt.no_ears = true; }
+        else if (strcmp(a, "--mic") == 0 && v) { opt.mic = v; i++; }
+        else if (strcmp(a, "--loud-dbfs") == 0 && v) { opt.loud_dbfs = (float)atof(v); i++; }
+        else if (strcmp(a, "--ears-debug") == 0) { opt.ears_debug = true; }
         else { usage(argv[0]); return -1; }
     }
     if (opt.rotate != 0 && opt.rotate != 90 && opt.rotate != 180 && opt.rotate != 270) {
@@ -151,6 +175,10 @@ static int parse_args(int argc, char **argv)
     }
     if (opt.hiss_chance < 0 || opt.hiss_chance > 100 || opt.meow_chance < 0 || opt.meow_chance > 100) {
         fprintf(stderr, "--meow-chance and --hiss-chance must be between 0 and 100\n");
+        return -1;
+    }
+    if (opt.loud_dbfs < -80.0f || opt.loud_dbfs > 0.0f) {
+        fprintf(stderr, "--loud-dbfs must be between -80 and 0\n");
         return -1;
     }
     if (opt.zoom < 25 || opt.zoom > 400) {
@@ -364,6 +392,10 @@ static void meow(void)
     rng = rng * 1664525u + 1013904223u;
     int variant = (int)((rng >> 12) % CAT_MEOW_COUNT);
     cat_sound_meow(variant);
+    /* スピーカーの鳴き声をマイクが拾うので、鳴いている間は聞かない */
+    char kind[8];
+    snprintf(kind, sizeof kind, "meow%d", variant);
+    ears_deaf(now_ms(), cat_sound_ms(kind) + OWN_SOUND_TAIL_MS);
     if (events)
         fprintf(events, "%u meow %d\n", (unsigned)now_ms(), variant);
 }
@@ -372,6 +404,7 @@ static void hiss(void)
 {
     kitten_hiss(now_ms());
     cat_sound_hiss();
+    ears_deaf(now_ms(), cat_sound_ms("hiss") + OWN_SOUND_TAIL_MS);
     if (events)
         fprintf(events, "%u hiss\n", (unsigned)now_ms());
 }
@@ -389,6 +422,7 @@ static void key_pressed(void)
     static uint32_t quiet_until;
     static bool meowed;
     uint32_t now = now_ms();
+    ears_key(now);
     if (meowed && (int32_t)(now - quiet_until) < 0)
         return;
     if (!roll(opt.meow_chance))
@@ -401,6 +435,7 @@ static void key_pressed(void)
 /* Enter が押された：ときどき（opt.hiss_chance %）威嚇する。それ以外は、ほかのキーと同じ扱い */
 static void enter_pressed(void)
 {
+    ears_key(now_ms());
     if (roll(opt.hiss_chance))
         hiss();
     else
@@ -532,6 +567,53 @@ static void on_key(uint32_t key)
 static bool link_ok;
 static void step(void);
 
+/* ---- 耳：マイクの音を聞き分けて、子猫を反応させる ---- */
+
+static bool ears_on;
+
+static void hear(void)
+{
+    if (!ears_on)
+        return;
+    static int16_t buf[4800];
+    static uint32_t last_clap, debug_at;
+    static bool clapped;
+    uint32_t now = now_ms();
+    for (int i = 0; i < 8; i++) {
+        int n = mic_read(buf, (int)(sizeof buf / sizeof buf[0]), 0);
+        if (n < 0) {
+            fprintf(stderr, "neko: the microphone stopped, not listening any more\n");
+            mic_close();
+            ears_on = false;
+            return;
+        }
+        if (n == 0)
+            break;
+        ears_event_t ev = ears_feed(buf, n, now);
+        if (ev == EARS_NONE)
+            continue;
+        if (opt.ears_debug)
+            fprintf(stderr, "ears: %s\n", ears_event_name(ev));
+        if (ev == EARS_LOUD) {
+            kitten_startle(now);
+        } else if (ev == EARS_CLAP) {
+            bool pair = clapped && now - last_clap < CLAP_PAIR_MS;
+            kitten_hear_clap(pair ? 2 : 1, now);
+            /* 3 回目は、また 1 回目から数える */
+            clapped = !pair;
+            last_clap = now;
+        } else {
+            kitten_hear_call(now);
+        }
+    }
+    if (opt.ears_debug && (int32_t)(now - debug_at) >= 0) {
+        float level, floor_db, voicing;
+        ears_levels(&level, &floor_db, &voicing);
+        fprintf(stderr, "ears: level %6.1f dBFS  floor %6.1f  voice %.2f\n", level, floor_db, voicing);
+        debug_at = now + 500;
+    }
+}
+
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
@@ -546,6 +628,7 @@ static void poll_cb(lv_timer_t *t)
     }
     act_seen = enter_seen = false;
     keys_source_poll();
+    hear();
     step();
 }
 
@@ -556,6 +639,8 @@ static void step(void)
     struct tm tm;
     platform_localtime(time(NULL), &tm);
     kitten_tick(now, is_night(room_hour(&tm)));
+    if (kitten_reply_due(now))
+        meow();     /* 呼ばれて、鳴いて返事をする */
     render(now);
     if (mode_hide_at && (int32_t)(now - mode_hide_at) >= 0) {
         lv_obj_set_hidden(mode_label, true);
@@ -779,6 +864,12 @@ int main(int argc, char **argv)
     }
 
     cat_sound_init();
+    ears_reset(opt.loud_dbfs);
+    if (!opt.no_ears) {
+        ears_on = mic_open(opt.mic);
+        if (!ears_on)
+            fprintf(stderr, "neko: no microphone, the kitten will not hear you\n");
+    }
 
     /* キーボードモード：画面にタッチキーはないので、物理キーだけで打てるレイヤーにしてもらう */
     link_set_touch_keys(false);
@@ -809,6 +900,8 @@ int main(int argc, char **argv)
         link_send_bye();
         link_close();
     }
+    if (ears_on)
+        mic_close();
     cat_sound_cleanup();
     restore_console();
     return 0;
