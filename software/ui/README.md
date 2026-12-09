@@ -205,7 +205,7 @@ Media タブの上の行の「PC / SKJAR」で、ボタンの相手を選ぶ（`
 
 Media タブの上の行の右端の「Key sound」を押すと、キーを打つたびに、CM0 がタイプライターのような音を鳴らす。ボタンは押すたびに 切 → Clack → Thock → Snap → 切 と回り、選んだ音を 1 回鳴らして、名前をボタンに出す（切のときの表示は「Key sound off」）（`ui.conf` の `key_sound=off` / `clack` / `thock` / `snap`。初期値は切）。
 
-その右の「Enter bell」は、Enter のときにベルを鳴らすかを選ぶ。押すたびに入・切が替わり、Enter で鳴る音を 1 回鳴らす。切（表示は「Bell off」）にすると、Enter もほかのキーと同じ音になる（`ui.conf` の `enter_bell=on` / `off`。初期値は入）。Key sound が切の間は、押せない。録画（`--record`）で 3 通りの表示（Key sound 切、ベル入、ベル切）を確かめた（2026-12-08）。押して切り替えるところは、動かして確かめていない。
+その右の「Enter bell」は、Enter のときにベルを鳴らすかを選ぶ。押すたびに入・切が替わり、Enter で鳴る音を 1 回鳴らす。切（表示は「Bell off」）にすると、Enter もほかのキーと同じ音になる（`ui.conf` の `enter_bell=on` / `off`。初期値は入）。Key sound が切の間は、押せない。録画（`--record`）で 3 通りの表示（Key sound 切、ベル入、ベル切）を確かめた（2026-12-08）。Key sound を切で起動すると、入にしても Enter bell が押せないままだった（LVGL の `lv_buttonmatrix_set_map` は、ボタンの数が同じだと前の DISABLED / CHECKED を残す）ので、付け直す前に消すようにした。Windows の窓で、切で起動 → Key sound を入 → Enter bell を押して切・入、Key sound を切まで回して印が外れ Enter bell が押せなくなることを確かめた（2026-12-09）。
 
 | 音 | 聞こえ方 |
 |---|---|
