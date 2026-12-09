@@ -1138,6 +1138,8 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
                                         LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
     lv_buttonmatrix_set_one_checked(media_source_matrix, true);
     lv_obj_set_size(media_source_matrix, 300, LV_PCT(100));
+    /* 並びの枠は出さない（ボタンのすき間に枠の線が見えないように） */
+    lv_obj_set_style_border_width(media_source_matrix, 0, 0);
     lv_obj_set_style_pad_all(media_source_matrix, 0, 0);
     lv_buttonmatrix_set_button_ctrl(media_source_matrix, (uint32_t)settings()->media_source,
                                     LV_BUTTONMATRIX_CTRL_CHECKED);
@@ -1149,8 +1151,13 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_grow(media_title, 1);
     lv_obj_set_height(media_title, LV_SIZE_CONTENT);
     media_status = text(src, &lv_font_montserrat_28);
-    /* Key sound の切と、音の種類（右端） */
-    lv_obj_t *ks = lv_buttonmatrix_create(src);
+    /* Key sound と Enter bell は 1 組なので、ほかよりすき間を詰めて並べる（右端） */
+    lv_obj_t *sound = plain_box(src);
+    lv_obj_set_size(sound, LV_SIZE_CONTENT, LV_PCT(100));
+    lv_obj_set_flex_flow(sound, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(sound, 8, 0);
+    /* Key sound の切と、音の種類 */
+    lv_obj_t *ks = lv_buttonmatrix_create(sound);
     key_sound_show(ks);
     lv_obj_set_size(ks, 270, LV_PCT(100));
     lv_obj_set_style_pad_all(ks, 0, 0);
@@ -1158,7 +1165,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     glass_matrix(ks);
     press_look(ks, LV_PART_ITEMS | LV_STATE_PRESSED);
     /* Enter でベルを鳴らすか（Key sound の右） */
-    lv_obj_t *eb = enter_bell_button = lv_buttonmatrix_create(src);
+    lv_obj_t *eb = enter_bell_button = lv_buttonmatrix_create(sound);
     enter_bell_show();
     lv_obj_set_size(eb, 230, LV_PCT(100));
     lv_obj_set_style_pad_all(eb, 0, 0);
@@ -1248,6 +1255,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_buttonmatrix_set_button_ctrl_all(off, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
     lv_buttonmatrix_set_one_checked(off, true);
     lv_obj_set_size(off, 520, LV_PCT(100));
+    lv_obj_set_style_border_width(off, 0, 0);   /* 並びの枠は出さない（ボタンのすき間に線が見えないように） */
     lv_obj_set_style_pad_all(off, 0, 0);
     for (uint32_t i = 0; i < COUNT(screen_off_choices); i++)
         if (settings()->screen_off_s == screen_off_choices[i])
