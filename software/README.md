@@ -24,6 +24,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 | [apps/doom/](apps/doom/) | `skjar-doom`：Doom（Crispy Doom にパッチを当ててパネルで動かす。GPL-2.0-or-later） |
 | [apps/neko/](apps/neko/) | `skjar-neko`：部屋でくつろぐドット絵の子猫。キーを押すと鳴く（キーボードモードで動く。PC で打ちながら鳴く） |
 | [apps/run/](apps/run/) | `skjar-run`：横スクロールのランナー（パフィンが岩を跳び越え、カモメの下をくぐる） |
+| [apps/tune/](apps/tune/) | `skjar-tune`：楽器のチューナー（マイクで聴き、音名とずれを、オーディオ機器のパネルふうの画面に針のメーターで見せる） |
 | [apps/type/](apps/type/) | `skjar-type`：打鍵練習（決まった時間、英単語を打って WPM と正確さを見る） |
 | [apps/write/](apps/write/) | `skjar-write`：ワープロ（ローマ字からのかな漢字変換で日本語を書き、Markdown のファイルに保存する。見出しや太字は画面でそれらしく見える） |
 
