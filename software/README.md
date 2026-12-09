@@ -6,7 +6,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 |---|---|
 | [ui/](ui/) | 専用 UI（タッチ UI、`skjar-ui`） |
 | [apps/](apps/) | コンソールか、タッチ UI の Apps タブから起動するアプリ。1 つずつフォルダに分ける（下） |
-| [common/](common/) | タッチ UI とアプリが共有するコード（[src/](common/src/)：時刻と待ちの `platform.c`、設定のフォルダの `settings.c`、物理キーを読む `keys_source.c`、RP2040 との UART の `link.c` と `serial_port.c`）と、LVGL の設定（[lv_conf.h](common/lv_conf.h)） |
+| [common/](common/) | タッチ UI とアプリが共有するコード（[src/](common/src/)：時刻と待ちの `platform.c`、設定のフォルダの `settings.c`、物理キーを読む `keys_source.c`、RP2040 との UART の `link.c` と `serial_port.c`、マイクを読む `mic.c`）と、LVGL の設定（[lv_conf.h](common/lv_conf.h)） |
 | [CMakeLists.txt](CMakeLists.txt)、[tools/build_windows.py](tools/build_windows.py) | ビルド（下） |
 | [os/](os/) | OS の設定とイメージを作るスクリプト |
 

@@ -37,6 +37,33 @@ bool cat_sound_write(const char *path, const char *kind)
     return false;
 }
 
+static uint32_t le32(const unsigned char *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+uint32_t cat_sound_ms(const char *kind)
+{
+    for (size_t i = 0; i < sizeof recordings / sizeof recordings[0]; i++) {
+        if (strcmp(kind, recordings[i].name) != 0)
+            continue;
+        /* RIFF の見出し：28 バイト目から 1 秒のバイト数。そのあとの "data" の大きさ */
+        const unsigned char *d = recordings[i].data;
+        size_t n = recordings[i].size;
+        if (n < 44)
+            return 0;
+        uint32_t bytes_per_s = le32(d + 28);
+        for (size_t at = 12; at + 8 <= n && bytes_per_s;) {
+            uint32_t len = le32(d + at + 4);
+            if (memcmp(d + at, "data", 4) == 0)
+                return (uint32_t)((uint64_t)len * 1000u / bytes_per_s);
+            at += 8 + len + (len & 1);
+        }
+        return 0;
+    }
+    return 0;
+}
+
 static void temp_dir(char *out, size_t size)
 {
 #if defined(_WIN32)
