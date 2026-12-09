@@ -948,6 +948,8 @@ static void enter_bell_show(void)
     enter_bell_map[0] = on ? LV_SYMBOL_BELL "  Enter bell" : LV_SYMBOL_BELL "  Bell off";
     enter_bell_map[1] = "";
     lv_buttonmatrix_set_map(eb, enter_bell_map);
+    /* set_map は、ボタンの数が同じだと前の印を残す（set_button_ctrl も足すだけ）。前の DISABLED / CHECKED を消してから付け直す */
+    lv_buttonmatrix_clear_button_ctrl_all(eb, LV_BUTTONMATRIX_CTRL_DISABLED | LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_buttonmatrix_set_button_ctrl_all(eb, LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
     if (!settings()->key_sound)
         lv_buttonmatrix_set_button_ctrl(eb, 0, LV_BUTTONMATRIX_CTRL_DISABLED);
@@ -981,6 +983,8 @@ static void key_sound_show(lv_obj_t *ks)
     key_sound_map[0] = label;
     key_sound_map[1] = "";
     lv_buttonmatrix_set_map(ks, key_sound_map);
+    /* 切に戻ったとき、前の印（CHECKED）が残らないように消す */
+    lv_buttonmatrix_clear_button_ctrl_all(ks, LV_BUTTONMATRIX_CTRL_CHECKED);
     /* 知らせ（VALUE_CHANGED）は、離したときに受ける（CLICK_TRIG） */
     lv_buttonmatrix_set_button_ctrl_all(ks, LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
     if (k > 0) {
