@@ -192,8 +192,10 @@ static char apps_dir[700];
 static app_entry_t launch;       /* 叩かれたアプリ */
 static bool launching;           /* アプリを動かすために、メインループを抜ける */
 
-/* 登録ファイルを読む。フォルダは --apps か、実行ファイルの近く：インストールしたときの
- * <prefix>/share/skjar/apps（実行ファイルは <prefix>/bin）、なければビルドのフォルダの apps */
+/* 登録ファイルを読む。フォルダは --apps か、次のものを順にすべて読んで 1 つの一覧にする（同じ名前なら先のもの）：
+ * インストールしたときの <prefix>/share/skjar/apps（実行ファイルは <prefix>/bin）、ビルドのフォルダの apps、
+ * CMake の外で入れるアプリ（Doom の build.sh install）が置く /usr/local/share/skjar/apps。
+ * 後から入れたアプリが、UI をどこから動かしていても出るように */
 static void load_apps(void)
 {
     char bin[512] = "";
@@ -206,27 +208,45 @@ static void load_apps(void)
     }
     if (opt.apps_dir) {
         snprintf(apps_dir, sizeof apps_dir, "%s", opt.apps_dir);
-        app_count = applist_load(apps_dir, bin, apps, APPLIST_MAX);
-    } else {
-        static const char *const places[] = { "%s%c..%cshare%cskjar%capps", "%s%capps" };
-        app_count = -1;
-        for (size_t i = 0; i < sizeof places / sizeof places[0] && app_count < 0; i++) {
-            snprintf(apps_dir, sizeof apps_dir, places[i], bin, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP);
-            app_count = applist_load(apps_dir, bin, apps, APPLIST_MAX);
+        app_count = applist_load(apps_dir, bin, apps, 0, APPLIST_MAX);
+        if (app_count < 0) {
+            fprintf(stderr, "apps: no folder %s\n", apps_dir);
+            app_count = 0;
         }
+        fprintf(stderr, "apps: %d in %s\n", app_count, apps_dir);
+        return;
     }
-    if (app_count < 0) {
-        fprintf(stderr, "apps: no folder %s\n", apps_dir);
-        app_count = 0;
+    static const char *const places[] = {
+        "%s%c..%cshare%cskjar%capps",
+        "%s%capps",
+#if !defined(_WIN32)
+        "/usr/local/share/skjar/apps",
+#endif
+    };
+    app_count = 0;
+    apps_dir[0] = '\0';
+    for (size_t i = 0; i < sizeof places / sizeof places[0]; i++) {
+        char dir[sizeof apps_dir];
+        snprintf(dir, sizeof dir, places[i], bin, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP, DIR_SEP);
+        int n = applist_load(dir, bin, apps, app_count, APPLIST_MAX);
+        if (n < 0)
+            continue;
+        fprintf(stderr, "apps: read %s (%d new)\n", dir, n - app_count);
+        app_count = n;
+        if (!apps_dir[0])
+            snprintf(apps_dir, sizeof apps_dir, "%s", dir);   /* 「No apps installed」に出す、最初に見つけたフォルダ */
     }
-    fprintf(stderr, "apps: %d in %s\n", app_count, apps_dir);
+    int ready = 0;
+    for (int i = 0; i < app_count; i++)
+        ready += apps[i].installed;
+    fprintf(stderr, "apps: %d (%d installed)\n", app_count, ready);
 }
 
 /* Apps タブのタイルが叩かれた：RP2040 に知らせて（UI がいなくなるので、物理キーを CM0 へ）、メインループを
  * 抜ける。そのあと main がアプリを動かす */
 static void launch_app(const app_entry_t *app)
 {
-    if (opt.record || launching)
+    if (opt.record || launching || !app->installed)
         return;
     fprintf(stderr, "apps: starting %s (%s)\n", app->name, app->path);
     launch = *app;

@@ -1501,6 +1501,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
 /* ---- Apps：コンソールから起動するアプリのタイル ---- */
 
 #define APP_TILE_W 300
+#define APP_TILE_MIN_W 200
 
 static void app_tile_cb(lv_event_t *e)
 {
@@ -1532,7 +1533,12 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
     for (int i = 0; i < actions.app_count; i++) {
         const app_entry_t *app = &actions.apps[i];
         lv_obj_t *b = lv_button_create(*panel);
+        /* 幅は APP_TILE_W まで。アプリが増えたら、全部が画面に入るよう細くする（APP_TILE_MIN_W より
+         * 細くはしない。それでも入らなければ、横になぞって送る） */
         lv_obj_set_size(b, APP_TILE_W, LV_PCT(100));
+        lv_obj_set_flex_grow(b, 1);
+        lv_obj_set_style_min_width(b, APP_TILE_MIN_W, 0);
+        lv_obj_set_style_max_width(b, APP_TILE_W, 0);
         lv_obj_set_style_pad_all(b, 20, 0);
         lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_pad_row(b, 12, 0);
@@ -1553,10 +1559,19 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
         lv_obj_set_flex_grow(about, 1);
         lv_obj_set_style_text_font(about, &lv_font_montserrat_20, 0);
         lv_obj_set_style_text_opa(about, LV_OPA_80, 0);
-        /* 動いている間、物理キーがどこへ行くか（ふつうのアプリは CM0 が受け取るので、PC には打てない） */
+        /* 動いている間、物理キーがどこへ行くか（ふつうのアプリは CM0 が受け取るので、PC には打てない）。
+         * 実行ファイルが入っていないアプリは、薄くして叩けなくし、探したコマンドを出す */
         lv_obj_t *keys = lv_label_create(b);
-        lv_label_set_text(keys, app->keys_to_pc ? LV_SYMBOL_KEYBOARD "  Keys stay on the PC"
-                                                : LV_SYMBOL_KEYBOARD "  Takes the keys");
+        if (!app->installed) {
+            char cmd[sizeof app->exec];
+            snprintf(cmd, sizeof cmd, "%s", app->exec);
+            cmd[strcspn(cmd, " \t")] = '\0';
+            lv_label_set_text_fmt(keys, LV_SYMBOL_WARNING "  Not installed (%s)", cmd);
+            lv_obj_add_state(b, LV_STATE_DISABLED);
+            lv_obj_set_style_opa(b, LV_OPA_50, 0);
+        } else
+            lv_label_set_text(keys, app->keys_to_pc ? LV_SYMBOL_KEYBOARD "  Keys stay on the PC"
+                                                    : LV_SYMBOL_KEYBOARD "  Takes the keys");
         lv_obj_set_style_text_font(keys, &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_opa(keys, LV_OPA_70, 0);
     }

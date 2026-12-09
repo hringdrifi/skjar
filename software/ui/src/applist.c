@@ -135,10 +135,20 @@ static bool is_app_file(const char *file)
     return n > sizeof SUFFIX - 1 && strcmp(file + n - (sizeof SUFFIX - 1), SUFFIX) == 0;
 }
 
-/* 登録ファイルを 1 つ読んで、使えるものなら out に足す */
+static app_entry_t *find_name(app_entry_t *list, int count, const char *name)
+{
+    for (int i = 0; i < count; i++)
+        if (strcmp(list[i].name, name) == 0)
+            return &list[i];
+    return NULL;
+}
+
+/* 登録ファイルを 1 つ読んで out に足す。実行ファイルが見つからないものも、installed = false で足す。
+ * 同じ名前がもうあれば足さない（先に読んだフォルダが勝つ。ただし、先のものが入っていなくて、こちらが
+ * 入っていれば置き換える） */
 static void add_file(const char *dir, const char *file, const char *bin_dir, app_entry_t *out, int max, int *count)
 {
-    if (*count >= max || !is_app_file(file))
+    if (!is_app_file(file))
         return;
     char path[600];
     snprintf(path, sizeof path, "%s" SEP "%s", dir, file);
@@ -149,21 +159,27 @@ static void add_file(const char *dir, const char *file, const char *bin_dir, app
     size_t n = fread(text, 1, sizeof text - 1, f);
     fclose(f);
     text[n] = '\0';
-    app_entry_t *e = &out[*count];
-    if (!applist_parse(text, e)) {
+    app_entry_t e;
+    if (!applist_parse(text, &e)) {
         fprintf(stderr, "apps: %s needs name= and exec=\n", path);
         return;
     }
-    if (!find_program(e->exec, bin_dir, e->path, sizeof e->path)) {
-        fprintf(stderr, "apps: %s is not installed (%s)\n", e->name, e->exec);
+    e.installed = find_program(e.exec, bin_dir, e.path, sizeof e.path);
+    app_entry_t *same = find_name(out, *count, e.name);
+    if (same) {
+        if (!same->installed && e.installed)
+            *same = e;
         return;
     }
-    (*count)++;
+    if (*count >= max)
+        return;
+    if (!e.installed)
+        fprintf(stderr, "apps: %s is not installed (%s)\n", e.name, e.exec);
+    out[(*count)++] = e;
 }
 
-int applist_load(const char *dir, const char *bin_dir, app_entry_t *out, int max)
+int applist_load(const char *dir, const char *bin_dir, app_entry_t *out, int count, int max)
 {
-    int count = 0;
 #if defined(_WIN32)
     char pattern[600];
     snprintf(pattern, sizeof pattern, "%s\\*" SUFFIX, dir);
@@ -171,7 +187,7 @@ int applist_load(const char *dir, const char *bin_dir, app_entry_t *out, int max
     intptr_t h = _findfirst(pattern, &fd);
     if (h == -1) {
         /* 登録ファイルが 1 つもないのか、フォルダがないのか */
-        return _access(dir, 0) == 0 ? 0 : -1;
+        return _access(dir, 0) == 0 ? count : -1;
     }
     do {
         add_file(dir, fd.name, bin_dir, out, max, &count);

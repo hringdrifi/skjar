@@ -5,7 +5,8 @@
 #
 #   sudo apt install -y build-essential automake autoconf libtool pkg-config python3 libsdl2-dev libsdl2-mixer-dev
 #   sh build.sh                 ビルドする（build/ の下。4B で数分）
-#   sudo sh build.sh install    入れる（/usr/local/bin/skjar-doom と /usr/local/lib/skjar/doom/crispy-doom）
+#   sudo sh build.sh install    入れる（/usr/local/bin/skjar-doom、/usr/local/lib/skjar/doom/crispy-doom、
+#                               Apps タブの登録 /usr/local/share/skjar/apps/doom.app）
 #
 # Crispy Doom のソースはリポジトリに入れず、build/crispy-doom/ に git clone する（版は下の tag）。
 # そこへ、パネル用の 90° 回転（crispy_rotate.py）と 3 画面モード（crispy_triple.py）を足す。
@@ -24,6 +25,8 @@ if [ "$1" = "install" ]; then
     fi
     install -D -m 755 "$engine" /usr/local/lib/skjar/doom/crispy-doom
     install -D -m 755 "$here/skjar-doom" /usr/local/bin/skjar-doom
+    # タッチ UI の Apps タブの登録（CMake の install を走らせなくても、タブに出るように）
+    install -D -m 644 "$here/doom.app" /usr/local/share/skjar/apps/doom.app
     echo "installed /usr/local/bin/skjar-doom"
     exit 0
 fi

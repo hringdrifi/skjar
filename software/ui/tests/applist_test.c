@@ -108,17 +108,50 @@ static void test_load(void)
     write_file(tmp("/apps/notes.txt"), "name=Notes\nexec=skjar-a\n");
 
     app_entry_t list[APPLIST_MAX];
-    int n = applist_load(tmp("/apps"), tmp("/bin"), list, APPLIST_MAX);
-    CHECK(n == 3);      /* 実行ファイルがない・項目が足りない・.app でないものは出さない */
-    if (n == 3) {
+    int n = applist_load(tmp("/apps"), tmp("/bin"), list, 0, APPLIST_MAX);
+    CHECK(n == 4);      /* 項目が足りない・.app でないものは出さない。実行ファイルがないものは出す */
+    if (n == 4) {
         CHECK(strcmp(list[0].name, "Bravo") == 0);      /* order の順、同じなら名前の順 */
         CHECK(strcmp(list[1].name, "Charlie") == 0);
         CHECK(strcmp(list[2].name, "Alpha") == 0);
+        CHECK(strcmp(list[3].name, "Missing") == 0);
+        CHECK(list[0].installed && list[1].installed && list[2].installed);
+        CHECK(!list[3].installed);
         CHECK(strstr(list[2].path, "skjar-a") != NULL);
         CHECK(strstr(list[2].path, "--flag") == NULL);  /* 実行ファイルのパスに引数は入らない */
     }
-    CHECK(applist_load(tmp("/apps"), tmp("/bin"), list, 2) == 2);
-    CHECK(applist_load(tmp("/no-such-folder"), NULL, list, APPLIST_MAX) == -1);
+    CHECK(applist_load(tmp("/apps"), tmp("/bin"), list, 0, 2) == 2);
+    CHECK(applist_load(tmp("/no-such-folder"), NULL, list, 0, APPLIST_MAX) == -1);
+    CHECK(applist_load(tmp("/no-such-folder"), NULL, list, 3, APPLIST_MAX) == -1);
+}
+
+/* 2 つ目のフォルダ（後から入れたアプリ）を足す */
+static void test_merge(void)
+{
+    MKDIR(tmp("/more"));
+    MKDIR(tmp("/more-bin"));
+    write_file(tmp("/more-bin/skjar-not-installed-anywhere" EXE), "");
+    write_file(tmp("/more-bin/skjar-d" EXE), "");
+    write_file(tmp("/more/d.app"), "name=Delta\nexec=skjar-d\norder=5\n");
+    write_file(tmp("/more/b.app"), "name=Bravo\nexec=skjar-d\norder=90\n");     /* 同じ名前：先のものが残る */
+    write_file(tmp("/more/missing.app"), "name=Missing\nexec=skjar-not-installed-anywhere\n");
+
+    app_entry_t list[APPLIST_MAX];
+    int n = applist_load(tmp("/apps"), tmp("/bin"), list, 0, APPLIST_MAX);
+    CHECK(n == 4);
+    n = applist_load(tmp("/more"), tmp("/more-bin"), list, n, APPLIST_MAX);
+    CHECK(n == 5);
+    if (n == 5) {
+        CHECK(strcmp(list[0].name, "Delta") == 0);      /* 足したあとも order の順 */
+        CHECK(strcmp(list[1].name, "Bravo") == 0);
+        CHECK(list[1].order == 20);
+        CHECK(strcmp(list[4].name, "Missing") == 0);
+        CHECK(list[4].installed);                       /* 入っていなかったものは、入っているもので置き換える */
+        CHECK(strstr(list[4].path, "more-bin") != NULL);
+    }
+    n = applist_load(tmp("/apps"), tmp("/bin"), list, 0, APPLIST_MAX);
+    CHECK(applist_load(tmp("/more"), tmp("/more-bin"), list, n, n) == n);  /* いっぱいなら足さない */
+    CHECK(strcmp(list[0].name, "Bravo") == 0);
 }
 
 int main(void)
@@ -126,6 +159,7 @@ int main(void)
     test_parse();
     test_split();
     test_load();
+    test_merge();
     if (failures)
         return 1;
     printf("applist: ok\n");

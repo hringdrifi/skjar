@@ -1,8 +1,9 @@
 /*
- * Apps タブに出すアプリの一覧。アプリごとの登録ファイル（<名前>.app）を、1 つのフォルダから読む。
+ * Apps タブに出すアプリの一覧。アプリごとの登録ファイル（<名前>.app）を、フォルダから読む。
  *
  * 登録ファイルは software/apps/<名前>/<名前>.app に置き、インストールで <prefix>/share/skjar/apps/ に
- * 集める（ビルドのフォルダでは apps/）。中身は、設定のファイルと同じ「名前=値」を 1 行に 1 つ：
+ * 集める（ビルドのフォルダでは apps/。CMake の外で入れるアプリ（Doom）は、自分のインストールで
+ * /usr/local/share/skjar/apps/ に置く）。UI はいくつかのフォルダを順に読んで、1 つの一覧にする。中身は、設定のファイルと同じ「名前=値」を 1 行に 1 つ：
  *
  *   name=Typing                 タイルに出す名前（英数字。必須）
  *   about=Timed typing test     1〜2 行の説明
@@ -12,7 +13,8 @@
  *   keys=pc                     動いている間もキーを PC に送るアプリ（キーボードモード）。なければ cm0
  *   user=root                   skjar-ui と同じユーザー（root）で動かす。なければ --app-user のユーザー
  *
- * `#` で始まる行は読み飛ばす。実行ファイルが見つからないアプリは、一覧に出さない。
+ * `#` で始まる行は読み飛ばす。実行ファイルが見つからないアプリも一覧に入れる（installed = false。
+ * タイルは出すが、起動はできない）。
  */
 #ifndef SKJAR_APPLIST_H
 #define SKJAR_APPLIST_H
@@ -30,6 +32,7 @@ typedef struct {
     int order;
     bool keys_to_pc;        /* keys=pc */
     bool as_root;           /* user=root */
+    bool installed;         /* 実行ファイルが見つかった（path に入っている） */
 } app_entry_t;
 
 /* 登録ファイルの中身を読む。name と exec がそろっていれば true */
@@ -38,8 +41,9 @@ bool applist_parse(const char *text, app_entry_t *out);
 /* コマンドの 1 行を、その場で空白で区切る。argv に入れた数を返す（最後に NULL を入れる。max は NULL を含む） */
 int applist_split(char *command, char **argv, int max);
 
-/* dir の *.app を読んで、並び順に out に入れる。bin_dir は skjar-ui のあるフォルダ（NULL なら PATH だけ）。
- * 入れた数を返す。フォルダが開けなければ −1 */
-int applist_load(const char *dir, const char *bin_dir, app_entry_t *out, int max);
+/* dir の *.app を読んで、out の count 個目から足し、全体を並び順に並べ直す。同じ名前のアプリは足さない
+ * （先に読んだものが勝つ。入っていないものは、入っているもので置き換える）。bin_dir は skjar-ui の
+ * あるフォルダ（NULL なら PATH だけ）。足したあとの数を返す。フォルダが開けなければ −1（out は元のまま） */
+int applist_load(const char *dir, const char *bin_dir, app_entry_t *out, int count, int max);
 
 #endif /* SKJAR_APPLIST_H */
