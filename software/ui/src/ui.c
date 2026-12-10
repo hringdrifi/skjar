@@ -283,9 +283,16 @@ static void apply_look(look_t look)
         else
             lv_obj_remove_local_style_prop(glass_list[i].obj, LV_STYLE_BG_OPA, glass_list[i].sel);
     }
-    for (int i = 0; i < press_count; i++)
-        lv_obj_set_style_recolor_opa(press_list[i].obj, picture ? PRESS_DARKEN_GLASS : PRESS_DARKEN_PLAIN,
+    /* 押している間：黒を重ねて暗くする。地が黒に近いスキン（Cyber、Term）は、明るい色を重ねて光らせる */
+    const bool press_light = skin && skin->press_opa > 0;
+    for (int i = 0; i < press_count; i++) {
+        lv_obj_set_style_recolor(press_list[i].obj, press_light ? lv_color_hex(skin->press) : lv_color_black(),
+                                 press_list[i].sel);
+        lv_obj_set_style_recolor_opa(press_list[i].obj,
+                                     press_light ? skin->press_opa
+                                     : picture  ? PRESS_DARKEN_GLASS : PRESS_DARKEN_PLAIN,
                                      press_list[i].sel);
+    }
 
     /* 直に色を付けてある所を塗り直す */
     copy_key_look(keys_matrix, LV_PART_ITEMS | LV_STATE_CHECKED);
