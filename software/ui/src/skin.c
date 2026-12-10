@@ -101,7 +101,8 @@ static const skin_t cyber = {
 static const skin_t term = {
     .c = { .ground = 0x030605, .panel = 0x06100D, .chip = 0x10302A, .accent = 0xFF9A3C, .badge = 0xFF9A3C,
            .list_top = 0x06100D, .list_bottom = 0x06100D, .list_sel_top = 0x9AF2DC, .list_sel_bottom = 0x86E4CC,
-           .list_border = 0x5FD6BE, .press = 0x9AF2DC, .press_opa = 110 },        /* 押すとミント色に光る */
+           .list_border = 0x5FD6BE, .press = 0x9AF2DC, .press_opa = 110,         /* 押すとミント色に光る */
+           .heading = 0xFF9A3C },                                                /* 見出しはアンバー */
     .text = 0x9AF2DC,                                               /* ミント色の蛍光体 */
     .border = 0x3FA896,                                             /* 暗いミント */
     .item = { 0x06100D, 0x06100D, 0x5FD6BE, 0x9AF2DC, 0 },          /* 黒い地に、細いミントの枠 */
