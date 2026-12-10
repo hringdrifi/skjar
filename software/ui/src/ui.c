@@ -236,7 +236,7 @@ static void glass_matrix_with(lv_obj_t *m, lv_state_t pressed)
     }
 }
 
-/* 見出し（時計、箱の題とそのアイコン、Media の曲名）：スキンが差し色（skin_colors_t の heading）を持つなら、
+/* 見出し（時計、Media の曲名）：スキンが差し色（skin_colors_t の heading）を持つなら、
  * その色にする。持たなければ、普段の色（字は付けた色を外す、アイコンは作ったときの色）に戻す */
 typedef struct {
     lv_obj_t *obj;
@@ -1294,8 +1294,6 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_t *l = lv_label_create(title);
     lv_label_set_text(l, "Backlight");
     lv_obj_set_style_image_recolor(sun, lv_obj_get_style_text_color(l, LV_PART_MAIN), 0);
-    heading(sun);
-    heading(l);
     bl_slider = lv_slider_create(row);
     lv_slider_set_range(bl_slider, BACKLIGHT_MIN, 255);
     lv_slider_set_value(bl_slider, backlight_level(), LV_ANIM_OFF);
@@ -1308,7 +1306,6 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
      * ui.conf に選べない値（試すときの 10 秒など）が書いてあれば、どれも選ばれていない表示になる */
     lv_obj_t *off_title = lv_label_create(row);
     lv_label_set_text(off_title, LV_SYMBOL_EYE_CLOSE "  Screen off");
-    heading(off_title);
     static const char *screen_off_map[] = { "Never", "5 min", "15 min", "30 min", "" };
     lv_obj_t *off = lv_buttonmatrix_create(row);
     lv_buttonmatrix_set_map(off, screen_off_map);
@@ -1465,8 +1462,6 @@ static lv_obj_t *selector(lv_obj_t *parent, const lv_image_dsc_t *icon, const ch
     lv_label_set_text(l, title);
     if (img)
         lv_obj_set_style_image_recolor(img, lv_obj_get_style_text_color(l, LV_PART_MAIN), 0);
-    heading(img);
-    heading(l);
     lv_obj_t *m = lv_buttonmatrix_create(col);
     lv_buttonmatrix_set_map(m, map);
     lv_buttonmatrix_set_button_ctrl_all(m, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
@@ -1499,7 +1494,6 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     glass(deck, LV_PART_MAIN, 90);
     lv_obj_t *deck_title = lv_label_create(deck);
     lv_label_set_text(deck_title, LV_SYMBOL_KEYBOARD "  Cyberdeck mode");
-    heading(deck_title);
     action_button(deck, "> _  Open console", console_cb);
     lv_obj_t *deck_hint = lv_label_create(deck);
     lv_label_set_text(deck_hint, "Type  skjar  in the console to come back");
@@ -1548,7 +1542,6 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_pad_row(stats, 8, 0);
     lv_obj_t *cpu_title = lv_label_create(stats);
     lv_label_set_text(cpu_title, "CPU (60 s)");
-    heading(cpu_title);
     cpu_chart = lv_chart_create(stats);
     lv_obj_set_width(cpu_chart, LV_PCT(100));
     lv_obj_set_flex_grow(cpu_chart, 1);

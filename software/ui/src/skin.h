@@ -38,7 +38,7 @@ typedef struct {
      * 地が黒に近いスキン（Cyber、Term）は、暗くしても見分けられないので、明るい色を重ねて光らせる */
     uint32_t press;
     uint8_t press_opa;
-    /* 見出し（時計、箱の題、Media の曲名）の字の差し色。0 なら地の字のまま */
+    /* 見出し（時計、Media の曲名、Typing の WPM の数字）の字の差し色。0 なら地の字のまま */
     uint32_t heading;
 } skin_colors_t;
 
