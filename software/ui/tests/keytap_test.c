@@ -152,6 +152,51 @@ int main(void)
     keytap_reset();
     CHECK(!is_down[3] && !is_held[5] && downs[5] == 0);
 
+    /* 動かさずに載せ続ける（長押し）：KEYTAP_HOLD_MS で押し、離すまで押したまま */
+    start();
+    a = (keytap_finger_t){ 3, 500, 200 };
+    uint32_t t0 = now + 10;
+    while (now + 10 < t0 + KEYTAP_HOLD_MS)
+        CHECK(!step(&a, 1));
+    CHECK(downs[3] == 0 && is_held[3]);
+    CHECK(!step(&a, 1));
+    CHECK(downs[3] == 1 && is_down[3] && !is_held[3]);
+    for (int i = 0; i < 100; i++)       /* 1 秒載せたまま：押したまま、押し直さない */
+        CHECK(!step(&a, 1));
+    CHECK(downs[3] == 1 && ups[3] == 0 && is_down[3]);
+    /* 長押しのあとは、指を動かしてもスワイプにしない */
+    a.x += 100;
+    CHECK(!step(&a, 1));
+    CHECK(is_down[3]);
+    /* 離したら離す。打ち直さない */
+    CHECK(!none());
+    CHECK(ups[3] == 1 && !is_down[3] && downs[3] == 1);
+    for (int i = 0; i < 5; i++)
+        CHECK(!none());
+    CHECK(downs[3] == 1);
+
+    /* 長押しの手前で動かした：スワイプ（押さない） */
+    start();
+    a = (keytap_finger_t){ 3, 500, 200 };
+    for (int i = 0; i < 30; i++)
+        CHECK(!step(&a, 1));
+    a.y += 60;
+    CHECK(step(&a, 1));
+    CHECK(downs[3] == 0);
+
+    /* 長押し中に、ほかの指でスワイプ：長押しのキーも離す */
+    start();
+    a = (keytap_finger_t){ 3, 500, 200 };
+    for (int i = 0; i < KEYTAP_HOLD_MS / 10 + 2; i++)
+        CHECK(!step(&a, 1));
+    CHECK(is_down[3]);
+    two[0] = a;
+    two[1] = (keytap_finger_t){ 7, 1300, 200 };
+    CHECK(!step(two, 2));
+    two[1].x += 60;
+    CHECK(step(two, 2));
+    CHECK(!is_down[3] && ups[3] == 1 && downs[7] == 0);
+
     if (failures) {
         fprintf(stderr, "keytap_test: %d failure(s)\n", failures);
         return 1;

@@ -10,7 +10,9 @@ static keytap_output_t out;
 static uint32_t held;                   /* 指が載っていて、まだ打っていないキー（ビット i） */
 static uint32_t touched_prev;           /* 前の回に指があったキー */
 static uint32_t tapping;                /* 打っている途中（押して、離すのを待っている）キー */
+static uint32_t holding;                /* 長押しで押しっぱなしにしているキー（指が離れたら離す） */
 static int start_x[KEYTAP_MAX_KEYS], start_y[KEYTAP_MAX_KEYS];
+static uint32_t start_ms[KEYTAP_MAX_KEYS];
 static uint32_t tap_up_ms[KEYTAP_MAX_KEYS];
 static int contacts_prev;
 
@@ -34,6 +36,16 @@ static void tap_up(int i)
         out.key(i, false, out.user);
 }
 
+static void hold_up(int i)
+{
+    uint32_t bit = 1u << i;
+    if (!(holding & bit))
+        return;
+    holding &= ~bit;
+    if (out.key)
+        out.key(i, false, out.user);
+}
+
 void keytap_init(const keytap_output_t *o)
 {
     if (o)
@@ -46,6 +58,7 @@ void keytap_reset(void)
     for (int i = 0; i < KEYTAP_MAX_KEYS; i++) {
         set_held(i, false);
         tap_up(i);
+        hold_up(i);
     }
     touched_prev = 0;
     contacts_prev = 0;
@@ -68,6 +81,8 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
         if (touched & bit)
             continue;       /* 同じキーに 2 本目の指。1 本目だけ見る */
         touched |= bit;
+        if (holding & bit)
+            continue;       /* 長押し中：指が動いても、離すまで押したまま */
         if (held & bit) {
             if (abs(fingers[k].x - start_x[i]) > SWIPE_START_PX || abs(fingers[k].y - start_y[i]) > SWIPE_START_PX)
                 swipe = true;
@@ -75,9 +90,15 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
             /* 触れはじめ */
             start_x[i] = fingers[k].x;
             start_y[i] = fingers[k].y;
+            start_ms[i] = now_ms;
             set_held(i, true);
         }
     }
+
+    /* 長押しのキー：指が離れた（ほかのキーへ滑ったときも）ら離す。スワイプにも、打つのにも数えない */
+    for (int i = 0; i < KEYTAP_MAX_KEYS; i++)
+        if ((holding & (1u << i)) && !(touched & (1u << i)))
+            hold_up(i);
 
     /* 指が消えたキー：指の数が減っていれば離した（打つ）。減っていなければ、指は隣へ滑った */
     uint32_t gone = held & ~touched;
@@ -99,6 +120,19 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
             tap_up(i);      /* 続けて叩いた。前のぶんを離してから押し直す */
         tapping |= bit;
         tap_up_ms[i] = now_ms + TAP_HOLD_MS;
+        if (out.key)
+            out.key(i, true, out.user);
+    }
+
+    /* 動かさずに KEYTAP_HOLD_MS 載せ続けたキー：ここで押し、指が離れるまで押したままにする
+     * （PC のキーリピートや、長押しで別の働きをするキーが使える。あとから指を動かしても Pad へは移らない） */
+    for (int i = 0; i < KEYTAP_MAX_KEYS; i++) {
+        uint32_t bit = 1u << i;
+        if (!(held & touched & bit) || (int32_t)(now_ms - start_ms[i]) < KEYTAP_HOLD_MS)
+            continue;
+        set_held(i, false);
+        tap_up(i);          /* 直前に叩いたぶんが残っていれば、先に離す */
+        holding |= bit;
         if (out.key)
             out.key(i, true, out.user);
     }
