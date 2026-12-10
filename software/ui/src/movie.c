@@ -241,8 +241,7 @@ bool movie_start(const char *path, bool sound)
 #if !defined(_WIN32)
     video_command(cmd, sizeof cmd, path, "-c:v h264_v4l2m2m");
     ok = platform_pipe_open(cmd) && platform_pipe_read(frame, FRAME_BYTES) == FRAME_BYTES;
-    fprintf(stderr, "movie: hardware decoding %s
-", ok ? "on" : "not available");
+    fprintf(stderr, "movie: hardware decoding %s\n", ok ? "on" : "not available");
 #endif
     if (!ok) {
         video_command(cmd, sizeof cmd, path, "");
