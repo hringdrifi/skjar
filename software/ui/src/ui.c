@@ -8,8 +8,8 @@
  *          （7〜10 行目）で、レイヤーで変わり、Vial で変えられる。押した・離したを番号で RP2040 に送る
  *   Pad    トラックパッド（trackpad.c。マルチタッチは touch_source.c）、スクロールの帯、L / M / R
  *   Media  メディアキー（固定。PC に送るか、CM0 で鳴らす音楽を操作するか）と、バックライトの明るさ
- *   System 左から、UI を離れる（コンソール、Wi-Fi）、画面（Look、Widget strip）、入力（Back on typing、
- *          Swipe to pad）、状態（CPU のグラフとメモリ）、本体（技適の表示とライセンス、RP2040 の UF2、電源を切る）
+ *   System 左から、CPU のグラフとメモリとコンソール、画面（Look、Widget strip）、入力（Back on typing、
+ *          Swipe to pad）、本体（Wi-Fi、技適の表示とライセンス、RP2040 の UF2、電源を切る）
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
  *          終わると UI に戻る（一覧は applist.c、起動は main.c）
  *
@@ -1481,9 +1481,6 @@ static lv_obj_t *selector(lv_obj_t *parent, const lv_image_dsc_t *icon, const ch
 /* System タブの余白：列の間、列の中の箱やボタンの間（選ぶボタンの間は selector() の 8） */
 #define SYS_COL_GAP   24
 #define SYS_ROW_GAP   12
-/* 左の 3 つの列（UI を離れる、画面、入力）は、上の箱と下の箱の高さを 4 : 3 に分ける。3 つの列で境目の高さが揃う */
-#define SYS_UPPER     4
-#define SYS_LOWER     3
 
 /* 箱を縦に重ねる列。width が 0 なら、残りの幅を取る */
 static lv_obj_t *system_column(lv_obj_t *parent, int width)
@@ -1507,7 +1504,7 @@ static void share_height(lv_obj_t *o, int grow)
     lv_obj_set_flex_grow(o, grow);
 }
 
-/* 見出しのある枠（Cyberdeck mode、CPU）。selector() の箱と同じ見た目 */
+/* 見出しのある枠（CPU、Cyberdeck mode）。selector() の箱と同じ見た目 */
 static lv_obj_t *titled_box(lv_obj_t *parent, const char *title)
 {
     lv_obj_t *box = lv_obj_create(parent);
@@ -1521,12 +1518,11 @@ static lv_obj_t *titled_box(lv_obj_t *parent, const char *title)
 }
 
 /*
- * System タブは、左から 5 つのまとまりに並べる（まとまりの名前は画面には出さない）。
- *   UI を離れる  Cyberdeck mode（Open console）、Wi-Fi：どちらも UI の画面を手放して別の画面に移る
- *   画面         Look、Widget strip
- *   入力         Back on typing、Swipe to pad
- *   状態         CPU のグラフとメモリ
- *   本体         Regulatory & licenses、RP2040 UF2 (hold)、Power off (hold)（危ない電源を右下の隅に）
+ * System タブは、左から 4 つの列に並べる（まとまりの名前は画面には出さない）。
+ *   状態とコンソール  CPU のグラフとメモリ、その下に Cyberdeck mode（Open console）
+ *   画面              Look、Widget strip
+ *   入力              Back on typing、Swipe to pad（同じ高さ）
+ *   本体              Wi-Fi、Regulatory & licenses、RP2040 UF2 (hold)、Power off (hold)（危ない電源を右下の隅に）
  */
 static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
 {
@@ -1536,12 +1532,28 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_pad_column(*panel, SYS_COL_GAP, 0);
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
 
-    /* ---- UI を離れる ---- */
-    lv_obj_t *leave = system_column(*panel, 340);
+    /* ---- 状態とコンソール ---- */
+    lv_obj_t *left = system_column(*panel, 400);
+
+    /* CPU の使用率（直近 60 秒）とメモリ */
+    lv_obj_t *stats = titled_box(left, "CPU (60 s)");
+    share_height(stats, 1);
+    cpu_chart = lv_chart_create(stats);
+    lv_obj_set_width(cpu_chart, LV_PCT(100));
+    lv_obj_set_flex_grow(cpu_chart, 1);
+    glass(cpu_chart, LV_PART_MAIN, 90);
+    lbl_ram = text(stats, &ui_font_20);
+    lv_chart_set_type(cpu_chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(cpu_chart, 60);
+    lv_chart_set_axis_range(cpu_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
+    lv_chart_set_div_line_count(cpu_chart, 5, 7);
+    lv_chart_set_update_mode(cpu_chart, LV_CHART_UPDATE_MODE_SHIFT);
+    lv_obj_set_style_size(cpu_chart, 0, 0, LV_PART_INDICATOR);
+    cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
 
     /* サイバーデッキモードへ（このタッチ UI はキーボードモード。物理キーは PC に行く） */
-    lv_obj_t *deck = titled_box(leave, LV_SYMBOL_KEYBOARD "  Cyberdeck mode");
-    share_height(deck, SYS_UPPER);
+    lv_obj_t *deck = titled_box(left, LV_SYMBOL_KEYBOARD "  Cyberdeck mode");
+    share_height(deck, 1);
     action_button(deck, "> _  Open console", console_cb);
     lv_obj_t *deck_hint = lv_label_create(deck);
     lv_label_set_text(deck_hint, "Type  skjar  in the console to come back");
@@ -1551,29 +1563,21 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_label_set_long_mode(deck_hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(deck_hint, LV_PCT(100));
 
-    /* Wi-Fi の接続先（別アプリ）。入っていなければ薄くして叩けなくする */
-    lv_obj_t *wifi_btn = column_button(leave, LV_SYMBOL_WIFI "  Wi-Fi", wifi_cb, LV_EVENT_CLICKED);
-    share_height(wifi_btn, SYS_LOWER);
-    if (!actions.wifi_app || !actions.wifi_app->installed) {
-        lv_obj_add_state(wifi_btn, LV_STATE_DISABLED);
-        lv_obj_set_style_opa(wifi_btn, LV_OPA_50, 0);
-    }
+    /* ---- 画面：残りの幅を取る ---- */
+    lv_obj_t *screen = system_column(*panel, 0);
 
-    /* ---- 画面 ---- */
-    lv_obj_t *screen = system_column(*panel, 560);
-
-    /* 見た目は 6 つあるので 3 つずつ 2 段に並べる */
+    /* 見た目は 6 つあるので 3 つずつ 2 段に並べる。1 段の Widget strip より背を高くする */
     static const char *look_map[] = { "Plain", "Glass", "Steam", "\n", "Sport", "Cyber", "Term", "" };
     look_selector = selector(screen, icon_palette(22), "Look", look_map, LV_PCT(100));
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    share_height(lv_obj_get_parent(look_selector), SYS_UPPER);
+    share_height(lv_obj_get_parent(look_selector), 4);
 
     /* Widget strip に出すもの（いくつでも選べる。None はいつも出す）。1 段に 4 つ */
     /* 並びは widget_id_t の順（Widget strip でも、None の右にこの順で並ぶ） */
     static const char *widget_map[] = { "Typing", "Pomodoro", "Weather", "News", "" };
     lv_obj_t *widget_selector = selector(screen, NULL, LV_SYMBOL_LIST "  Widget strip", widget_map, LV_PCT(100));
-    share_height(lv_obj_get_parent(widget_selector), SYS_LOWER);
+    share_height(lv_obj_get_parent(widget_selector), 3);
     lv_buttonmatrix_set_one_checked(widget_selector, false);
     /* 押したとき（入・切が変わる前）ではなく、離したとき（変わったあと）に知らせてもらう */
     lv_buttonmatrix_set_button_ctrl_all(widget_selector, LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
@@ -1582,15 +1586,15 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
             lv_buttonmatrix_set_button_ctrl(widget_selector, (uint32_t)(i - 1), LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(widget_selector, widget_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    /* ---- 入力 ---- */
-    lv_obj_t *input = system_column(*panel, 340);
+    /* ---- 入力：2 つの箱は同じ高さ ---- */
+    lv_obj_t *input = system_column(*panel, 380);
 
     /* 文字を打ったら Keys タブに戻るか（戻らない / Peek：一時的に開いたタブ（USER キーか、Swipe to pad で開いた）だけ / いつでも） */
     static const char *return_map[] = { "Never", "Peek", "Always", "" };
     return_selector = selector(input, NULL, LV_SYMBOL_LOOP "  Back on typing", return_map, LV_PCT(100));
     lv_buttonmatrix_set_button_ctrl(return_selector, (uint32_t)settings()->return_mode, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(return_selector, return_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    share_height(lv_obj_get_parent(return_selector), SYS_UPPER);
+    share_height(lv_obj_get_parent(return_selector), 1);
 
     /* タッチキーの上で指を動かすと Pad タブへ移る（Stay と Return の間、タッチキーは離したときに打つ。keytap.h）。
      * Return は、移ったあとパッドを触らないまま SWIPE_RETURN_MS たつと、Keys タブに戻る（文字を打ったときに戻るかは
@@ -1599,30 +1603,16 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_t *swipe_selector = selector(input, NULL, LV_SYMBOL_SHUFFLE "  Swipe to pad", swipe_map, LV_PCT(100));
     lv_buttonmatrix_set_button_ctrl(swipe_selector, (uint32_t)settings()->swipe_pad, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(swipe_selector, swipe_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    share_height(lv_obj_get_parent(swipe_selector), SYS_LOWER);
+    share_height(lv_obj_get_parent(swipe_selector), 1);
 
-    /* ---- 状態：CPU の使用率（直近 60 秒）とメモリ ---- */
-    lv_obj_t *status = system_column(*panel, 0);
-    lv_obj_t *stats = titled_box(status, "CPU (60 s)");
-    share_height(stats, 1);
-    cpu_chart = lv_chart_create(stats);
-    lv_obj_set_width(cpu_chart, LV_PCT(100));
-    lv_obj_set_flex_grow(cpu_chart, 1);
-    glass(cpu_chart, LV_PART_MAIN, 90);
-    lbl_ram = text(stats, &ui_font_20);
-    /* 列が細いので、入りきらなければ折り返す */
-    lv_label_set_long_mode(lbl_ram, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(lbl_ram, LV_PCT(100));
-    lv_chart_set_type(cpu_chart, LV_CHART_TYPE_LINE);
-    lv_chart_set_point_count(cpu_chart, 60);
-    lv_chart_set_axis_range(cpu_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
-    lv_chart_set_div_line_count(cpu_chart, 5, 7);
-    lv_chart_set_update_mode(cpu_chart, LV_CHART_UPDATE_MODE_SHIFT);
-    lv_obj_set_style_size(cpu_chart, 0, 0, LV_PART_INDICATOR);
-    cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
-
-    /* ---- 本体：技適・ライセンスの画面を開くボタンと、押し続けると動くボタン（UF2、電源） ---- */
-    lv_obj_t *device = system_column(*panel, 320);
+    /* ---- 本体：Wi-Fi、技適・ライセンスの画面を開くボタンと、押し続けると動くボタン（UF2、電源） ---- */
+    lv_obj_t *device = system_column(*panel, 340);
+    /* Wi-Fi の接続先（別アプリ）。入っていなければ薄くして叩けなくする */
+    lv_obj_t *wifi_btn = column_button(device, LV_SYMBOL_WIFI "  Wi-Fi", wifi_cb, LV_EVENT_CLICKED);
+    if (!actions.wifi_app || !actions.wifi_app->installed) {
+        lv_obj_add_state(wifi_btn, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(wifi_btn, LV_OPA_50, 0);
+    }
     /* 技適の表示とライセンス（about.h）。叩けば開く（System タブを開いてから 1 回） */
     column_button(device, LV_SYMBOL_FILE "  Regulatory & licenses", about_cb, LV_EVENT_CLICKED);
     column_button(device, LV_SYMBOL_DOWNLOAD "  RP2040 UF2 (hold)", uf2_cb, LV_EVENT_LONG_PRESSED);
