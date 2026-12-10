@@ -83,7 +83,7 @@ static const skin_t sport = {
 static const skin_t cyber = {
     .c = { .ground = 0x04050B, .panel = 0x080D1A, .chip = 0x142038, .accent = 0x00F0FF, .badge = 0xFF2BD6,
            .list_top = 0x0C1528, .list_bottom = 0x060A14, .list_sel_top = 0x5A0A50, .list_sel_bottom = 0x2E0529,
-           .list_border = 0x1B8CA6 },
+           .list_border = 0x1B8CA6, .press = 0x00F0FF, .press_opa = 100 },        /* 押すと水色に光る */
     .text = 0xB8FBFF,                                               /* 薄い水色（端末の字） */
     .border = 0x127A92,                                             /* 暗いネオン */
     .item = { 0x0C1528, 0x060A14, 0x1B8CA6, 0x9AF6FF, 0 },          /* 黒いキーに水色の縁 */
@@ -101,7 +101,7 @@ static const skin_t cyber = {
 static const skin_t term = {
     .c = { .ground = 0x030605, .panel = 0x06100D, .chip = 0x10302A, .accent = 0xFF9A3C, .badge = 0xFF9A3C,
            .list_top = 0x06100D, .list_bottom = 0x06100D, .list_sel_top = 0x9AF2DC, .list_sel_bottom = 0x86E4CC,
-           .list_border = 0x5FD6BE },
+           .list_border = 0x5FD6BE, .press = 0x9AF2DC, .press_opa = 110 },        /* 押すとミント色に光る */
     .text = 0x9AF2DC,                                               /* ミント色の蛍光体 */
     .border = 0x3FA896,                                             /* 暗いミント */
     .item = { 0x06100D, 0x06100D, 0x5FD6BE, 0x9AF2DC, 0 },          /* 黒い地に、細いミントの枠 */

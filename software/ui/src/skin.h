@@ -34,6 +34,10 @@ typedef struct {
     uint32_t badge;         /* News の札（字は黒） */
     /* 一覧のボタン（字が白のもの。Regulatory & licenses の項目）：普段と、選んでいるとき */
     uint32_t list_top, list_bottom, list_sel_top, list_sel_bottom, list_border;
+    /* 押している間に重ねる色と濃さ。press_opa が 0 なら、ほかの見た目と同じく黒を重ねて暗くする。
+     * 地が黒に近いスキン（Cyber、Term）は、暗くしても見分けられないので、明るい色を重ねて光らせる */
+    uint32_t press;
+    uint8_t press_opa;
 } skin_colors_t;
 
 /* look がスキン（Steam、Sport、Cyber、Term）ならその色、そうでなければ（Plain、Glass）NULL */
