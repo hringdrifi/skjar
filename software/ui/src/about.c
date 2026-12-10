@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "icons.h"
+#include "fonts.h"
 #include "skin.h"
 
 /* ---- 技適 ----
@@ -130,7 +131,7 @@ static void create_giteki(lv_obj_t *parent)
     lv_obj_set_style_pad_row(card, 10, 0);
     lv_obj_set_scrollable(card, false);
 
-    label(card, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY), "Japan radio law (Giteki)");
+    label(card, &ui_font_20, lv_palette_main(LV_PALETTE_GREY), "Japan radio law (Giteki)");
 
     lv_obj_t *row = box(card);
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
@@ -152,20 +153,20 @@ static void create_giteki(lv_obj_t *parent)
     lv_obj_set_scrollable(plate, false);
     icon_create(plate, icon_giteki(GITEKI_MARK_PX), lv_color_black());
 
-    lv_obj_t *r = label(plate, &lv_font_montserrat_40, lv_color_black(), "R");
+    lv_obj_t *r = label(plate, &ui_font_40, lv_color_black(), "R");
     lv_obj_set_style_border_width(r, 3, 0);
     lv_obj_set_style_border_color(r, lv_color_black(), 0);
     lv_obj_set_style_pad_hor(r, 8, 0);
     lv_obj_set_style_pad_ver(r, 0, 0);
-    label(plate, &lv_font_montserrat_40, lv_color_black(), GITEKI_NUMBER);
+    label(plate, &ui_font_40, lv_color_black(), GITEKI_NUMBER);
 
-    lv_obj_t *note = label(card, &lv_font_montserrat_20, lv_color_white(),
+    lv_obj_t *note = label(card, &ui_font_20, lv_color_white(),
                            "Contains a certified radio module:\n"
                            "Raspberry Pi Compute Module 0 (Wi-Fi / Bluetooth)");
     lv_obj_set_width(note, LV_PCT(100));
     lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
 #if !GITEKI_CONFIRMED
-    lv_obj_t *warn = label(card, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_AMBER),
+    lv_obj_t *warn = label(card, &ui_font_20, lv_palette_main(LV_PALETTE_AMBER),
                            LV_SYMBOL_WARNING "  PROVISIONAL: the marking on the module and the "
                            "antenna (ED-ANT-C) have not been checked yet.");
     lv_obj_set_width(warn, LV_PCT(100));
@@ -203,7 +204,7 @@ void about_create(void (*style_button)(lv_obj_t *button))
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    label(list, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY), "Licenses and credits");
+    label(list, &ui_font_20, lv_palette_main(LV_PALETTE_GREY), "Licenses and credits");
     for (int i = 0; i < section_count; i++) {
         lv_obj_t *b = lv_button_create(list);
         lv_obj_set_size(b, LV_PCT(100), 52);
@@ -212,7 +213,7 @@ void about_create(void (*style_button)(lv_obj_t *button))
             style_btn(b);
         /* 色は about_set_look で付ける（テーマの初期値の CHECKED は赤みがかるので、直に付ける） */
         lv_obj_set_style_shadow_width(b, 0, 0);
-        lv_obj_t *l = label(b, &lv_font_montserrat_20, lv_color_white(), sections[i].title);
+        lv_obj_t *l = label(b, &ui_font_20, lv_color_white(), sections[i].title);
         lv_obj_set_width(l, LV_PCT(100));
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
@@ -234,9 +235,9 @@ void about_create(void (*style_button)(lv_obj_t *button))
     lv_obj_add_event_cb(close, close_cb, LV_EVENT_CLICKED, NULL);
     if (style_btn)
         style_btn(close);
-    lv_obj_t *cl = label(close, &lv_font_montserrat_28, lv_color_white(), LV_SYMBOL_CLOSE "  Close");
+    lv_obj_t *cl = label(close, &ui_font_28, lv_color_white(), LV_SYMBOL_CLOSE "  Close");
     lv_obj_center(cl);
-    lv_obj_t *hint = label(head, &lv_font_montserrat_14, lv_palette_main(LV_PALETTE_GREY),
+    lv_obj_t *hint = label(head, &ui_font_14, lv_palette_main(LV_PALETTE_GREY),
                            "Open with  System > Regulatory & licenses");
     lv_obj_align(hint, LV_ALIGN_LEFT_MID, 0, 0);
 
@@ -244,7 +245,7 @@ void about_create(void (*style_button)(lv_obj_t *button))
     lv_obj_set_width(body_view, LV_PCT(100));
     lv_obj_set_flex_grow(body_view, 1);
     lv_obj_set_scroll_dir(body_view, LV_DIR_VER);
-    body_label = label(body_view, &lv_font_montserrat_20, lv_color_white(), "");
+    body_label = label(body_view, &ui_font_20, lv_color_white(), "");
     lv_obj_set_width(body_label, LV_PCT(100));
     lv_label_set_long_mode(body_label, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_line_space(body_label, 4, 0);

@@ -116,7 +116,7 @@ static int name_index(const char *s, const char *const *names, int count)
 static void run_event(const event_t *e)
 {
     static const char *const tabs[] = { "keys", "pad", "media", "apps", "system" };
-    static const char *const looks[] = { "plain", "glass", "steam", "sport" };
+    static const char *const looks[] = { "plain", "glass", "steam", "sport", "cyber", "term" };
     if (strcmp(e->cmd, "link") == 0) {
         link_inject(e->arg, clock_ms);
     } else if (strcmp(e->cmd, "touch") == 0) {

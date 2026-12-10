@@ -9,8 +9,8 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | 画面：480 × 1920 のパネルを 90° 回して、1920 × 480 の横長で使う | 実装した。向き（90° か 270° か）は実機で決める |
 | 割り付け：ヘッダー（80 px）に時計・タブのボタン・状態の札、下の面（400 px、物理キーに近い側）にタブの中身 | 実装した（[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章） |
 | タッチキー（Keys）：2 段 × 12 キー、160 px（18.32 mm）ピッチ。割り当ては RMK のキーマップの 7〜10 行目（レイヤーで変わり、Vial で変えられる） | 実装した。押した・離したを番号で送り（`TK`）、表示は RP2040 から届く割り当て（`TKL`）。マルチタッチで同時押しできる |
-| タブ：上のボタンと、Vial の USER0〜4 キーで開く。キー入力で Keys タブに戻る（戻らない / キーで開いたときだけ / いつでも。System タブで選ぶ） | 実装した |
-| Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 1.5 秒たつか、物理キーで文字を打つと、Keys タブに戻る | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。Stay と Return の間は、タッチキーの押し続け（リピート、長押しで別の働きをするキー）が使えない |
+| タブ：上のボタンと、Vial の USER0〜4 キーで開く。キー入力で Keys タブに戻る（System タブの Back on typing で Never / Peek / Always。Peek は、USER キーか Swipe to pad で一時的に開いたタブだけ戻る。`ui.conf` の `return_mode=peek`。前の名前の `key` も読む） | 実装した |
+| Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 1.5 秒たつと Keys タブに戻る。物理キーで文字を打ったときに戻るかは Back on typing で決まる（スワイプで開いた Pad は Peek に数える） | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。Stay と Return の間は、タッチキーの押し続け（リピート、長押しで別の働きをするキー）が使えない |
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | メディアキー（Media） | 実装した。割り当ては固定（`KEY`） |
 | CM0 で音楽を鳴らす（Media タブの「PC / SKJAR」。初期値は PC）：SKJAR にすると、同じボタン（前・再生 / 一時停止・停止・次・消音・音量）が、SD カードのフォルダ（`~/Music`）の曲を操作する。ほかのタブで打っている間も鳴り続ける | 実装した（[src/music.c](src/music.c)、[src/music_player.c](src/music_player.c)。下の「CM0 で音楽を鳴らす」）。曲の並びと状態はテスト（`music-test`）で、Windows では ffplay で、再生・一時停止・次の曲・曲が終わると次へ・停止と、画面の表示（録画。台本の `media`）を確かめた（2026-12-07）。実機の側（ffmpeg → aplay、amixer の音量）は aarch64 向けのコンパイルまでで、動かしていない |
@@ -19,6 +19,8 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Glass を選ぶ（`ui.conf` の `look=glass`。前の名前の `look=picture` も読む） | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
 | 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[src/skin.c](src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [src/background.c](src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
 | 見た目 Sport（スポーツカーの内装風）：黒地に白と赤。ピアノブラックのキー、選んでいるものは白、押すと動くボタンは赤、カーボン織りの背景、ヘッダーの下に赤いライン 1 本。System タブの Look で選ぶ（`ui.conf` の `look=sport`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面と、ほかの見た目との行き来を確かめた（2026-12-07）。実機では未確認 |
+| 見た目 Cyber（サイバーパンクのコンソール風）：黒に近い紺の地に、ネオンの水色の縁と字。選んでいるものは水色、押すと動くボタンは桃色の縁で、縁の外に光がにじむ。角はほとんど丸めない。背景は地平線へ狭まる桃色の床の格子、走査線、まばらな光る点。ヘッダーの下に水色のライン 1 本。System タブの Look で選ぶ（`ui.conf` の `look=cyber`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、5 つのタブ、Widget strip と、Steam / Plain に戻すと元の見た目になることを確かめた（2026-12-10）。実機での描く速さ（光のにじみ）は未確認 |
+| 見た目 Term（古い CRT 端末の画面風）：黒に近い緑がかった地に、ミント色の蛍光体の細い枠と字。選んでいるものはミント色で塗りつぶして字を黒く、押すと動くボタンはアンバーの枠と字。角は丸めない。背景は走査線とざらつき、四隅が暗いブラウン管の地。ヘッダーの下にミント色のライン 1 本。字はドットのフォント。System タブの Look で選ぶ（`ui.conf` の `look=term`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、5 つのタブと Widget strip を確かめた（2026-12-10）。字は LVGL に入っているドットのフォント unscii_8 を縦長に拡大したもの（[src/fonts.c](src/fonts.c)。アイコンは Montserrat のまま）で、Plain に戻すと Montserrat に戻ることも確かめた。実機では未確認 |
 | トラックパッド（Pad）：1 本指で移動・叩いてクリック・叩いてすぐ動かしてドラッグ、2 本指でスクロール・叩いて右クリック、3 本指で叩いて中クリック、スクロールの帯、L / M / R ボタン | 実装した。UART の `PTR` / `WHEEL` で RP2040 に送る。実機（Linux）ではタッチパネルの evdev からマルチタッチを読む。実機のパネルでは未確認 |
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
@@ -42,8 +44,9 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/display_drm.c](src/display_drm.c) | 実機の描画先：DRM / KMS のページフリップ（回して、表示していないバッファに写し、垂直帰線で入れ替える） |
 | [src/ui.c](src/ui.c) | 画面の中身。タッチキーの既定の割り当て（RP2040 から届くまでの表示）もここ |
 | [src/keylabel.c](src/keylabel.c) | キーの動作の符号（`TKL`）をキーの表示にする |
-| [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く。Steam の歯車、Sport のカーボン織りの絵も描く） |
-| [src/skin.c](src/skin.c) | スキン：見た目 Steam と Sport の色と形（LVGL の既定のテーマに重ねる） |
+| [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く。Steam の歯車、Sport のカーボン織り、Cyber のネオンの格子、Term の CRT の地の絵も描く） |
+| [src/fonts.c](src/fonts.c) | UI の字（14、20、28、40 px）。普段は Montserrat、見た目 Term の間はドットのフォント（unscii_8 を拡大）に入れ替える |
+| [src/skin.c](src/skin.c) | スキン：見た目 Steam、Sport、Cyber、Term の色と形（LVGL の既定のテーマに重ねる） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
 | [src/music.c](src/music.c) | CM0 で鳴らす音楽：曲の並びと状態（再生・一時停止・次・前・音量）。LVGL も OS も使わない |
 | [src/music_player.c](src/music_player.c) | 音楽を鳴らす側：フォルダから曲を探す、ffmpeg と aplay の子プロセス（Windows は ffplay）、amixer の音量 |

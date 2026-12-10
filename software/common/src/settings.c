@@ -16,16 +16,16 @@
 #define SEP "/"
 #endif
 
-static settings_t current = { .return_mode = RETURN_KEY_OPENED, .look = LOOK_PLAIN, .screen_off_s = 15 * 60,
+static settings_t current = { .return_mode = RETURN_PEEK, .look = LOOK_PLAIN, .screen_off_s = 15 * 60,
                               .music_mixer = "DAC", .music_volume = 60, .enter_bell = true };
 static char file_path[544];     /* dir_path ＋ "/ui.conf" が必ず入る長さ */
 static char dir_path[512];
 
-static const char *const return_names[] = { "never", "key", "always" };
+static const char *const return_names[] = { "never", "peek", "always" };
 static const char *const swipe_pad_names[] = { "off", "stay", "return" };
 static const char *const media_source_names[] = { "pc", "skjar" };
 static const char *const key_sound_names[] = { "off", "clack", "thock", "snap" };
-static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
+static const char *const look_names[] = { "plain", "glass", "steam", "sport", "cyber", "term" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
 
@@ -86,6 +86,8 @@ void settings_load(const char *path)
             for (int i = 0; i < 3; i++)
                 if (strcmp(val, return_names[i]) == 0)
                     current.return_mode = (return_mode_t)i;
+            if (strcmp(val, "key") == 0)        /* Peek の前の名前（By key） */
+                current.return_mode = RETURN_PEEK;
         } else if (strcmp(key, "look") == 0) {
             for (int i = 0; i < LOOK_COUNT; i++)
                 if (strcmp(val, look_names[i]) == 0)

@@ -11,7 +11,7 @@
 /* キー入力で Keys タブに戻るか */
 typedef enum {
     RETURN_NEVER = 0,       /* 戻らない */
-    RETURN_KEY_OPENED,      /* キー（USER キー）で開いたときだけ戻る */
+    RETURN_PEEK,            /* 一時的に開いたタブ（USER キーか、Swipe to pad で開いた）だけ戻る。画面では Peek */
     RETURN_ALWAYS,          /* いつでも戻る */
 } return_mode_t;
 
@@ -19,7 +19,7 @@ typedef enum {
 typedef enum {
     SWIPE_PAD_OFF = 0,      /* 移らない。タッチキーは触れたときに打つ */
     SWIPE_PAD_STAY,         /* 移る（タッチキーは離したときに打つ）。Pad タブに残る */
-    SWIPE_PAD_RETURN,       /* 移る。パッドを触らないまましばらくたつか、文字を打つと、Keys タブに戻る */
+    SWIPE_PAD_RETURN,       /* 移る。パッドを触らないまましばらくたつと、Keys タブに戻る（打ったときは return_mode） */
 } swipe_pad_t;
 
 /* 画面の見た目（System タブの Look） */
@@ -28,6 +28,8 @@ typedef enum {
     LOOK_GLASS,           /* 背景の画像（background.h）と、半透明のボタン */
     LOOK_STEAM,             /* スチームパンク風：真鍮と銅のボタン、歯車の背景（ui の skin.h） */
     LOOK_SPORT,             /* スポーツカーの内装風：黒地に白と赤、カーボン織りの背景（ui の skin.h） */
+    LOOK_CYBER,             /* サイバーパンクのコンソール風：黒地にネオンの水色と桃色、格子と走査線の背景（ui の skin.h） */
+    LOOK_TERM,              /* 古い CRT 端末の画面風：ミント色の蛍光体とアンバー、走査線の背景（ui の skin.h） */
     LOOK_COUNT
 } look_t;
 

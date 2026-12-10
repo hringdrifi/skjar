@@ -11,6 +11,7 @@
 #include "movie.h"
 #include "platform.h"
 #include "settings.h"
+#include "fonts.h"
 #include "skin.h"
 
 #define STRIP_W        1920
@@ -74,7 +75,7 @@ static wbutton_t *button(lv_obj_t *parent, const char *text, int width, void (*c
         hooks.style_button(b);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, text);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(l, &ui_font_28, 0);
     lv_obj_center(l);
     wbutton_t *w = &buttons[button_count < MAX_BUTTONS ? button_count++ : MAX_BUTTONS - 1];
     *w = (wbutton_t){ b, l, cb };
@@ -130,7 +131,7 @@ static lv_obj_t *picker_button(lv_obj_t *panel, const char *text, lv_event_cb_t 
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
     if (hooks.style_button)
         hooks.style_button(b);
-    lv_obj_t *l = label(b, &lv_font_montserrat_28, lv_color_white());
+    lv_obj_t *l = label(b, &ui_font_28, lv_color_white());
     lv_label_set_text(l, text);
     lv_obj_center(l);
     return b;
@@ -157,7 +158,7 @@ static lv_obj_t *picker_create(const char *title_text, const char *const *map, i
     lv_obj_set_style_border_width(panel, 0, 0);
     lv_obj_set_style_radius(panel, 16, 0);
 
-    lv_obj_t *title = label(panel, &lv_font_montserrat_28, lv_color_white());
+    lv_obj_t *title = label(panel, &ui_font_28, lv_color_white());
     lv_label_set_text(title, title_text);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 8, 14);
     lv_obj_align(picker_button(panel, "Cancel", picker_cancel_cb), LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -171,7 +172,7 @@ static lv_obj_t *picker_create(const char *title_text, const char *const *map, i
     lv_obj_set_style_pad_column(m, 12, 0);
     lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(m, 0, 0);
-    lv_obj_set_style_text_font(m, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(m, &ui_font_28, 0);
     /* 離したときに選ぶ（押したときだと、指を滑らせて選び直せない） */
     lv_buttonmatrix_set_button_ctrl_all(m, LV_BUTTONMATRIX_CTRL_CLICK_TRIG | LV_BUTTONMATRIX_CTRL_CHECKABLE);
     return m;
@@ -356,9 +357,9 @@ static void create_pomodoro(lv_obj_t *page)
     lv_obj_set_style_pad_hor(page, 24, 0);
     lv_obj_set_style_pad_column(page, 28, 0);
 
-    pomo.phase_label = label(page, &lv_font_montserrat_28, lv_color_white());
+    pomo.phase_label = label(page, &ui_font_28, lv_color_white());
     lv_obj_set_width(pomo.phase_label, 240);
-    pomo.time_label = label(page, &lv_font_montserrat_40, lv_color_white());
+    pomo.time_label = label(page, &ui_font_40, lv_color_white());
     lv_obj_set_width(pomo.time_label, 130);
 
     pomo.bar = lv_bar_create(page);
@@ -706,9 +707,9 @@ static void create_news(lv_obj_t *page)
     lv_obj_set_style_bg_color(badge, amber, 0);
     lv_obj_set_flex_flow(badge, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(badge, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *title = news.title = label(badge, &lv_font_montserrat_28, lv_color_black());
+    lv_obj_t *title = news.title = label(badge, &ui_font_28, lv_color_black());
     lv_label_set_text(title, "NEWS");
-    news.stamp = label(badge, &lv_font_montserrat_14, lv_color_black());
+    news.stamp = label(badge, &ui_font_14, lv_color_black());
 
     /* 掲示板：黒地に琥珀色の文字を、右から左へ流し続ける */
     lv_obj_t *board = news.board = box(page);
@@ -727,7 +728,7 @@ static void create_news(lv_obj_t *page)
     lv_obj_set_flex_flow(news.track, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(news.track, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(news.track, NEWS_GAP, 0);
-    lv_obj_set_style_text_font(news.track, jp ? jp : &lv_font_montserrat_40, 0);
+    lv_obj_set_style_text_font(news.track, jp ? jp : &ui_font_40, 0);
     lv_obj_set_style_text_color(news.track, amber, 0);
     lv_obj_align(news.track, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_update_layout(page);     /* news_show が掲示板の幅を使うので、先に並べておく */
@@ -882,14 +883,14 @@ static void create_typing(lv_obj_t *page)
     lv_obj_set_style_pad_hor(page, 24, 0);
     lv_obj_set_style_pad_column(page, 20, 0);
 
-    lv_obj_t *title = label(page, &lv_font_montserrat_28, lv_palette_main(LV_PALETTE_GREY));
+    lv_obj_t *title = label(page, &ui_font_28, lv_palette_main(LV_PALETTE_GREY));
     lv_label_set_text(title, LV_SYMBOL_KEYBOARD "  Typing");
     lv_obj_set_width(title, 220);
 
-    typing.wpm = label(page, &lv_font_montserrat_40, lv_color_white());
+    typing.wpm = label(page, &ui_font_40, lv_color_white());
     lv_obj_set_width(typing.wpm, 90);
     lv_obj_set_style_text_align(typing.wpm, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_t *unit = label(page, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY));
+    lv_obj_t *unit = label(page, &ui_font_20, lv_palette_main(LV_PALETTE_GREY));
     lv_label_set_text(unit, "WPM");
 
     typing.chart = lv_chart_create(page);
@@ -910,8 +911,8 @@ static void create_typing(lv_obj_t *page)
     lv_obj_set_size(side, 280, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(side, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(side, 4, 0);
-    typing.today_lbl = label(side, &lv_font_montserrat_20, lv_color_white());
-    typing.best_lbl = label(side, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY));
+    typing.today_lbl = label(side, &ui_font_20, lv_color_white());
+    typing.best_lbl = label(side, &ui_font_20, lv_palette_main(LV_PALETTE_GREY));
 
     typing.sec = lv_tick_get() / 1000;
     typing_tick(NULL);
@@ -998,9 +999,9 @@ static weather_slot_t weather_slot(lv_obj_t *parent, int width)
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(col, 10, 0);
-    s.time = label(col, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY));
+    s.time = label(col, &ui_font_20, lv_palette_main(LV_PALETTE_GREY));
     s.icon = icon_create(col, icon_weather(ICON_WEATHER_CLOUDY, 36), lv_color_white());
-    s.temp = label(col, &lv_font_montserrat_20, lv_color_white());
+    s.temp = label(col, &ui_font_20, lv_color_white());
     return s;
 }
 
@@ -1189,7 +1190,7 @@ static void create_weather(lv_obj_t *page)
 {
     snprintf(weather.path, sizeof weather.path, "%s/weather.txt", settings_dir());
 
-    weather.empty = label(page, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY));
+    weather.empty = label(page, &ui_font_20, lv_palette_main(LV_PALETTE_GREY));
     lv_obj_align(weather.empty, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_set_style_pad_hor(weather.empty, 12, 0);
     lv_obj_set_style_pad_ver(weather.empty, 22, 0);
@@ -1217,14 +1218,14 @@ static void create_weather(lv_obj_t *page)
     lv_obj_set_style_pad_column(weather.now, 16, 0);
     zone(weather.now, weather_open_picker);
     weather.icon = icon_create(weather.now, icon_weather(ICON_WEATHER_CLOUDY, 56), lv_color_white());
-    weather.temp = label(weather.now, &lv_font_montserrat_40, lv_color_white());
+    weather.temp = label(weather.now, &ui_font_40, lv_color_white());
     lv_obj_set_style_min_width(weather.temp, 72, 0);   /* 1 桁と 2 桁で、右の字があまり動かないよう */
     lv_obj_t *info = box(weather.now);
     lv_obj_set_size(info, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(info, 2, 0);
-    weather.place = label(info, &lv_font_montserrat_20, lv_color_white());
-    weather.range = label(info, &lv_font_montserrat_20, lv_palette_main(LV_PALETTE_GREY));
+    weather.place = label(info, &ui_font_20, lv_color_white());
+    weather.range = label(info, &ui_font_20, lv_palette_main(LV_PALETTE_GREY));
 
     /* この先の数時間 */
     for (int i = 0; i < WEATHER_HOURS; i++)
@@ -1238,7 +1239,7 @@ static void create_weather(lv_obj_t *page)
 
     /* 出典：Open-Meteo のデータは CC BY 4.0 で、データを出す所のそばに出典を出す決まり
      * （https://open-meteo.com/en/licence。docs/design-decisions.md の 4 章） */
-    lv_obj_t *credit = label(weather.row, &lv_font_montserrat_14, lv_palette_main(LV_PALETTE_GREY));
+    lv_obj_t *credit = label(weather.row, &ui_font_14, lv_palette_main(LV_PALETTE_GREY));
     lv_label_set_text(credit, "Weather data by\nOpen-Meteo.com");
 
     weather.mtime = 0;

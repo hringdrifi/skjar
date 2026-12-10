@@ -20,6 +20,7 @@ add_executable(skjar-ui
     src/icons.c
     src/background.c
     src/skin.c
+    src/fonts.c
     src/movie.c
     src/music.c
     src/music_player.c

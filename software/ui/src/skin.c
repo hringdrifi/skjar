@@ -1,5 +1,7 @@
 #include "skin.h"
 
+#include "fonts.h"
+
 #include "lvgl_private.h"   /* lv_theme_t の中身（テーマを重ねるため） */
 
 static struct {
@@ -23,11 +25,14 @@ static lv_style_t *const all[] = {
 
 static lv_theme_t theme;
 static lv_display_t *disp;
-static bool active;      /* スキン（Steam、Sport）を出しているか */
+static bool active;      /* スキン（Steam、Sport、Cyber、Term）を出しているか */
+/* 既定のテーマの角の丸み（ボタン、板）。角を変えないスキンは、この値をそのまま設定する */
+static int32_t theme_radius_button, theme_radius_card;
 
-/* 面：上（top）から下（bottom）へ変わる地、縁、字 */
+/* 面：上（top）から下（bottom）へ変わる地、縁、字。glow は縁の外の光（縁の色。0 なら光らない） */
 typedef struct {
     uint32_t top, bottom, border, text;
+    int32_t glow;
 } face_t;
 
 typedef struct {
@@ -39,6 +44,8 @@ typedef struct {
     face_t button;          /* 押すと動くボタン */
     face_t knob;
     uint32_t indicator;     /* スライダーの、値のところ */
+    int32_t radius;         /* 角の丸み。-1 なら既定のテーマのまま */
+    bool pixel_font;        /* 字をドットのフォントにする（fonts.h） */
 } skin_t;
 
 static const skin_t steam = {
@@ -47,11 +54,12 @@ static const skin_t steam = {
            .list_border = 0x8A6A2F },
     .text = 0xF1DFB4,                                       /* 生成り */
     .border = 0x8A6A2F,                                     /* 暗い真鍮 */
-    .item = { 0x5C4226, 0x38260F, 0x8A6A2F, 0xF1DFB4 },     /* 古びた青銅 */
-    .selected = { 0xE8C46A, 0xA87E2C, 0xF6E0A0, 0x21160B }, /* 磨いた真鍮 */
-    .button = { 0xC0714A, 0x7A3C1E, 0xE0A57C, 0xFFF3DC },   /* 銅 */
-    .knob = { 0xF0D080, 0xA87E2C, 0x5C4226, 0x21160B },
+    .item = { 0x5C4226, 0x38260F, 0x8A6A2F, 0xF1DFB4, 0 },     /* 古びた青銅 */
+    .selected = { 0xE8C46A, 0xA87E2C, 0xF6E0A0, 0x21160B, 0 }, /* 磨いた真鍮 */
+    .button = { 0xC0714A, 0x7A3C1E, 0xE0A57C, 0xFFF3DC, 0 },   /* 銅 */
+    .knob = { 0xF0D080, 0xA87E2C, 0x5C4226, 0x21160B, 0 },
     .indicator = 0xD9B155,
+    .radius = -1,
 };
 
 static const skin_t sport = {
@@ -60,16 +68,55 @@ static const skin_t sport = {
            .list_border = 0x4A4A50 },
     .text = 0xF5F5F7,
     .border = 0x3A3A40,
-    .item = { 0x2C2C30, 0x121214, 0x4A4A50, 0xF5F5F7 },     /* ピアノブラック */
-    .selected = { 0xFFFFFF, 0xC4C4CA, 0xFFFFFF, 0x0A0A0B }, /* 白（アルミ） */
-    .button = { 0xE8262F, 0x9A1019, 0xFF6A70, 0xFFFFFF },   /* 赤（エンジンスタートのボタン） */
-    .knob = { 0xFFFFFF, 0xC4C4CA, 0x2C2C30, 0x0A0A0B },
+    .item = { 0x2C2C30, 0x121214, 0x4A4A50, 0xF5F5F7, 0 },     /* ピアノブラック */
+    .selected = { 0xFFFFFF, 0xC4C4CA, 0xFFFFFF, 0x0A0A0B, 0 }, /* 白（アルミ） */
+    .button = { 0xE8262F, 0x9A1019, 0xFF6A70, 0xFFFFFF, 0 },   /* 赤（エンジンスタートのボタン） */
+    .knob = { 0xFFFFFF, 0xC4C4CA, 0x2C2C30, 0x0A0A0B, 0 },
     .indicator = 0xE8262F,
+    .radius = -1,
+};
+
+/* Cyber：サイバーパンクのコンソール風。黒に近い紺の地、ネオンの水色の縁と字、押すと動くボタンは桃色。
+ * 地は暗いまま、縁と字をネオンで光らせる（塗りつぶすと強すぎるため）。角はほとんど丸めない。
+ * 選んでいるものと、押すと動くボタンだけ、縁の外に光をにじませる
+ * （影を描くのは重いので、数の多いタッチキーには付けない） */
+static const skin_t cyber = {
+    .c = { .ground = 0x04050B, .panel = 0x080D1A, .chip = 0x142038, .accent = 0x00F0FF, .badge = 0xFF2BD6,
+           .list_top = 0x0C1528, .list_bottom = 0x060A14, .list_sel_top = 0x5A0A50, .list_sel_bottom = 0x2E0529,
+           .list_border = 0x1B8CA6 },
+    .text = 0xB8FBFF,                                               /* 薄い水色（端末の字） */
+    .border = 0x127A92,                                             /* 暗いネオン */
+    .item = { 0x0C1528, 0x060A14, 0x1B8CA6, 0x9AF6FF, 0 },          /* 黒いキーに水色の縁 */
+    .selected = { 0x00566A, 0x00303D, 0x00F0FF, 0xE8FFFF, 14 },     /* 暗い水色の地に、光る縁 */
+    .button = { 0x5A0A50, 0x2E0529, 0xFF2BD6, 0xFFC4F4, 14 },       /* 暗い桃色の地に、光る縁 */
+    .knob = { 0xFFFFFF, 0xA8FFFF, 0x00F0FF, 0x02040A, 10 },
+    .indicator = 0x00F0FF,
+    .radius = 3,
+};
+
+/* Term：古い CRT 端末の画面風。黒に近い緑がかった地に、ミント色の蛍光体の細い枠と字。選んでいるものは
+ * ミント色で塗りつぶし、字を黒くする。押すと動くボタンはアンバーの枠と字（警告の色）。角は丸めない。
+ * 選んでいるものと、押すと動くボタンだけ、縁の外に蛍光体の光をにじませる
+ * （影を描くのは重いので、数の多いタッチキーには付けない） */
+static const skin_t term = {
+    .c = { .ground = 0x030605, .panel = 0x06100D, .chip = 0x10302A, .accent = 0xFF9A3C, .badge = 0xFF9A3C,
+           .list_top = 0x06100D, .list_bottom = 0x06100D, .list_sel_top = 0x9AF2DC, .list_sel_bottom = 0x86E4CC,
+           .list_border = 0x5FD6BE },
+    .text = 0x9AF2DC,                                               /* ミント色の蛍光体 */
+    .border = 0x3FA896,                                             /* 暗いミント */
+    .item = { 0x06100D, 0x06100D, 0x5FD6BE, 0x9AF2DC, 0 },          /* 黒い地に、細いミントの枠 */
+    .selected = { 0x9AF2DC, 0x86E4CC, 0xC8FFF2, 0x062019, 12 },     /* ミントで塗りつぶし、字は黒 */
+    .button = { 0x140B03, 0x140B03, 0xFF9A3C, 0xFFB566, 10 },       /* アンバーの枠と字 */
+    .knob = { 0xC8FFF2, 0x9AF2DC, 0x9AF2DC, 0x062019, 10 },
+    .indicator = 0x5FD6BE,
+    .radius = 0,
+    .pixel_font = true,
 };
 
 static const skin_t *skin_of(look_t look)
 {
-    return look == LOOK_STEAM ? &steam : look == LOOK_SPORT ? &sport : NULL;
+    return look == LOOK_STEAM ? &steam : look == LOOK_SPORT ? &sport : look == LOOK_CYBER ? &cyber
+         : look == LOOK_TERM ? &term : NULL;
 }
 
 const skin_colors_t *skin_colors(look_t look)
@@ -78,8 +125,9 @@ const skin_colors_t *skin_colors(look_t look)
     return k ? &k->c : NULL;
 }
 
-static void face(lv_style_t *s, const face_t *f)
+static void face(lv_style_t *s, const face_t *f, int32_t radius)
 {
+    lv_style_set_radius(s, radius);
     lv_style_set_bg_opa(s, LV_OPA_COVER);
     lv_style_set_bg_color(s, lv_color_hex(f->top));
     lv_style_set_bg_grad_color(s, lv_color_hex(f->bottom));
@@ -88,7 +136,12 @@ static void face(lv_style_t *s, const face_t *f)
     lv_style_set_border_width(s, 2);
     lv_style_set_border_opa(s, LV_OPA_COVER);
     lv_style_set_text_color(s, lv_color_hex(f->text));
-    lv_style_set_shadow_width(s, 0);
+    lv_style_set_shadow_width(s, f->glow);
+    lv_style_set_shadow_spread(s, 0);
+    lv_style_set_shadow_offset_x(s, 0);
+    lv_style_set_shadow_offset_y(s, 0);
+    lv_style_set_shadow_color(s, lv_color_hex(f->border));
+    lv_style_set_shadow_opa(s, LV_OPA_70);
 }
 
 /* スタイルの中身を、スキンの色にする。どのスキンでも同じ項目を設定する（skin.h） */
@@ -96,15 +149,19 @@ static void fill(const skin_t *k)
 {
     for (size_t i = 0; i < STYLES; i++)
         lv_style_reset(all[i]);
+    const int32_t r_button = k->radius >= 0 ? k->radius : theme_radius_button;
+    const int32_t r_card = k->radius >= 0 ? k->radius : theme_radius_card;
 
     lv_style_set_bg_color(&st.screen, lv_color_hex(k->c.ground));
     lv_style_set_text_color(&st.screen, lv_color_hex(k->text));
+    lv_style_set_text_font(&st.screen, &ui_font_20);       /* 字を付けていない部品も、入れ替えられる字に */
 
     /* 板：背景がうっすら透ける */
     lv_style_set_bg_color(&st.card, lv_color_hex(k->c.panel));
     lv_style_set_bg_opa(&st.card, 215);
     lv_style_set_border_color(&st.card, lv_color_hex(k->border));
     lv_style_set_border_width(&st.card, 2);
+    lv_style_set_radius(&st.card, r_card);
     lv_style_set_text_color(&st.card, lv_color_hex(k->text));
 
     /* ボタンの並びの枠は見せない（ボタンの間から背景が見える） */
@@ -112,19 +169,20 @@ static void fill(const skin_t *k)
     lv_style_set_border_width(&st.matrix, 0);
     lv_style_set_text_color(&st.matrix, lv_color_hex(k->text));
 
-    face(&st.item, &k->item);
-    face(&st.item_checked, &k->selected);
-    face(&st.button, &k->button);
+    face(&st.item, &k->item, r_button);
+    face(&st.item_checked, &k->selected, r_button);
+    face(&st.button, &k->button, r_button);
 
     lv_style_set_bg_color(&st.track, lv_color_hex(k->c.chip));
     lv_style_set_bg_opa(&st.track, LV_OPA_COVER);
     lv_style_set_bg_color(&st.indicator, lv_color_hex(k->indicator));
-    face(&st.knob, &k->knob);
+    face(&st.knob, &k->knob, k->radius == 0 ? 0 : LV_RADIUS_CIRCLE);   /* 角のないスキンは、つまみも四角 */
 
     lv_style_set_bg_color(&st.chart, lv_color_hex(k->c.ground));
     lv_style_set_bg_opa(&st.chart, 215);
     lv_style_set_border_color(&st.chart, lv_color_hex(k->border));
     lv_style_set_border_width(&st.chart, 2);
+    lv_style_set_radius(&st.chart, r_card);
     lv_style_set_line_color(&st.chart, lv_color_hex(k->c.chip));
 }
 
@@ -195,6 +253,13 @@ void skin_init(lv_display_t *d)
     if (disp)
         return;
     disp = d;
+    fonts_init();
+    /* 既定のテーマの角の丸みを、試しに作った部品から読む（スキンを重ねる前に） */
+    lv_obj_t *probe_card = lv_obj_create(lv_display_get_screen_active(d));
+    lv_obj_t *probe_button = lv_button_create(probe_card);
+    theme_radius_card = lv_obj_get_style_radius(probe_card, 0);
+    theme_radius_button = lv_obj_get_style_radius(probe_button, 0);
+    lv_obj_delete(probe_card);
     for (size_t i = 0; i < STYLES; i++)
         lv_style_init(all[i]);
     fill(&steam);
@@ -215,6 +280,7 @@ void skin_set(look_t look)
     active = k != NULL;
     if (k)
         fill(k);
+    fonts_set_pixel(k && k->pixel_font);
     /* 作ってある部品を、すべて切り替える（画面と、その上に重ねる層） */
     lv_obj_t *const roots[] = {
         lv_display_get_screen_active(disp), lv_display_get_layer_top(disp), lv_display_get_layer_sys(disp),
