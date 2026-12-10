@@ -236,6 +236,40 @@ static void glass_matrix_with(lv_obj_t *m, lv_state_t pressed)
     }
 }
 
+/* 見出し（時計、Media の曲名）：スキンが差し色（skin_colors_t の heading）を持つなら、
+ * その色にする。持たなければ、普段の色（字は付けた色を外す、アイコンは作ったときの色）に戻す */
+typedef struct {
+    lv_obj_t *obj;
+    bool image;
+    lv_color_t normal;      /* アイコンの、普段の色 */
+} heading_t;
+
+static heading_t heading_list[24];
+static int heading_count;
+
+static void heading(lv_obj_t *obj)
+{
+    if (!obj || heading_count >= (int)COUNT(heading_list))
+        return;
+    bool image = lv_obj_check_type(obj, &lv_image_class);
+    heading_list[heading_count++] = (heading_t){ obj, image,
+                                                 image ? lv_obj_get_style_image_recolor(obj, 0) : lv_color_black() };
+}
+
+static void headings_set_look(const skin_colors_t *skin)
+{
+    const bool tint = skin && skin->heading;
+    for (int i = 0; i < heading_count; i++) {
+        const heading_t *h = &heading_list[i];
+        if (h->image)
+            lv_obj_set_style_image_recolor(h->obj, tint ? lv_color_hex(skin->heading) : h->normal, 0);
+        else if (tint)
+            lv_obj_set_style_text_color(h->obj, lv_color_hex(skin->heading), 0);
+        else
+            lv_obj_remove_local_style_prop(h->obj, LV_STYLE_TEXT_COLOR, 0);
+    }
+}
+
 static void glass_matrix(lv_obj_t *m)
 {
     glass_matrix_with(m, LV_STATE_PRESSED);
@@ -324,6 +358,7 @@ static void apply_look(look_t look)
         lv_obj_set_style_line_color(header_line, lv_color_hex(0xE8262F), 0);
         lv_obj_set_style_shadow_width(header_line, 0, 0);
     }
+    headings_set_look(skin);
     refresh_chips();
     widgets_set_look(look);
     about_set_look(look);
@@ -474,6 +509,7 @@ static void create_top(lv_obj_t *parent)
     lv_obj_set_clickable(clock, true);
     lv_obj_add_event_cb(clock, clock_tapped, LV_EVENT_CLICKED, NULL);
     lbl_time = text(clock, &ui_font_40);
+    heading(lbl_time);
     lbl_date = text(clock, &ui_font_14);
     lv_obj_set_style_text_color(lbl_date, lv_palette_main(LV_PALETTE_GREY), 0);
     /* 大きな字は上下に余白があり、2 行が離れて見えるので、時刻を下へ・日付を上へ寄せる（真ん中は動かさない） */
@@ -1167,6 +1203,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     glass_matrix(media_source_matrix);
     press_look(media_source_matrix, LV_PART_ITEMS | LV_STATE_PRESSED);
     media_title = lv_label_create(src);
+    heading(media_title);
     lv_label_set_long_mode(media_title, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_flex_grow(media_title, 1);
     lv_obj_set_height(media_title, LV_SIZE_CONTENT);

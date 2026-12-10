@@ -790,12 +790,15 @@ static struct {
     lv_chart_series_t *series;
 } typing = { .yday = -1 };
 
-/* グラフの色を見た目に合わせる */
+/* グラフの色と、WPM の数字の色（スキンの見出しの差し色。Term のアンバー）を見た目に合わせる */
 static void typing_set_look(const skin_colors_t *skin)
 {
     if (typing.chart)
         lv_chart_set_series_color(typing.chart, typing.series,
                                   skin ? lv_color_hex(skin->accent) : lv_palette_main(LV_PALETTE_BLUE));
+    if (typing.wpm)
+        lv_obj_set_style_text_color(typing.wpm, skin && skin->heading ? lv_color_hex(skin->heading)
+                                                                       : lv_color_white(), 0);
 }
 
 static void typing_advance(void)
