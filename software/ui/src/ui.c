@@ -8,7 +8,7 @@
  *          （7〜10 行目）で、レイヤーで変わり、Vial で変えられる。押した・離したを番号で RP2040 に送る
  *   Pad    トラックパッド（trackpad.c。マルチタッチは touch_source.c）、スクロールの帯、L / M / R
  *   Media  メディアキー（固定。PC に送るか、CM0 で鳴らす音楽を操作するか）と、バックライトの明るさ
- *   System 左から、CPU のグラフとメモリとコンソール、画面（Look、Widget strip）、入力（Back on typing、
+ *   System 左から、コンソールと CPU のグラフとメモリ、画面（Look、Widget strip）、入力（Back on typing、
  *          Swipe to pad）、本体（Wi-Fi、技適の表示とライセンス、RP2040 の UF2、電源を切る）
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
  *          終わると UI に戻る（一覧は applist.c、起動は main.c）
@@ -1504,7 +1504,7 @@ static void share_height(lv_obj_t *o, int grow)
     lv_obj_set_flex_grow(o, grow);
 }
 
-/* 見出しのある枠（CPU、Cyberdeck mode）。selector() の箱と同じ見た目 */
+/* 見出しのある枠（Cyberdeck mode、CPU）。selector() の箱と同じ見た目 */
 static lv_obj_t *titled_box(lv_obj_t *parent, const char *title)
 {
     lv_obj_t *box = lv_obj_create(parent);
@@ -1519,7 +1519,7 @@ static lv_obj_t *titled_box(lv_obj_t *parent, const char *title)
 
 /*
  * System タブは、左から 4 つの列に並べる（まとまりの名前は画面には出さない）。
- *   状態とコンソール  CPU のグラフとメモリ、その下に Cyberdeck mode（Open console）
+ *   コンソールと状態  Cyberdeck mode（Open console）、その下に CPU のグラフとメモリ
  *   画面              Look、Widget strip
  *   入力              Back on typing、Swipe to pad（同じ高さ）
  *   本体              Wi-Fi、Regulatory & licenses、RP2040 UF2 (hold)、Power off (hold)（危ない電源を右下の隅に）
@@ -1532,8 +1532,20 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_style_pad_column(*panel, SYS_COL_GAP, 0);
     lv_obj_set_flex_flow(*panel, LV_FLEX_FLOW_ROW);
 
-    /* ---- 状態とコンソール ---- */
+    /* ---- コンソールと状態 ---- */
     lv_obj_t *left = system_column(*panel, 400);
+
+    /* サイバーデッキモードへ（このタッチ UI はキーボードモード。物理キーは PC に行く） */
+    lv_obj_t *deck = titled_box(left, LV_SYMBOL_KEYBOARD "  Cyberdeck mode");
+    share_height(deck, 1);
+    action_button(deck, "> _  Open console", console_cb);
+    lv_obj_t *deck_hint = lv_label_create(deck);
+    lv_label_set_text(deck_hint, "Type  skjar  in the console to come back");
+    lv_obj_set_style_text_font(deck_hint, &ui_font_14, 0);
+    lv_obj_set_style_text_color(deck_hint, lv_palette_main(LV_PALETTE_GREY), 0);
+    /* 字の幅の広い見た目（Term）でも切れないよう、入りきらなければ折り返す */
+    lv_label_set_long_mode(deck_hint, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(deck_hint, LV_PCT(100));
 
     /* CPU の使用率（直近 60 秒）とメモリ */
     lv_obj_t *stats = titled_box(left, "CPU (60 s)");
@@ -1550,18 +1562,6 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_chart_set_update_mode(cpu_chart, LV_CHART_UPDATE_MODE_SHIFT);
     lv_obj_set_style_size(cpu_chart, 0, 0, LV_PART_INDICATOR);
     cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
-
-    /* サイバーデッキモードへ（このタッチ UI はキーボードモード。物理キーは PC に行く） */
-    lv_obj_t *deck = titled_box(left, LV_SYMBOL_KEYBOARD "  Cyberdeck mode");
-    share_height(deck, 1);
-    action_button(deck, "> _  Open console", console_cb);
-    lv_obj_t *deck_hint = lv_label_create(deck);
-    lv_label_set_text(deck_hint, "Type  skjar  in the console to come back");
-    lv_obj_set_style_text_font(deck_hint, &ui_font_14, 0);
-    lv_obj_set_style_text_color(deck_hint, lv_palette_main(LV_PALETTE_GREY), 0);
-    /* 字の幅の広い見た目（Term）でも切れないよう、入りきらなければ折り返す */
-    lv_label_set_long_mode(deck_hint, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(deck_hint, LV_PCT(100));
 
     /* ---- 画面：残りの幅を取る ---- */
     lv_obj_t *screen = system_column(*panel, 0);
