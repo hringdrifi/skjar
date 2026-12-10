@@ -1482,8 +1482,8 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_height(lv_obj_get_parent(look_selector), 0);
     lv_obj_set_flex_grow(lv_obj_get_parent(look_selector), 4);
 
-    /* 文字を打ったら Keys タブに戻るか（戻らない / USER キーで開いたときだけ / いつでも） */
-    static const char *return_map[] = { "Never", "By key", "Always", "" };
+    /* 文字を打ったら Keys タブに戻るか（戻らない / Peek：一時的に開いたタブ（USER キーか、Swipe to pad で開いた）だけ / いつでも） */
+    static const char *return_map[] = { "Never", "Peek", "Always", "" };
     return_selector = selector(stack, NULL, LV_SYMBOL_LOOP "  Back on typing", return_map, 340);
     lv_buttonmatrix_set_button_ctrl(return_selector, (uint32_t)settings()->return_mode, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(return_selector, return_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
@@ -1512,7 +1512,8 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     cpu_series = lv_chart_add_series(cpu_chart, lv_palette_main(LV_PALETTE_CYAN), LV_CHART_AXIS_PRIMARY_Y);
 
     /* タッチキーの上で指を動かすと Pad タブへ移る（Stay と Return の間、タッチキーは離したときに打つ。keytap.h）。
-     * Return は、移ったあとパッドを触らないまま SWIPE_RETURN_MS たつか、物理キーで文字を打つと、Keys タブに戻る。
+     * Return は、移ったあとパッドを触らないまま SWIPE_RETURN_MS たつと、Keys タブに戻る（文字を打ったときに戻るかは
+     * Back on typing。スワイプで開いた Pad は Peek に数える）。
      * 左の列（Look、Back on typing）には入りきらないので、グラフの下に置く */
     static const char *swipe_map[] = { "Off", "Stay", "Return", "" };
     lv_obj_t *swipe_selector = selector(stats, NULL, LV_SYMBOL_SHUFFLE "  Swipe to pad", swipe_map, LV_PCT(100));
@@ -1637,7 +1638,7 @@ static void pc_notice_update(void)
         lv_obj_set_hidden(pc_notice, !pc_missing || active_tab == notice_off_tab);
 }
 static int return_tab = TAB_KEYS;   /* 戻る先 */
-static bool opened_by_key;
+static bool opened_peek;    /* いまのタブを、一時的に開いた（USER キーか、Swipe to pad） */
 /* タブを替えたら、触れている指がすべて離れるまで入力を読まない。替える前から触れていた指
  * （タブを開くタッチキーを押した指など）が、新しいタブで叩いたことにならないように */
 static bool wait_release;
@@ -1668,7 +1669,7 @@ static void show_tab(int tab, bool by_key)
     }
 
     return_tab = active_tab;
-    opened_by_key = by_key;
+    opened_peek = by_key;
     active_tab = tab;
     wait_release = true;
     for (int i = 0; i < TAB_COUNT; i++)
@@ -1684,6 +1685,7 @@ static void show_tab(int tab, bool by_key)
 static void swipe_to_pad(void)
 {
     show_tab(TAB_PAD, false);
+    opened_peek = true;     /* スワイプで開いた Pad も、USER キーで開いたときと同じく一時的なもの（Peek） */
     wait_release = false;
     pad_grab = true;
     pad_by_swipe = true;
@@ -1742,9 +1744,8 @@ void ui_activity(void)
     if (active_tab == TAB_KEYS)
         return;
     return_mode_t mode = settings()->return_mode;
-    /* Swipe to pad の Return で、スワイプで開いた Pad：Back on typing の設定によらず、打ったらすぐ戻る */
-    bool swiped = active_tab == TAB_PAD && pad_by_swipe && settings()->swipe_pad == SWIPE_PAD_RETURN;
-    if (swiped || mode == RETURN_ALWAYS || (mode == RETURN_KEY_OPENED && opened_by_key)) {
+    /* 打ったら戻るかは、Back on typing だけで決める（Swipe to pad の Return は、触らずにたったときだけ） */
+    if (mode == RETURN_ALWAYS || (mode == RETURN_PEEK && opened_peek)) {
         /* 戻る先は、いつも Keys（打ち始めたのだから。開く前に見ていたタブではない）。
          * 戻ったあとは、USER0 をもう一度押しても、いま出てきたタブへは行かない */
         show_tab(TAB_KEYS, false);
