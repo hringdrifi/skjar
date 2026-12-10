@@ -339,12 +339,11 @@ static void draw_sport(void)
 
 /* ---- Cyber：ネオンの格子と走査線 ----
  *
- * 黒に近い紺の地に、細かい格子（40 px）と、タッチキーのピッチ（160 px）の太めの格子を水色で引く。
- * 下の方は、地平線に向かって狭まる床の格子（桃色）。奥の左に桃色、右上に水色の光をにじませ、
- * 3 px ごとに暗い走査線を重ねる。格子の交点のいくつかには、小さな光る点（データの粒）を置く。 */
+ * 黒に近い紺の地。下の方は、地平線に向かって狭まる床の格子（桃色）。奥の左に桃色、右上に水色の光を
+ * にじませ、3 px ごとに暗い走査線を重ねる。上の方には、小さな光る点（データの粒）をまばらに置く。
+ * （上に水色の格子も引いていたが、ボタンの縁と重なってうるさいので外した） */
 
-#define CYBER_MINOR   40
-#define CYBER_MAJOR  160
+#define CYBER_MINOR   40     /* データの粒を置く間隔 */
 #define CYBER_HORIZON 300   /* 床の格子の地平線（y） */
 
 static float line_glow(float d, float width)
@@ -381,14 +380,6 @@ static void draw_cyber(void)
             dx = (fx - 1560.0f) / 640.0f, dy = (fy - 40.0f) / 220.0f;
             float c = 0.13f * expf(-(dx * dx + dy * dy));
 
-            /* 上の格子（水色）：細かい格子と、キーのピッチの太めの格子 */
-            float gx = fmodf(fx, CYBER_MINOR), gy = fmodf(fy, CYBER_MINOR);
-            float minor = line_glow(fminf(fminf(gx, CYBER_MINOR - gx), fminf(gy, CYBER_MINOR - gy)), 1.0f);
-            float Gx = fmodf(fx, CYBER_MAJOR), Gy = fmodf(fy, CYBER_MAJOR);
-            float major = line_glow(fminf(fminf(Gx, CYBER_MAJOR - Gx), fminf(Gy, CYBER_MAJOR - Gy)), 1.6f);
-            float upper = fy < CYBER_HORIZON ? 1.0f : expf(-(fy - CYBER_HORIZON) / 30.0f);
-            c += upper * (0.05f * minor + 0.16f * major);
-
             /* 床の格子（桃色）：地平線から手前へ、間が広がる */
             if (fy > CYBER_HORIZON) {
                 float z = (fy - CYBER_HORIZON) / (H - CYBER_HORIZON);   /* 0（地平線）〜 1（手前） */
@@ -405,7 +396,7 @@ static void draw_cyber(void)
             float hd = (fy - CYBER_HORIZON) / 5.0f;
             m += 0.10f * expf(-hd * hd);
 
-            /* データの粒：細かい格子の交点のいくつかに、小さな光る点 */
+            /* データの粒：40 px おきの点のいくつかに、小さな光る点 */
             int ix = (x + CYBER_MINOR / 2) / CYBER_MINOR, iy = (y + CYBER_MINOR / 2) / CYBER_MINOR;
             uint32_t h = cell_hash(ix, iy);
             if ((h & 15) == 0 && fy < CYBER_HORIZON) {
