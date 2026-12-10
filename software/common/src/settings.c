@@ -25,7 +25,7 @@ static const char *const return_names[] = { "never", "key", "always" };
 static const char *const swipe_pad_names[] = { "off", "stay", "return" };
 static const char *const media_source_names[] = { "pc", "skjar" };
 static const char *const key_sound_names[] = { "off", "clack", "thock", "snap" };
-static const char *const look_names[] = { "plain", "glass", "steam", "sport" };
+static const char *const look_names[] = { "plain", "glass", "steam", "sport", "cyber", "term" };
 /* widgets=pomodoro,news のように、有効なものをカンマで並べる */
 static const char *const widget_names[SETTINGS_WIDGETS] = { "none", "typing", "pomodoro", "weather", "news" };
 

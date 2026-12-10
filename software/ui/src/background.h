@@ -3,7 +3,7 @@
  *
  * 画像は、PNG のファイルを渡せばそれを使い（1920 × 480 が描き換えが軽い。ほかの大きさは画面を覆う
  * ように拡大・縮小する）、渡さなければ「オーロラ」風の絵を起動時にプログラムで描く。
- * Steam と Sport（skin.h）の背景は、歯車の絵と、カーボン織りの絵。初めて出すときに
+ * Steam、Sport、Cyber、Term（skin.h）の背景は、歯車の絵、カーボン織りの絵、ネオンの格子の絵、走査線の入った CRT の地。初めて出すときに
  * プログラムで描く。
  */
 #ifndef SKJAR_BACKGROUND_H
@@ -21,6 +21,8 @@ typedef enum {
     BACKGROUND_PICTURE,     /* PNG か、オーロラ */
     BACKGROUND_STEAM,       /* 歯車 */
     BACKGROUND_SPORT,       /* カーボン織り */
+    BACKGROUND_CYBER,       /* ネオンの格子と走査線 */
+    BACKGROUND_TERM,        /* CRT の地と走査線 */
 } background_kind_t;
 
 /* 背景を選ぶ（出さない・替える） */

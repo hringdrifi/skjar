@@ -28,6 +28,8 @@ typedef enum {
     LOOK_GLASS,           /* 背景の画像（background.h）と、半透明のボタン */
     LOOK_STEAM,             /* スチームパンク風：真鍮と銅のボタン、歯車の背景（ui の skin.h） */
     LOOK_SPORT,             /* スポーツカーの内装風：黒地に白と赤、カーボン織りの背景（ui の skin.h） */
+    LOOK_CYBER,             /* サイバーパンクのコンソール風：黒地にネオンの水色と桃色、格子と走査線の背景（ui の skin.h） */
+    LOOK_TERM,              /* 古い CRT 端末の画面風：ミント色の蛍光体とアンバー、走査線の背景（ui の skin.h） */
     LOOK_COUNT
 } look_t;
 

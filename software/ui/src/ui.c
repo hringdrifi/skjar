@@ -40,6 +40,7 @@
 #include "music.h"
 #include "platform.h"
 #include "settings.h"
+#include "fonts.h"
 #include "skin.h"
 #include "sysinfo.h"
 #include "touch_source.h"
@@ -139,7 +140,7 @@ static void media_event_cb(lv_event_t *e)
 static lv_obj_t *lbl_time, *lbl_date, *lbl_ram;
 static lv_obj_t *body;
 static lv_obj_t *tab_bar;
-static lv_obj_t *red_line;   /* Sport：ヘッダーの下の縁の、赤いライン */
+static lv_obj_t *header_line;    /* Sport、Cyber、Term：ヘッダーの下の縁の、ライン（赤、水色、ミント色） */
 static lv_obj_t *look_selector;
 static lv_obj_t *return_selector, *bl_slider, *bl_note, *cpu_chart;
 static lv_chart_series_t *cpu_series;
@@ -178,7 +179,7 @@ static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font)
     return l;
 }
 
-/* ---- 見た目（Look）：Plain、Glass（背景の画像と、半透明のボタン）、Steam と Sport（skin.h） ---- */
+/* ---- 見た目（Look）：Plain、Glass（背景の画像と、半透明のボタン）、Steam、Sport、Cyber、Term（skin.h） ---- */
 
 /* 背景を出すときに半透明にするところ。普段は、テーマの色（不透明）のまま */
 typedef struct {
@@ -274,7 +275,8 @@ static void apply_look(look_t look)
     current_look = look;
     skin_set(look);
     background_show(picture ? BACKGROUND_PICTURE : look == LOOK_STEAM ? BACKGROUND_STEAM
-                    : look == LOOK_SPORT ? BACKGROUND_SPORT : BACKGROUND_NONE);
+                    : look == LOOK_SPORT ? BACKGROUND_SPORT : look == LOOK_CYBER ? BACKGROUND_CYBER
+                    : look == LOOK_TERM ? BACKGROUND_TERM : BACKGROUND_NONE);
     for (int i = 0; i < glass_count; i++) {
         if (picture)
             lv_obj_set_style_bg_opa(glass_list[i].obj, glass_list[i].opa, glass_list[i].sel);
@@ -303,7 +305,18 @@ static void apply_look(look_t look)
     }
     lv_chart_set_series_color(cpu_chart, cpu_series,
                               skin ? lv_color_hex(skin->accent) : lv_palette_main(LV_PALETTE_CYAN));
-    lv_obj_set_hidden(red_line, look != LOOK_SPORT);
+    lv_obj_set_hidden(header_line, look != LOOK_SPORT && look != LOOK_CYBER && look != LOOK_TERM);
+    if (look == LOOK_CYBER || look == LOOK_TERM) {
+        /* Cyber は水色のネオン、Term はミント色の蛍光体。線の外に光をにじませる */
+        const uint32_t c = look == LOOK_CYBER ? 0x00F0FF : 0x9AF2DC;
+        lv_obj_set_style_line_color(header_line, lv_color_hex(c), 0);
+        lv_obj_set_style_shadow_width(header_line, 16, 0);
+        lv_obj_set_style_shadow_color(header_line, lv_color_hex(c), 0);
+        lv_obj_set_style_shadow_opa(header_line, LV_OPA_60, 0);
+    } else {
+        lv_obj_set_style_line_color(header_line, lv_color_hex(0xE8262F), 0);
+        lv_obj_set_style_shadow_width(header_line, 0, 0);
+    }
     refresh_chips();
     widgets_set_look(look);
     about_set_look(look);
@@ -320,7 +333,7 @@ static chip_t chip(lv_obj_t *parent)
     lv_obj_set_style_pad_hor(c.box, 18, 0);
     lv_obj_set_style_pad_ver(c.box, 0, 0);
     lv_obj_set_style_bg_color(c.box, COLOR_MUTED, 0);
-    c.label = text(c.box, &lv_font_montserrat_20);
+    c.label = text(c.box, &ui_font_20);
     lv_obj_set_style_text_color(c.label, lv_color_white(), 0);
     lv_obj_center(c.label);
     return c;
@@ -344,8 +357,8 @@ static int32_t text_width(const char *s, const lv_font_t *font)
  * いちばん幅の広い値（widest）が入る幅にする */
 static lv_obj_t *fixed_field(lv_obj_t *parent, const char *widest)
 {
-    lv_obj_t *l = text(parent, &lv_font_montserrat_20);
-    lv_obj_set_width(l, text_width(widest, &lv_font_montserrat_20));
+    lv_obj_t *l = text(parent, &ui_font_20);
+    lv_obj_set_width(l, text_width(widest, &ui_font_20));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_style_text_color(l, lv_color_white(), 0);
     return l;
@@ -453,8 +466,8 @@ static void create_top(lv_obj_t *parent)
     /* 隠し機能：時計を続けて 5 回叩くと動画が流れる */
     lv_obj_set_clickable(clock, true);
     lv_obj_add_event_cb(clock, clock_tapped, LV_EVENT_CLICKED, NULL);
-    lbl_time = text(clock, &lv_font_montserrat_40);
-    lbl_date = text(clock, &lv_font_montserrat_14);
+    lbl_time = text(clock, &ui_font_40);
+    lbl_date = text(clock, &ui_font_14);
     lv_obj_set_style_text_color(lbl_date, lv_palette_main(LV_PALETTE_GREY), 0);
     /* 大きな字は上下に余白があり、2 行が離れて見えるので、時刻を下へ・日付を上へ寄せる（真ん中は動かさない） */
     lv_obj_set_style_translate_y(lbl_time, CLOCK_NUDGE, 0);
@@ -474,7 +487,7 @@ static void create_top(lv_obj_t *parent)
     lv_obj_set_style_pad_all(tab_bar, 4, 0);
     /* 並びの枠は出さない（ボタンだけを見せる。スキンでは、もともと枠がない） */
     lv_obj_set_style_border_width(tab_bar, 0, 0);
-    lv_obj_set_style_text_font(tab_bar, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(tab_bar, &ui_font_20, 0);
     lv_obj_add_event_cb(tab_bar, tab_bar_cb, LV_EVENT_VALUE_CHANGED, NULL);
     glass_matrix(tab_bar);
     press_look(tab_bar, LV_PART_ITEMS | LV_STATE_PRESSED);
@@ -746,7 +759,7 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_set_style_pad_column(keys_matrix, KEY_GAP, 0);
     lv_obj_set_style_border_width(keys_matrix, 0, 0);
     lv_obj_set_style_radius(keys_matrix, 0, 0);
-    lv_obj_set_style_text_font(keys_matrix, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(keys_matrix, &ui_font_28, 0);
     /* 押した・離したは keys_input で指から決める（LVGL のポインタは 1 本分しか持たないため） */
     lv_obj_set_clickable(keys_matrix, false);
     glass_matrix_with(keys_matrix, LV_STATE_CHECKED);
@@ -874,7 +887,7 @@ static void create_pad_panel(lv_obj_t *parent)
     lv_label_set_text(hint, "1 finger: move / tap: click / tap + drag: drag\n"
                             "2 fingers: scroll / tap: right click      3 fingers tap: middle click");
     lv_obj_set_style_text_color(hint, lv_palette_main(LV_PALETTE_GREY), 0);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(hint, &ui_font_14, 0);
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     /* スクロールの帯（1 キー分の幅）。縦になぞるとスクロール */
@@ -1021,14 +1034,14 @@ static void media_refresh(void)
     if (!lv_slider_is_dragged(media_volume_slider) && lv_slider_get_value(media_volume_slider) != music_volume())
         lv_slider_set_value(media_volume_slider, music_volume(), LV_ANIM_OFF);
     if (settings()->media_source == MEDIA_PC) {
-        lv_obj_set_style_text_font(media_title, &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_font(media_title, &ui_font_28, 0);
         lv_label_set_text(media_title, "Media keys are sent to the PC");
         lv_label_set_text(media_status, "");
         return;
     }
     char buf[640];
     if (music_count() == 0) {
-        lv_obj_set_style_text_font(media_title, &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_font(media_title, &ui_font_28, 0);
         snprintf(buf, sizeof buf, "No music in %s", music_dir());
         lv_label_set_text(media_title, buf);
         lv_label_set_text(media_status, "");
@@ -1036,7 +1049,7 @@ static void media_refresh(void)
     }
     /* 曲名に英数字でない字（日本語など）があれば、日本語のフォントで出す（なければ、その字は出ない） */
     const char *title = music_title();
-    const lv_font_t *font = &lv_font_montserrat_28;
+    const lv_font_t *font = &ui_font_28;
     for (const char *p = title; *p; p++) {
         if ((unsigned char)*p >= 0x80) {
             const lv_font_t *jp = widgets_japanese_font();
@@ -1150,7 +1163,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_label_set_long_mode(media_title, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_flex_grow(media_title, 1);
     lv_obj_set_height(media_title, LV_SIZE_CONTENT);
-    media_status = text(src, &lv_font_montserrat_28);
+    media_status = text(src, &ui_font_28);
     /* Key sound と Enter bell は 1 組なので、ほかよりすき間を詰めて並べる（右端） */
     lv_obj_t *sound = plain_box(src);
     lv_obj_set_size(sound, LV_SIZE_CONTENT, LV_PCT(100));
@@ -1188,7 +1201,7 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_t *m = lv_buttonmatrix_create(*panel);
     lv_buttonmatrix_set_map(m, map);
     lv_buttonmatrix_set_button_ctrl_all(m, LV_BUTTONMATRIX_CTRL_NO_REPEAT);
-    lv_obj_set_style_text_font(m, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(m, &ui_font_28, 0);
     lv_obj_set_width(m, LV_PCT(100));
     lv_obj_set_flex_grow(m, 1);
     lv_obj_add_event_cb(m, media_event_cb, LV_EVENT_ALL, NULL);
@@ -1210,8 +1223,8 @@ static void create_media_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_align(vol, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(vol, 32, 0);
     glass(vol, LV_PART_MAIN, 90);
-    media_volume_label = text(vol, &lv_font_montserrat_28);
-    lv_obj_set_width(media_volume_label, text_width(LV_SYMBOL_VOLUME_MAX " 100", &lv_font_montserrat_28));
+    media_volume_label = text(vol, &ui_font_28);
+    lv_obj_set_width(media_volume_label, text_width(LV_SYMBOL_VOLUME_MAX " 100", &ui_font_28));
     media_volume_slider = lv_slider_create(vol);
     lv_slider_set_range(media_volume_slider, 0, 100);
     lv_slider_set_value(media_volume_slider, settings()->music_volume, LV_ANIM_OFF);
@@ -1286,7 +1299,7 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_
     press_look(b, LV_STATE_PRESSED);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, label);
-    lv_obj_set_style_text_font(l, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(l, &ui_font_28, 0);
     lv_obj_center(l);
     glass(b, LV_PART_MAIN, 150);
     glass(b, LV_PART_MAIN | LV_STATE_PRESSED, GLASS_SELECTED_OPA);
@@ -1440,7 +1453,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     action_button(deck, "> _  Open console", console_cb);
     lv_obj_t *deck_hint = lv_label_create(deck);
     lv_label_set_text(deck_hint, "Type  skjar  in the console to come back");
-    lv_obj_set_style_text_font(deck_hint, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(deck_hint, &ui_font_14, 0);
     lv_obj_set_style_text_color(deck_hint, lv_palette_main(LV_PALETTE_GREY), 0);
 
     /* Widget strip に出すもの（いくつでも選べる。None はいつも出す）。2 × 2 の大きなボタン */
@@ -1461,11 +1474,11 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(stack, 12, 0);
 
-    static const char *look_map[] = { "Plain", "Glass", "\n", "Steam", "Sport", "" };
+    static const char *look_map[] = { "Plain", "Glass", "Steam", "\n", "Sport", "Cyber", "Term", "" };
     look_selector = selector(stack, icon_palette(22), "Look", look_map, 340);
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    /* 見た目は 4 つあるので 2 段に並べる。下の列（1 段）より背を高くする */
+    /* 見た目は 6 つあるので 3 つずつ 2 段に並べる。下の列（1 段）より背を高くする */
     lv_obj_set_height(lv_obj_get_parent(look_selector), 0);
     lv_obj_set_flex_grow(lv_obj_get_parent(look_selector), 4);
 
@@ -1489,7 +1502,7 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     lv_obj_set_width(cpu_chart, LV_PCT(100));
     lv_obj_set_flex_grow(cpu_chart, 1);
     glass(cpu_chart, LV_PART_MAIN, 90);
-    lbl_ram = text(stats, &lv_font_montserrat_20);
+    lbl_ram = text(stats, &ui_font_20);
     lv_chart_set_type(cpu_chart, LV_CHART_TYPE_LINE);
     lv_chart_set_point_count(cpu_chart, 60);
     lv_chart_set_axis_range(cpu_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
@@ -1578,13 +1591,13 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
 
         lv_obj_t *name = lv_label_create(b);
         lv_label_set_text(name, app->name);
-        lv_obj_set_style_text_font(name, &lv_font_montserrat_40, 0);
+        lv_obj_set_style_text_font(name, &ui_font_40, 0);
         lv_obj_t *about = lv_label_create(b);
         lv_label_set_text(about, app->about);
         lv_label_set_long_mode(about, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_width(about, LV_PCT(100));
         lv_obj_set_flex_grow(about, 1);
-        lv_obj_set_style_text_font(about, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_font(about, &ui_font_20, 0);
         lv_obj_set_style_text_opa(about, LV_OPA_80, 0);
         /* タイルの下の注記。ふつうのアプリは、動いている間は物理キーを CM0 が受け取る（PC には打てない）ので、
          * 何も書かない。動いている間もキーを PC に送るアプリ（keys=pc）だけ、そう書く。
@@ -1603,7 +1616,7 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
             lv_label_set_text(note, LV_SYMBOL_KEYBOARD "  Keys stay on the PC");
         }
         if (note) {
-            lv_obj_set_style_text_font(note, &lv_font_montserrat_14, 0);
+            lv_obj_set_style_text_font(note, &ui_font_14, 0);
             lv_obj_set_style_text_opa(note, LV_OPA_70, 0);
         }
     }
@@ -2010,7 +2023,7 @@ void ui_create(const ui_actions_t *a)
     lv_obj_set_style_pad_row(pc_notice, 28, 0);
     lv_obj_t *msg = lv_label_create(pc_notice);
     lv_label_set_text(msg, LV_SYMBOL_USB "  Connect SKJAR to a PC (USB-C port A) to use it as a keyboard");
-    lv_obj_set_style_text_font(msg, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(msg, &ui_font_28, 0);
     lv_obj_set_style_text_color(msg, lv_color_white(), 0);
     /* Open console と、アプリが入っていれば Apps（PC がなくても、アプリは使える）を横に並べる */
     lv_obj_t *btn_row = plain_box(pc_notice);
@@ -2030,15 +2043,14 @@ void ui_create(const ui_actions_t *a)
 
     about_create(about_button_style);
 
-    /* Sport の赤いライン：ヘッダーの下の縁に、端から端まで 1 本（太さ 3 px）。指は通す */
+    /* Sport、Cyber、Term のライン：ヘッダーの下の縁に、端から端まで 1 本（太さ 3 px）。色は apply_look。指は通す */
     static const lv_point_precise_t line_points[] = { { 0, 0 }, { SCREEN_W, 0 } };
-    red_line = lv_line_create(scr);
-    lv_line_set_points(red_line, line_points, 2);
-    lv_obj_set_ignore_layout(red_line, true);
-    lv_obj_set_pos(red_line, 0, TOP_H - 3);
-    lv_obj_set_clickable(red_line, false);
-    lv_obj_set_style_line_width(red_line, 3, 0);
-    lv_obj_set_style_line_color(red_line, lv_color_hex(0xE8262F), 0);
+    header_line = lv_line_create(scr);
+    lv_line_set_points(header_line, line_points, 2);
+    lv_obj_set_ignore_layout(header_line, true);
+    lv_obj_set_pos(header_line, 0, TOP_H - 3);
+    lv_obj_set_clickable(header_line, false);
+    lv_obj_set_style_line_width(header_line, 3, 0);
 
     /* 背景の画像（画面の一番奥）。見た目の設定に合わせて出す */
     background_create(scr, actions.background_png);

@@ -10,8 +10,8 @@
 #define H 480
 
 static lv_obj_t *image;
-static lv_image_dsc_t aurora_dsc, steam_dsc, sport_dsc;
-static uint8_t *aurora_px, *steam_px, *sport_px;
+static lv_image_dsc_t aurora_dsc, steam_dsc, sport_dsc, cyber_dsc, term_dsc;
+static uint8_t *aurora_px, *steam_px, *sport_px, *cyber_px, *term_px;
 static const void *picture_src;     /* Glass の絵（PNG の名前か、オーロラ） */
 static char png_src[512];
 
@@ -298,7 +298,7 @@ static void draw_steam(void)
  *
  * 織り目：幅 TOW px の繊維の束が、2 つ上・2 つ下で交わる。上に出ている束の真ん中を明るく、端（潜る所）を
  * 暗くすると、織り目が斜めに並んで見える。その上に、斜めの照り（塗装のつや）を重ねる。
- * 赤いラインは背景には描かない（ヘッダーの下の縁に 1 本。ui.c の red_line）。 */
+ * 赤いラインは背景には描かない（ヘッダーの下の縁に 1 本。ui.c の header_line）。 */
 
 #define TOW       7         /* 繊維の束の幅（px） */
 
@@ -335,6 +335,150 @@ static void draw_sport(void)
         }
     }
     describe(&sport_dsc, sport_px);
+}
+
+/* ---- Cyber：ネオンの格子と走査線 ----
+ *
+ * 黒に近い紺の地に、細かい格子（40 px）と、タッチキーのピッチ（160 px）の太めの格子を水色で引く。
+ * 下の方は、地平線に向かって狭まる床の格子（桃色）。奥の左に桃色、右上に水色の光をにじませ、
+ * 3 px ごとに暗い走査線を重ねる。格子の交点のいくつかには、小さな光る点（データの粒）を置く。 */
+
+#define CYBER_MINOR   40
+#define CYBER_MAJOR  160
+#define CYBER_HORIZON 300   /* 床の格子の地平線（y） */
+
+static float line_glow(float d, float width)
+{
+    /* 線の中心からの距離 d（px）に対する明るさ。芯と、そのまわりのにじみ */
+    float core = d < width ? 1.0f - d / width : 0.0f;
+    return core + 0.35f * expf(-d * d / (width * width * 9.0f));
+}
+
+static uint32_t cell_hash(int x, int y)
+{
+    uint32_t h = (uint32_t)x * 2654435761u ^ (uint32_t)y * 2246822519u;
+    h = (h ^ (h >> 15)) * 2246822519u;
+    return h ^ (h >> 13);
+}
+
+static void draw_cyber(void)
+{
+    cyber_px = lv_malloc((size_t)W * H * 4);
+    if (!cyber_px)
+        return;
+    const float cyan[3] = { 0.00f, 0.94f, 1.00f };
+    const float magenta[3] = { 1.00f, 0.17f, 0.84f };
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
+            float fx = (float)x, fy = (float)y;
+            /* 地：上は黒に近い紺、下へ向かって紫がかる */
+            float t = fy / H;
+            float r = 0.012f + 0.030f * t, g = 0.015f + 0.006f * t, b = 0.040f + 0.045f * t;
+
+            /* 光のかたまり：左下に桃色、右上に水色 */
+            float dx = (fx - 380.0f) / 700.0f, dy = (fy - 470.0f) / 260.0f;
+            float m = 0.16f * expf(-(dx * dx + dy * dy));
+            dx = (fx - 1560.0f) / 640.0f, dy = (fy - 40.0f) / 220.0f;
+            float c = 0.13f * expf(-(dx * dx + dy * dy));
+
+            /* 上の格子（水色）：細かい格子と、キーのピッチの太めの格子 */
+            float gx = fmodf(fx, CYBER_MINOR), gy = fmodf(fy, CYBER_MINOR);
+            float minor = line_glow(fminf(fminf(gx, CYBER_MINOR - gx), fminf(gy, CYBER_MINOR - gy)), 1.0f);
+            float Gx = fmodf(fx, CYBER_MAJOR), Gy = fmodf(fy, CYBER_MAJOR);
+            float major = line_glow(fminf(fminf(Gx, CYBER_MAJOR - Gx), fminf(Gy, CYBER_MAJOR - Gy)), 1.6f);
+            float upper = fy < CYBER_HORIZON ? 1.0f : expf(-(fy - CYBER_HORIZON) / 30.0f);
+            c += upper * (0.05f * minor + 0.16f * major);
+
+            /* 床の格子（桃色）：地平線から手前へ、間が広がる */
+            if (fy > CYBER_HORIZON) {
+                float z = (fy - CYBER_HORIZON) / (H - CYBER_HORIZON);   /* 0（地平線）〜 1（手前） */
+                float depth = 1.0f / (z + 0.08f);                        /* 奥ほど大きい */
+                float row = fmodf(depth * 6.0f, 1.0f);
+                float drow = fminf(row, 1.0f - row) / (6.0f * depth * depth / (H - CYBER_HORIZON) + 1e-4f);
+                float u = (fx - W / 2.0f) / (z + 0.08f) / 1800.0f * 12.0f;
+                float col = fmodf(fabsf(u), 1.0f);
+                float dcol = fminf(col, 1.0f - col) * 1800.0f / 12.0f * (z + 0.08f);
+                float floor = line_glow(fminf(drow, dcol), 1.4f) * (0.25f + 0.75f * z);
+                m += 0.40f * floor;
+            }
+            /* 地平線の光 */
+            float hd = (fy - CYBER_HORIZON) / 5.0f;
+            m += 0.10f * expf(-hd * hd);
+
+            /* データの粒：細かい格子の交点のいくつかに、小さな光る点 */
+            int ix = (x + CYBER_MINOR / 2) / CYBER_MINOR, iy = (y + CYBER_MINOR / 2) / CYBER_MINOR;
+            uint32_t h = cell_hash(ix, iy);
+            if ((h & 15) == 0 && fy < CYBER_HORIZON) {
+                float px = fx - ix * CYBER_MINOR, py = fy - iy * CYBER_MINOR;
+                float d2 = px * px + py * py;
+                float dot = expf(-d2 / 6.0f) + 0.25f * expf(-d2 / 60.0f);
+                if (h & 0x100)
+                    m += 0.6f * dot;
+                else
+                    c += 0.6f * dot;
+            }
+
+            r += c * cyan[0] + m * magenta[0];
+            g += c * cyan[1] + m * magenta[1];
+            b += c * cyan[2] + m * magenta[2];
+
+            /* 走査線：3 px ごとに 1 本、暗く */
+            float scan = (y % 3 == 2) ? 0.62f : 1.0f;
+            /* 端の暗さ */
+            float vx = ((float)x / W - 0.5f) * 2.0f, vy = ((float)y / H - 0.5f) * 2.0f;
+            float vig = 1.0f - 0.35f * (vx * vx * 0.5f + vy * vy * 0.3f);
+            r *= scan * vig, g *= scan * vig, b *= scan * vig;
+
+            float d = dither(x, y);
+            uint8_t *p = &cyber_px[((size_t)y * W + x) * 4];
+            p[0] = (uint8_t)(clamp01(b + d) * 255.0f + 0.5f);     /* B G R X */
+            p[1] = (uint8_t)(clamp01(g + d) * 255.0f + 0.5f);
+            p[2] = (uint8_t)(clamp01(r + d) * 255.0f + 0.5f);
+            p[3] = 0xFF;
+        }
+    }
+    describe(&cyber_dsc, cyber_px);
+}
+
+/* ---- Term：CRT 端末の画面 ----
+ *
+ * 黒に近い緑がかった地。真ん中が蛍光体の残光でうっすら明るく、ブラウン管の丸みで四隅が暗い。
+ * 2 px ごとに暗い走査線を重ね、細かいざらつき（ノイズ）を足す。格子や絵は描かない。 */
+
+static void draw_term(void)
+{
+    term_px = lv_malloc((size_t)W * H * 4);
+    if (!term_px)
+        return;
+    for (int y = 0; y < H; y++) {
+        for (int x = 0; x < W; x++) {
+            /* 画面の中心からの位置（-1〜1）。横長なので、横は少し縮めて丸く見せる */
+            float vx = ((float)x / W - 0.5f) * 2.0f, vy = ((float)y / H - 0.5f) * 2.0f;
+            float glow = expf(-(vx * vx * 1.4f + vy * vy * 1.8f));          /* 残光 */
+            /* 四隅：ブラウン管の丸み。端に近いほど急に暗くなる */
+            float ex = fabsf(vx), ey = fabsf(vy);
+            float corner = powf(ex, 6.0f) + powf(ey, 4.0f);
+            float shade = clamp01(1.0f - 0.85f * corner);
+
+            float v = 0.020f + 0.050f * glow;
+            /* ざらつき */
+            uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            v += ((float)((h >> 8) & 0xFF) / 255.0f - 0.5f) * 0.012f;
+            /* 走査線：2 px ごとに 1 本、暗く */
+            v *= (y & 1) ? 0.55f : 1.0f;
+            v *= shade;
+
+            float r = v * 0.55f, g = v * 1.00f, b = v * 0.88f;            /* ミントがかった黒 */
+            float d = dither(x, y);
+            uint8_t *p = &term_px[((size_t)y * W + x) * 4];
+            p[0] = (uint8_t)(clamp01(b + d) * 255.0f + 0.5f);     /* B G R X */
+            p[1] = (uint8_t)(clamp01(g + d) * 255.0f + 0.5f);
+            p[2] = (uint8_t)(clamp01(r + d) * 255.0f + 0.5f);
+            p[3] = 0xFF;
+        }
+    }
+    describe(&term_dsc, term_px);
 }
 
 void background_create(lv_obj_t *screen, const char *png_path)
@@ -377,6 +521,16 @@ void background_show(background_kind_t kind)
             draw_sport();
         if (sport_px)
             src = &sport_dsc;
+    } else if (kind == BACKGROUND_CYBER) {
+        if (!cyber_px)
+            draw_cyber();
+        if (cyber_px)
+            src = &cyber_dsc;
+    } else if (kind == BACKGROUND_TERM) {
+        if (!term_px)
+            draw_term();
+        if (term_px)
+            src = &term_dsc;
     }
     if (src && lv_image_get_src(image) != src)
         lv_image_set_src(image, src);
