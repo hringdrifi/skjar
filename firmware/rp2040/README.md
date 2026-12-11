@@ -15,7 +15,7 @@ RMK を選んだ理由は [docs/design-decisions.md](../../docs/design-decisions
 
 ## いまの状態（試作）
 
-HID over I²C を確かめるための試作。基板ができる前に、Raspberry Pi Pico と Pi Zero 2 W（CM0 と同じ SoC）で試す。
+HID over I²C を確かめるための試作。基板（revA。発注済み）が届く前に、Raspberry Pi Pico と Pi Zero 2 W（CM0 と同じ SoC）で試す。
 
 | 機能 | 状態 |
 |---|---|
