@@ -83,9 +83,11 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
         layer!([
             [k!(Grave), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
             [k!(Delete), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
-            [a!(Transparent), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
+            // Tab の位置は Caps Lock
+            [k!(CapsLock), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
             [a!(Transparent), a!(Transparent), k!(Right), k!(Up), k!(Down), k!(Left)],
-            [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
+            // R4：Z X C V B で Home PgDn PgUp End Insert（右手の矢印と同じ 左・下・上・右 の順）
+            [a!(Transparent), k!(Home), k!(PageDown), k!(PageUp), k!(End), k!(Insert)],
             [a!(Transparent), a!(Transparent), a!(Transparent), k!(Quote), k!(Semicolon), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             // タッチキーの上の段：移動・編集と、あまり使わないキー（PrtSc ScrLk Pause）。10 番目は ↑
@@ -106,7 +108,8 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],
             // R4：Z X C V B でタブを開く（Keys Pad Media Apps System）
             [a!(Transparent), user!(0), user!(1), user!(2), user!(3), user!(4)],
-            [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
+            // R5：N M , で PrtSc ScrLk Pause（右から外側へ：RGui / . , M N）
+            [a!(Transparent), a!(Transparent), a!(Transparent), k!(Pause), k!(ScrollLock), k!(PrintScreen)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             // タッチキーの上の段：メディアと明るさ。下の段：タブを開く。
             // ほかは空き（透過にすると、レイヤー 0 の F キーや数字が混ざって見えるため）
@@ -139,9 +142,11 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
         layer!([
             [k!(Grave), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
             [k!(Delete), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
-            [a!(Transparent), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
+            // Tab の位置は Caps Lock
+            [k!(CapsLock), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
             [a!(Transparent), a!(Transparent), k!(Right), k!(Up), k!(Down), k!(Left)],
-            [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
+            // R4：Z X C V B で Home PgDn PgUp End Insert（右手の矢印と同じ 左・下・上・右 の順）
+            [a!(Transparent), k!(Home), k!(PageDown), k!(PageUp), k!(End), k!(Insert)],
             [a!(Transparent), a!(Transparent), a!(Transparent), k!(Quote), k!(Semicolon), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
@@ -156,8 +161,10 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
             [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],
-            [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
-            [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
+            // R4：レイヤー 2 と同じ（タブを開くキー。UI がいないので何も起きない。物理キーの並びを両モードでそろえる）
+            [a!(Transparent), user!(0), user!(1), user!(2), user!(3), user!(4)],
+            // R5：N M , で PrtSc ScrLk Pause
+            [a!(Transparent), a!(Transparent), a!(Transparent), k!(Pause), k!(ScrollLock), k!(PrintScreen)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
