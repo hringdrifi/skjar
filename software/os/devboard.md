@@ -1,6 +1,6 @@
 # 試作機のセットアップ（Pi 4B / Pi Zero 2 W ＋ Pico / Pico W）
 
-SKJÁR の基板ができる前に、手持ちの Pi と Pico で、ディスプレイ・タッチ・UI・UART・HID over I²C を確かめるための手順。イメージを作るスクリプトはまだないので、Raspberry Pi OS Lite に手で入れる。
+SKJÁR の基板（revA。発注済み）が届く前に、手持ちの Pi と Pico で、ディスプレイ・タッチ・UI・UART・HID over I²C を確かめるための手順。イメージを作るスクリプトはまだないので、Raspberry Pi OS Lite に手で入れる。
 
 | 試作機 | 確かめること |
 |---|---|
