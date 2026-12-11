@@ -9,6 +9,12 @@
 //!
 //! `KB_INT` は出力値を 0 に固定し、出力の有効・無効だけを切り替えて
 //! オープンドレインを真似る（High を出すと、OFF の CM0 に電流を流し込むため）。
+//!
+//! **固まったときの立ち直り：** 読み出しの途中で CM0 がやめると、RP2040 の I²C のブロックは続きを待って
+//! SCL を Low に引いたまま（クロックストレッチ）になり、バスが止まる。こうなると CM0 を再起動しても
+//! `i2c-hid` がデバイスを見つけられず、RP2040 を抜き差しするまで戻らなかった（2026-11-12）。そこで、
+//! 返事が [`RESPOND_TIMEOUT`] で終わらないときと、`KB_INT` を引いたまま [`STALL_TIMEOUT`] 読まれないときに、
+//! I²C のブロックをリセットしてバスを手放す（積んだ入力は残す）。
 
 use core::cell::RefCell;
 
@@ -17,9 +23,19 @@ use embassy_rp::i2c::Instance;
 use embassy_rp::i2c_slave::{Command, I2cSlave, ReadStatus};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-use embassy_time::Instant;
+use embassy_futures::select::{Either, select};
+use embassy_time::{Duration, Instant, Timer, with_timeout};
 use log::{debug, info, warn};
 use rmk::heapless::Deque;
+
+/// 1 回の返事（読み出し）にかける時間の上限。いちばん長いレポートディスクリプタ（約 140 バイト）でも
+/// 100 kHz で約 14 ms なので、これを超えたら相手がいなくなったとみなす
+const RESPOND_TIMEOUT: Duration = Duration::from_millis(200);
+/// `KB_INT` を引いてから（または最後に読み切られてから）、読まれないまま待つ上限。動いている i2c-hid は
+/// 数 ms で読みに来る
+const STALL_TIMEOUT: Duration = Duration::from_secs(1);
+/// 止まっているかを見る間隔
+const STALL_POLL: Duration = Duration::from_millis(250);
 
 /// I²C のアドレス（7 ビット）。このバスには RP2040 しかいないので自由に決めてよい。
 pub const I2C_ADDR: u16 = 0x2C;
@@ -228,6 +244,10 @@ struct State {
     ready: bool,
     /// CM0 のカーネル（i2c-hid）が入力を最後に読み切った時刻。生きているかの目安（cm0_link.rs）
     last_read: Option<Instant>,
+    /// `KB_INT` を引き始めた時刻か、引いたまま最後に読み切られた時刻（引いていなければ None）
+    waiting_since: Option<Instant>,
+    /// 立ち直りのリセットを続けて何回したか（読み切られたら 0 に戻す。ログを 1 回目だけ warn にする）
+    recoveries: u32,
     /// `RESET` を受けて、長さ 0 の入力をまだ読まれていない。
     reset_pending: bool,
     /// いま CM0 に読ませようとしているレポート。読み切られるまで残す。
@@ -242,6 +262,8 @@ impl State {
         Self {
             ready: true,
             last_read: None,
+            waiting_since: None,
+            recoveries: 0,
             reset_pending: false,
             current: None,
             queue: Deque::new(),
@@ -253,6 +275,11 @@ impl State {
     /// 読ませるものがあるときだけ `KB_INT` を Low に引く。
     fn update_int(&mut self) {
         let assert = self.reset_pending || self.current.is_some() || !self.queue.is_empty();
+        if !assert {
+            self.waiting_since = None;
+        } else if self.waiting_since.is_none() {
+            self.waiting_since = Some(Instant::now());
+        }
         if let Some(pin) = self.int_pin.as_mut() {
             // 出力値は常に 0。出力を有効にすると Low、無効にすると離す（プルアップは CM0 側）。
             if assert {
@@ -336,12 +363,55 @@ pub async fn run_target<T: Instance>(mut i2c: I2cSlave<'static, T>) -> ! {
     info!("hid_i2c: listening at 0x{:02X}", I2C_ADDR);
     let mut buf = [0u8; 64];
     loop {
-        match i2c.listen(&mut buf).await {
-            Ok(Command::Read) => respond_input(&mut i2c).await,
-            Ok(Command::WriteRead(n)) => handle_write_read(&mut i2c, &buf[..n]).await,
-            Ok(Command::Write(n)) => handle_write(&buf[..n]),
-            Ok(Command::GeneralCall(_)) => {}
-            Err(e) => warn!("hid_i2c: listen error {:?}", e),
+        // 待つのをやめるのは、止まっていると分かったときだけ（ふだんの待ち受けを途中で捨てると、
+        // 受け取りかけの書き込みが失われるため）
+        match select(i2c.listen(&mut buf), wait_stall()).await {
+            Either::First(Ok(Command::Read)) => respond_input(&mut i2c).await,
+            Either::First(Ok(Command::WriteRead(n))) => handle_write_read(&mut i2c, &buf[..n]).await,
+            Either::First(Ok(Command::Write(n))) => handle_write(&buf[..n]),
+            Either::First(Ok(Command::GeneralCall(_))) => {}
+            Either::First(Err(e)) => warn!("hid_i2c: listen error {:?}", e),
+            Either::Second(()) => recover(&mut i2c, "input not read"),
+        }
+    }
+}
+
+/// `KB_INT` を引いたまま [`STALL_TIMEOUT`] 読まれなくなるまで待つ
+async fn wait_stall() {
+    loop {
+        Timer::after(STALL_POLL).await;
+        if with_state(|s| s.waiting_since.is_some_and(|t| t.elapsed() >= STALL_TIMEOUT)) {
+            return;
+        }
+    }
+}
+
+/// I²C のブロックをリセットして、引いたままの SCL / SDA を手放す。積んだ入力は残し、`KB_INT` も
+/// 引いたままにする（CM0 が戻ったら読みに来る）。CM0 が止まっている間は STALL_TIMEOUT ごとに繰り返すので、
+/// ログは続けて起きた 1 回目だけ warn にする
+fn recover<T: Instance>(i2c: &mut I2cSlave<'static, T>, why: &str) {
+    i2c.reset();
+    let n = with_state(|s| {
+        s.recoveries = s.recoveries.saturating_add(1);
+        if s.waiting_since.is_some() {
+            s.waiting_since = Some(Instant::now());
+        }
+        s.recoveries
+    });
+    if n == 1 {
+        warn!("hid_i2c: {}, reset the I2C block", why);
+    } else {
+        debug!("hid_i2c: {}, reset the I2C block ({} in a row)", why, n);
+    }
+}
+
+/// 返事をする。[`RESPOND_TIMEOUT`] で終わらなければ、ブロックをリセットして None
+async fn respond<T: Instance>(i2c: &mut I2cSlave<'static, T>, bytes: &[u8]) -> Option<Result<ReadStatus, embassy_rp::i2c_slave::Error>> {
+    match with_timeout(RESPOND_TIMEOUT, i2c.respond_and_fill(bytes, 0)).await {
+        Ok(r) => Some(r),
+        Err(_) => {
+            recover(i2c, "read not finished");
+            None
         }
     }
 }
@@ -362,8 +432,9 @@ async fn respond_input<T: Instance>(i2c: &mut I2cSlave<'static, T>) {
         None => &EMPTY_INPUT,
     };
     // Linux は毎回 wMaxInputLength だけ読むので、足りない分は 0 で埋める。
-    match i2c.respond_and_fill(bytes, 0).await {
-        Ok(status) => {
+    match respond(i2c, bytes).await {
+        None => {}
+        Some(Ok(status)) => {
             let sent = match status {
                 ReadStatus::LeftoverBytes(left) => bytes.len().saturating_sub(left as usize),
                 _ => bytes.len(),
@@ -372,6 +443,8 @@ async fn respond_input<T: Instance>(i2c: &mut I2cSlave<'static, T>) {
             if sent >= bytes.len() {
                 with_state(|s| {
                     s.last_read = Some(Instant::now());
+                    s.recoveries = 0;
+                    s.waiting_since = None; // update_int が、まだ残っていれば今から数え直す
                     if was_reset {
                         s.reset_pending = false;
                         debug!("hid_i2c: reset acknowledged");
@@ -382,24 +455,26 @@ async fn respond_input<T: Instance>(i2c: &mut I2cSlave<'static, T>) {
                 });
             }
         }
-        Err(e) => warn!("hid_i2c: respond error {:?}", e),
+        Some(Err(e)) => warn!("hid_i2c: respond error {:?}", e),
     }
 }
 
 async fn handle_write_read<T: Instance>(i2c: &mut I2cSlave<'static, T>, w: &[u8]) {
     if w.len() < 2 {
-        let _ = i2c.respond_till_stop(0).await;
+        if with_timeout(RESPOND_TIMEOUT, i2c.respond_till_stop(0)).await.is_err() {
+            recover(i2c, "read not finished");
+        }
         return;
     }
     let reg = u16::from_le_bytes([w[0], w[1]]);
     let result = match reg {
         REG_HID_DESC => {
             debug!("hid_i2c: HID descriptor read");
-            i2c.respond_and_fill(&HID_DESCRIPTOR, 0).await
+            respond(i2c, &HID_DESCRIPTOR).await
         }
         REG_REPORT_DESC => {
             debug!("hid_i2c: report descriptor read");
-            i2c.respond_and_fill(REPORT_DESCRIPTOR, 0).await
+            respond(i2c, REPORT_DESCRIPTOR).await
         }
         REG_INPUT => {
             respond_input(i2c).await;
@@ -410,18 +485,18 @@ async fn handle_write_read<T: Instance>(i2c: &mut I2cSlave<'static, T>, w: &[u8]
             if cmd.opcode == OP_GET_REPORT {
                 let resp = get_report(cmd.report_type, cmd.report_id);
                 debug!("hid_i2c: GET_REPORT type={} id={}", cmd.report_type, cmd.report_id);
-                i2c.respond_and_fill(resp.bytes(), 0).await
+                respond(i2c, resp.bytes()).await
             } else {
                 warn!("hid_i2c: unexpected read after opcode {}", cmd.opcode);
-                i2c.respond_and_fill(&EMPTY_INPUT, 0).await
+                respond(i2c, &EMPTY_INPUT).await
             }
         }
         _ => {
             warn!("hid_i2c: read from unknown register 0x{:04X}", reg);
-            i2c.respond_and_fill(&EMPTY_INPUT, 0).await
+            respond(i2c, &EMPTY_INPUT).await
         }
     };
-    if let Err(e) = result {
+    if let Some(Err(e)) = result {
         warn!("hid_i2c: respond error {:?}", e);
     }
 }

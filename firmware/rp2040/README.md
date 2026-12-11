@@ -20,7 +20,7 @@ HID over I²C を確かめるための試作。基板（revA。発注済み）�
 | 機能 | 状態 |
 |---|---|
 | キーマトリクスと RMK のキーボード処理（レイヤー、タップ・ホールド） | 実装した。キーマップは仮（[src/keymap.rs](src/keymap.rs)） |
-| HID over I²C のターゲット（[src/hid_i2c.rs](src/hid_i2c.rs)） | 実装した。XIAO RP2040 と Pi 4B で、キーボードとして認識され、物理キーが届くのを確かめた（2026-11-12）。出力レポート（LED）、Consumer Control、マウスは未確認 |
+| HID over I²C のターゲット（[src/hid_i2c.rs](src/hid_i2c.rs)） | 実装した。XIAO RP2040 と Pi 4B で、キーボードとして認識され、物理キーが届くのを確かめた（2026-11-12）。出力レポート（LED）、Consumer Control、マウスは未確認。読み出しの途中で CM0 がやめてバスが止まったときは、返事が 200 ms で終わらないか、`KB_INT` を引いたまま 1 秒読まれなければ、I²C のブロックをリセットして立ち直る（2026-12-11。実機では未確認） |
 | CM0 との UART（[src/cm0_link.rs](src/cm0_link.rs)、[docs/protocol.md](../../docs/protocol.md) の 1 章） | 実装した。XIAO RP2040 と Pi 4B で、UI との状態のやり取りを確かめた（2026-11-12）。`PWR` はまだ送らない（CC と電源の判定がないため）。シャットダウンの依頼は I²C の電源キー（`hid_i2c::press_power_key`）で、呼ぶきっかけ（電源の判定）はまだ。`BLMAX` は 255 固定、`LCD` は記録だけ |
 | タッチキー（[src/reports.rs](src/reports.rs)） | 実装した。UART で届いたキーを、RMK の物理キーのレポートと合わせて送る（修飾キーは OR、キーは合わせて 6 個まで） |
 | キーの RGB（[src/rgb.rs](src/rgb.rs)） | CM0 の UI の指示どおりに光らせるところだけ実装した（隠し機能の動画、ポモドーロの点滅）。UART の `LEDC`（色）と `LEDF`（白）を受けて、GPIO17 から PIO で SK6812 を駆動し、GPIO16 で LED の電源を入れ切りする（Pico と XIAO は GPIO14 / 15）。明るさは 1 色あたり 48/255 まで（全部白でも約 0.5 A）。普段の光らせ方と、電流宣言ごとの上限はまだ。Pico で試すときは GP14 / GP15 に WS2812 のテープ LED などをつなぐ。実機では未確認 |
