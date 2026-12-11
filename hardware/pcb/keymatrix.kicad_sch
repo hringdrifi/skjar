@@ -19657,7 +19657,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Tab"
+		(property "Value" "Caps"
 			(at 54.61 80.264 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -26312,7 +26312,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Esc"
+		(property "Value" "Tab"
 			(at 54.61 62.484 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -31568,7 +31568,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Bksp"
+		(property "Value" "-"
 			(at 361.95 62.484 0)
 			(show_name no)
 			(do_not_autoplace no)
