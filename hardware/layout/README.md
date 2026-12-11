@@ -5,6 +5,8 @@
 | ファイル | 内容 |
 |---|---|
 | `skjar_kle.json` | キー配列（KLE 形式。Smidr で作成） |
+| `make_layer_images.py` | レイヤーごとの絵（`images/layer-<番号>.svg`）を作るスクリプト。キーの位置は `skjar_kle.json`、割り当ては [firmware/rp2040/src/keymap.rs](../../firmware/rp2040/src/keymap.rs) から読む |
+| `images/` | `make_layer_images.py` が作る絵（手で直さない） |
 
 ## 概要
 
@@ -28,6 +30,58 @@
 
 - **右下の `/`：** 押すと `/`、長押しで Shift（SFT）。
 - **スペース 2 つ：** 長押しでレイヤー 1 / レイヤー 2 に切り替える（タップでスペース）。
+
+## レイヤー（物理キー）
+
+スペースを長押ししている間だけ切り替わる。物理キーの並びは、キーボードモード（タッチキーあり、レイヤー 0〜2）とサイバーデッキモード（物理キーだけ、レイヤー 3〜5）で同じにする（2026-12-11）。モードを行き来しても位置が変わらないように。タッチキーにしかないキーを、ここにも置いている。空欄は基本のレイヤーと同じ。初期値は [firmware/rp2040/src/keymap.rs](../../firmware/rp2040/src/keymap.rs) で、Vial で変えられる。
+
+### 絵
+
+物理キーとディスプレイのタッチキー（2 段 × 12）を、レイヤーごとに描いたもの。青いキーは、そのレイヤーで基本から変わるキー。keymap.rs を変えたら、作り直す：
+
+```bash
+python hardware/layout/make_layer_images.py
+```
+
+**キーボードモード**（PC に打つ。画面にタッチキーがある）
+
+![レイヤー 0：基本](images/layer-0.svg)
+
+![レイヤー 1：左のスペースを長押し](images/layer-1.svg)
+
+![レイヤー 2：右のスペースを長押し](images/layer-2.svg)
+
+**サイバーデッキモード**（CM0 のコンソールに打つ。画面が使えないときのキーボードモードも。タッチキーはなく、物理キーはキーボードモードと同じ）
+
+![レイヤー 3：基本](images/layer-3.svg)
+
+![レイヤー 4：左のスペースを長押し](images/layer-4.svg)
+
+![レイヤー 5：右のスペースを長押し](images/layer-5.svg)
+
+### 表
+
+**左のスペースの長押し（レイヤー 1 / 4）：数字・記号・矢印・移動**
+
+| | 左手 | 右手 |
+|---|---|---|
+| 上段 | `` ` `` 1 2 3 4 5 | 6 7 8 9 0 Del |
+| 中段 | Caps `-` `=` `[` `]` `\` | ← ↓ ↑ →（H J K L）、Enter |
+| 下段 | LShift、Home PgDn PgUp End Insert（Z X C V B） | N、`;`（M）、`'`（,）、. / |
+
+- 記号は Shift ＋ 数字か、Shift ＋ 上の記号で打つ。
+- Home / PgDn / PgUp / End は、右手の矢印と同じ 左・下・上・右 の順。
+
+**右のスペースの長押し（レイヤー 2 / 5）：F キー・メディア・タブ**
+
+| | 左手 | 右手 |
+|---|---|---|
+| 上段 | 電源（USER5）、F1〜F5 | F6〜F10、Bksp |
+| 中段 | Tab、Mute Vol− Vol+ Play/Pause、G | F11 F12（H J）、K L Enter |
+| 下段 | LShift、タブを開く Keys Pad Media Apps System（Z X C V B。USER0〜4） | PrtSc ScrLk Pause（N M ,）、. / |
+
+- タブを開くキーは、サイバーデッキモードでは UI がいないので何もしない（並びをそろえるために置いている）。
+- 電源キーは、CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けるとシャットダウンを頼む（[docs/design-decisions.md](../../docs/design-decisions.md) の 2.5）。
 
 ## キーマトリクス（7 行 × 6 列、COL2ROW）
 

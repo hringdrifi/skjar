@@ -83,7 +83,7 @@
 - [ ] Port B の DRP：DRP にしたら UART で `DRP,1`、戻したら `DRP,0` を RP2040 に送る（[protocol.md](protocol.md) の 1 章。送らないと、USB メモリなどを B につないだときに、RP2040 が Default の充電器と見誤って CM0 を止める）。TUSB320 のデバイスツリー（I2C1 の 0x47、割り込みは GPIO6。カーネルの `extcon-usbc-tusb320`）、サイバーデッキモードで DRP（Try.SNK）にする仕組み、`dwc2` を `dr_mode=otg` にする設定。→ RP2040 の側（`DRP` を受け、DRP の間は B の弱い電源で先回りして負荷を落とさない）は実装した（firmware/rp2040/src/power.rs）。CM0 の側はまだ
 - [x] RP2040 のファーム：Port B の CC の電流の判定の境目を、USB-C の規格の値（0.2 / 0.66 / 1.23 V）にする（TUSB320 の Rd は ±10〜20%）。2026-11-17、両ポートともこの境目で書いた（firmware/rp2040/src/board.rs）。基板で確かめる
 - [ ] TLV320DAC3100 とマイクのデバイスツリーのオーバーレイとマシンドライバ。下書きは [software/os/overlays/](../software/os/overlays/) と [software/os/drivers/skjar-sound/](../software/os/drivers/skjar-sound/)。MCLK（12 MHz の発振器）を使い、コーデックをクロックを出す側にする。実機で確かめる
-- [ ] キーボードモードとサイバーデッキモード（[protocol.md](protocol.md) の 2.6）の残り：物理キーだけの配列（レイヤー 3〜5。サイバーデッキモードと、画面が使えないときのキーボードモード。いまはレイヤー 0〜2 の写し）と、タッチキーありの配列（レイヤー 0〜2）の物理キーをどこまで減らすかを決める、今のモードと配列をキーの RGB でも示すか
+- [ ] キーボードモードとサイバーデッキモード（[protocol.md](protocol.md) の 2.6）の残り：今のモードと配列をキーの RGB でも示すか。物理キーの並びは、両モードで同じにすると決めた（2026-12-11）。タッチキーにしかなかった Caps Lock・Home / End / PgUp / PgDn / Insert・PrtSc / ScrLk / Pause は、スペースの長押しの物理キーにも置いた（[hardware/layout/README.md](../hardware/layout/README.md) の「レイヤー」）
 - [ ] USB のリモートウェイクアップ：PC がスリープしているとき（`USB,0`）にキーを押したら PC を起こす。いまはスリープで「PC につないで」の表示になる。RMK と embassy-usb の対応を調べる
 - [ ] コンソールの自動ログイン（`raspi-config` の Boot / Auto Login）にするか。UI を閉じるたびにログインするのは手間。ルートを読み取り専用にするときの扱いと合わせて決める
 - [ ] 起動の速さ（OS のイメージを作るときに直す）。試作機（Pi 4B、Raspberry Pi OS Lite 64-bit、2026-11-11）で `systemd-analyze` は 41 秒（カーネル 4 秒＋ユーザー空間 37 秒）。分かったこと：
