@@ -16,12 +16,15 @@ text to ASCII here (accents dropped, curly quotes made straight) and drops the r
 Feeds: --feed, else news_feeds= in ui.conf (chosen by tapping the widget), else nhk. With several
 feeds, the headlines are taken from each in turn, so every genre shows up.
 Named feeds: see FEEDS below. NHK's RSS is for personal use; check each site's terms.
+Headlines from a site that asks for a credit next to them get it in front ("BBC News: ...",
+see CREDITS below), so the sign always shows it beside the headline.
 Only the Python standard library is used.
 """
 import argparse
 import os
 import sys
 import unicodedata
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -37,6 +40,13 @@ FEEDS = {
     "bbc": "https://feeds.bbci.co.uk/news/world/rss.xml",
 }
 DEFAULT_FEEDS = ["nhk"]
+# Credit to show next to each headline, by the feed's host. The BBC's terms of use (section 15)
+# ask for "BBC News" next to its headlines. Also applies when a BBC feed is given by URL.
+CREDITS = {
+    "bbci.co.uk": "BBC News",
+    "bbc.co.uk": "BBC News",
+    "bbc.com": "BBC News",
+}
 USER_AGENT = "skjar-news/1.0"
 TIMEOUT = 20
 
@@ -85,6 +95,15 @@ def tidy(text):
     return " ".join(text.split())
 
 
+def credit_for(url):
+    """The credit a feed's headlines must carry, or None."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    for domain, credit in CREDITS.items():
+        if host == domain or host.endswith("." + domain):
+            return credit
+    return None
+
+
 def headlines(url):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
@@ -117,7 +136,9 @@ def main():
     for feed in feeds:
         url = FEEDS.get(feed, feed)
         try:
-            per_feed.append(headlines(url))
+            credit = credit_for(url)
+            titles = [tidy(t) for t in headlines(url)]
+            per_feed.append([f"{credit}: {t}" if credit else t for t in titles])
         except Exception as e:  # network down, bad XML: keep the old news.txt
             print(f"fetch_news: {url}: {e}", file=sys.stderr)
     # One from each feed in turn, so --max does not cut off the later genres
