@@ -31,7 +31,7 @@ HID over I²C を確かめるための試作。基板（revA。発注済み）�
 | USB（[src/usb_hid.rs](src/usb_hid.rs)） | キーボード（ブート対応）、マウス・メディアキー（RMK と同じディスクリプタ）、ログ用の仮想シリアルの複合機器（VID / PID は pid.codes の試験用 1209:0001）。USB の状態（認識された・スリープした・リセット）を見て、PC がつながっているかを `USB` で CM0 に送る。PC からの LED の状態はログに出すだけ |
 | 送り先の切り替え（[src/cm0_link.rs](src/cm0_link.rs)、[src/reports.rs](src/reports.rs)） | 実装した（[docs/protocol.md](../../docs/protocol.md) の 2.6）。RP2040 が決める：UI が出ている（`HELLO` / `ALIVE`）なら PC があれば USB、UI がいない（`BYE`、`ALIVE` が 3 秒途切れた）なら CM0 のカーネルが I²C を読みに来るかで I²C か USB。切り替わるときに、元の送り先で全部離す。I²C は `RESET` を待たずに送る。CM0 が固まったと分かったら、power.rs が電源を入れ直す（試作機にはその線がないので、ログに出すだけ） |
 | Vial（[src/vial.rs](src/vial.rs)） | 実装した（2026-11-17）。USB に Vial の口（raw HID）を足し、RMK の `VialService` につないだ。変えたキーマップはフラッシュの最後の 2 セクタに残る。下の「Vial」。実機では未確認 |
-| 電源（[src/power.rs](src/power.rs)、[src/board.rs](src/board.rs)） | 実装した（2026-11-17。基板では未確認）。CC の電流宣言の判定（15 ms ごと、3 回続いたら採る。Port B に弱い電源が現れたら先回りで負荷を落とす）、`PWR` / `BLMAX` とキーの RGB の上限（値は仮）、CM0 と LCD の電源の順序、`CM0_HALT` を見て CM0 を切る、固まった CM0 の電源の入れ直し（3 回まで）、電源キー（Vial の USER5）、Esc を押しながら挿すと USB ブート、Port A に何もつながっていない間は USB の D+ を出さない。下の「本番の基板にしかない信号」 |
+| 電源（[src/power.rs](src/power.rs)、[src/board.rs](src/board.rs)） | 実装した（2026-11-17。基板では未確認）。CC の電流宣言の判定（15 ms ごと、3 回続いたら採る。Port B に弱い電源が現れたら先回りで負荷を落とす）、`PWR` / `BLMAX` とキーの RGB の上限（値は仮）、CM0 と LCD の電源の順序、`CM0_HALT` を見て CM0 を切る、固まった CM0 の電源の入れ直し（3 回まで）、電源キー（Vial の USER5）、左上のキー（Tab）を押しながら挿すと USB ブート、Port A に何もつながっていない間は USB の D+ を出さない。下の「本番の基板にしかない信号」 |
 | 普段の RGB | まだ |
 
 RMK は、USB がつながっているときだけ USB 用のチャンネル（`USB_REPORT_CHANNEL`）にレポートを出す。SKJÁR は RMK の USB を使わず、つながったことにして（`set_usb_state(Configured)`）そのチャンネルを横取りし、PC（[src/usb_hid.rs](src/usb_hid.rs)）か CM0（I²C）に送り分ける（[src/reports.rs](src/reports.rs)）。
@@ -48,7 +48,7 @@ RMK は、USB がつながっているときだけ USB 用のチャンネル（`
 
 PC で [Vial](https://get.vial.today/) を開くと、SKJAR が出る（USB のシリアル番号の `vial:f64c2b3c` で見つける）。キーの並びは [vial.json](vial.json)（build.rs が圧縮して埋め込む）で、物理キー 42 個と、その下に画面のタッチキー 24 個（2 段 × 12）を並べた。モードを切り替える 11 行目（[src/keymap.rs](src/keymap.rs)）は、消されるとモードが切り替わらなくなるので載せていない。
 
-- **鍵：** マトリクスのテストなど一部の操作は、Esc と Bksp（上の段の両端）を同時に押して鍵を開けてから。キーの割り当ての変更には鍵は要らない。
+- **鍵：** マトリクスのテストなど一部の操作は、上の段の両端（Tab と `-`）を同時に押して鍵を開けてから。キーの割り当ての変更には鍵は要らない。
 - **保存：** 変えたキーマップはフラッシュの最後の 2 セクタ（8 KB）に残り、書き換え（UF2）をしても消えない。
 - **keymap.rs の初期値：** フラッシュに保存がある間は、keymap.rs を変えて書き込んでも反映されない。RMK がビルドし直されたとき（RMK のビルドのたびに変わる番号が保存と合わなくなったとき）だけ、保存を消して初期値に戻る。初期値に戻すときは `cargo clean -p rmk` してからビルドする（Vial で変えた分は消える）。
 - **タッチキーの表示：** Vial でタッチキーを変えると、0.3 秒後に RP2040 が `TKL` を送り直し、画面のキーの文字も変わる（[src/vial.rs](src/vial.rs) が Vial の要求を見て、[src/cm0_link.rs](src/cm0_link.rs) が送る）。

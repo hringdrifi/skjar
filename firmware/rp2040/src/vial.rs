@@ -28,7 +28,7 @@ const VIA_SET_BUFFER: u8 = 0x13;
 const VIAL_KEYBOARD_ID: [u8; 8] = [0x0c, 0x5e, 0x1f, 0x7a, 0xec, 0x73, 0xd4, 0x54];
 /// vial.json を圧縮したもの（build.rs）
 static VIAL_KEYBOARD_DEF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vial_def.bin"));
-/// Vial の鍵を開けるキー（行、列）：Esc と Bksp（上の段の両端）を同時に押す
+/// Vial の鍵を開けるキー（行、列）：上の段の両端（Tab と -）を同時に押す
 const UNLOCK_KEYS: &[(u8, u8)] = &[(0, 0), (1, 0)];
 
 pub fn rmk_config() -> RmkConfig<'static> {

@@ -12,26 +12,16 @@
 
 - **キーの数：** 42（幅はすべての行で 12u）
 - **最上段の 12u × 3.5u の空欄：** ディスプレイの位置を示す目印。キーではない
+- **ディスプレイのタッチキー：** キーボードモードで、画面の手前に 2 段 × 12 キー（初めは F1〜F12 と、Esc・1〜0・Bksp）。サイバーデッキモードでは出ない
 - **最下段：** スペースは 2.75u と 2.25u に分割（どちらもスタビライザーが要る）
 
-```text
-┌──────────────────────────────────────────────────────┐
-│                  ディスプレイ（12u × 3.5u）             │
-├────┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬────────┤
-│Esc │ Q │ W │ E │ R │ T │ Y │ U │ I │ O │ P │ Bksp   │
-├────┴┬──┴┬──┴┬──┴┬──┴┬──┴┬──┴┬──┴┬──┴┬──┴┬──┴────────┤
-│Tab  │ A │ S │ D │ F │ G │ H │ J │ K │ L │  Enter    │
-├─────┴─┬─┴─┬─┴─┬─┴─┬─┴─┬─┴─┬─┴─┬─┴─┬─┴─┬─┴─┬────────┤
-│LShift │ Z │ X │ C │ V │ B │ N │ M │ , │ . │ / (SFT)│
-├─────┬─┴──┬┴───┴┬──┴───┴───┼───┴───┴───┼───┼───┬────┤
-│LCtrl│LGui│LAlt │ Space L1 │ Space L2  │RAlt│RGui│RCtrl│
-└─────┴────┴─────┴──────────┴───────────┴────┴────┴─────┘
-```
+![基本の並び（レイヤー 0）。上がディスプレイとタッチキー、下が物理キー 42 個](images/layer-0.svg)
 
+- **左端と右上：** 左端は上から Tab・Caps・Shift（普通のキーボードと同じ）、右上は `-`（2026-12-11 から。それまでは左端が Esc・Tab・Shift、右上が Bksp）。Esc と Bksp は、キーボードモードでは画面のタッチキー、どちらのモードでも左のスペースの長押しの左上・右上にある。
 - **右下の `/`：** 押すと `/`、長押しで Shift（SFT）。
-- **スペース 2 つ：** 長押しでレイヤー 1 / レイヤー 2 に切り替える（タップでスペース）。
+- **スペース 2 つ：** 長押しで、左はレイヤー 1、右はレイヤー 2 に切り替える（タップでスペース）。サイバーデッキモードでは 4 / 5 で、物理キーの並びは同じ（下の「レイヤー」）。
 
-## レイヤー（物理キー）
+## レイヤー
 
 スペースを長押ししている間だけ切り替わる。物理キーの並びは、キーボードモード（タッチキーあり、レイヤー 0〜2）とサイバーデッキモード（物理キーだけ、レイヤー 3〜5）で同じにする（2026-12-11）。モードを行き来しても位置が変わらないように。タッチキーにしかないキーを、ここにも置いている。空欄は基本のレイヤーと同じ。初期値は [firmware/rp2040/src/keymap.rs](../../firmware/rp2040/src/keymap.rs) で、Vial で変えられる。
 
@@ -65,8 +55,8 @@ python hardware/layout/make_layer_images.py
 
 | | 左手 | 右手 |
 |---|---|---|
-| 上段 | `` ` `` 1 2 3 4 5 | 6 7 8 9 0 Del |
-| 中段 | Caps `-` `=` `[` `]` `\` | ← ↓ ↑ →（H J K L）、Enter |
+| 上段 | Esc 1 2 3 4 5 | 6 7 8 9 0 Bksp |
+| 中段 | `` ` ``、Del、`=` `[` `]` `\` | ← ↓ ↑ →（H J K L）、Enter |
 | 下段 | LShift、Home PgDn PgUp End Insert（Z X C V B） | N、`;`（M）、`'`（,）、. / |
 
 - 記号は Shift ＋ 数字か、Shift ＋ 上の記号で打つ。
@@ -76,8 +66,8 @@ python hardware/layout/make_layer_images.py
 
 | | 左手 | 右手 |
 |---|---|---|
-| 上段 | 電源（USER5）、F1〜F5 | F6〜F10、Bksp |
-| 中段 | Tab、Mute Vol− Vol+ Play/Pause、G | F11 F12（H J）、K L Enter |
+| 上段 | 電源（USER5）、F1〜F5 | F6〜F10、`-` |
+| 中段 | Caps、Mute Vol− Vol+ Play/Pause、G | F11 F12（H J）、K L Enter |
 | 下段 | LShift、タブを開く Keys Pad Media Apps System（Z X C V B。USER0〜4） | PrtSc ScrLk Pause（N M ,）、. / |
 
 - タブを開くキーは、サイバーデッキモードでは UI がいないので何もしない（並びをそろえるために置いている）。
@@ -89,8 +79,8 @@ python hardware/layout/make_layer_images.py
 
 | 段 | 左半分 | 右半分 |
 |---|---|---|
-| 1 | Esc R0C0、Q R0C1、W R0C2、E R0C3、R R0C4、T R0C5 | Y R1C5、U R1C4、I R1C3、O R1C2、P R1C1、Bksp R1C0 |
-| 2 | Tab R2C0、A R2C1、S R2C2、D R2C3、F R2C4、G R2C5 | H R3C5、J R3C4、K R3C3、L R3C2、Enter R3C1 |
+| 1 | Tab R0C0、Q R0C1、W R0C2、E R0C3、R R0C4、T R0C5 | Y R1C5、U R1C4、I R1C3、O R1C2、P R1C1、- R1C0 |
+| 2 | Caps R2C0、A R2C1、S R2C2、D R2C3、F R2C4、G R2C5 | H R3C5、J R3C4、K R3C3、L R3C2、Enter R3C1 |
 | 3 | LShift R4C0、Z R4C1、X R4C2、C R4C3、V R4C4、B R4C5 | N R5C5、M R5C4、, R5C3、. R5C2、/ R5C1 |
 | 4 | LCtrl R6C0、LGui R6C1、LAlt R6C2、Space(2.75u) R6C4、Space(2.25u) R6C5 | RAlt R6C3、RGui R5C0、RCtrl R3C0 |
 

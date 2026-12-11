@@ -74,9 +74,9 @@
 <rect x="567.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
 <text x="591.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">F10</text>
 <rect x="621.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="645.0" y="304.0" font-size="15" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">Bksp</text>
+<text x="645.0" y="304.0" font-size="15" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">-</text>
 <rect x="27.0" y="334.0" width="61.5" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="57.8" y="358.0" font-size="15" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">Tab</text>
+<text x="57.8" y="358.0" font-size="15" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">Caps</text>
 <rect x="94.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
 <text x="118.5" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Mute</text>
 <rect x="148.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
