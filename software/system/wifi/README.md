@@ -26,9 +26,11 @@ sudo skjar-wifi
 - **保存：** NetworkManager の接続として保存される（`/etc/NetworkManager/system-connections/`）。新しい Wi-Fi につなげなかったとき（パスワードの間違いなど）は、`nmcli` が作った接続を消す（間違えたパスワードを残さない）。保存した接続のパスワードを P で替えて、つなげなかったときは、替えたパスワードのまま残る（もう一度 P で打ち直す）。
 - **仕組み：** `nmcli` を子プロセスで動かし（シェルを通さない。出力は英語にする `LC_ALL=C.UTF-8`）、`-t` の出力を読む。手順は [src/wifi.c](src/wifi.c) の先頭。保存した接続の名前が SSID と違っても（cloud-init が作った `netplan-wlan0-…` など）、接続ごとに SSID を読んで一覧に結びつける。パスワードは `nmcli` の引数で渡すので、`nmcli` が動いている数秒の間は `ps` から見える（1 人で使う端末なので許す）。
 - **SSH でつないでいるとき：** 接続先を替えたり、つながっている接続を消したりすると、SSH は切れる。
-- SSID の日本語などは、画面のフォント（Montserrat）にない文字が出ない。
+- **見た目：** タッチ UI の System タブの Look に合わせる（起動したときの `ui.conf` の `look` を読む。書き換えはしない）。Plain はこれまでの色のまま、Glass は背景の絵（オーロラ。UI の `--background` の PNG は使わない）と半透明の行とボタン、Steam・Sport・Cyber・Term は UI と同じスキンと背景（Term はドットの字）。選んでいる行は縁の色で見せる。電波の強さや状態の 1 行の赤・黄・緑は、どの見た目でも同じ。共有のコードは [software/common/src/](../../common/src/) の `skin.c`・`fonts.c`・`background.c`。
+- SSID の日本語などは、画面のフォント（Montserrat、Term ではドットの字）にない文字が出ない。
 - オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。確認用に：
   - `--demo`：`nmcli` の代わりに、中のにせものの `nmcli` を使う（Wi-Fi のない PC で試す。Windows ではいつも）
+  - `--look <name>`：`ui.conf` の代わりに、この見た目にする（`plain` `glass` `steam` `sport` `cyber` `term`）
   - `--press <keys>`：一覧を読んだあと、そのキーを順に押す（`>` は ↓、`<` は ↑、`|` は Enter、`~` は Tab、`^` は Esc、ほかは文字）
   - `--snapshot <bmp>`：一覧を読み、`--press` のキーを押して、`nmcli` が終わるのを待ってから、画面を BMP に書いて終わる
 - **Windows で試す：** にせものの Wi-Fi が 5 つ出る。パスワードは `aterm-1a2b3c-g` が `password`、`Neighbor` が `secret-pass`（保存した `SKJAR-Home` は `skjar1234`、`Office:5G` は `office-pass`）。ほかのパスワードでは、つながらない。

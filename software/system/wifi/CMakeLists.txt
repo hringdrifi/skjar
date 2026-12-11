@@ -1,6 +1,6 @@
 # Wi-Fi の接続先を変えるアプリ（skjar-wifi。タッチ UI の System タブから起動する）。単独ではビルドしない：
 # software/CMakeLists.txt が LVGL を用意して、このフォルダを取り込む（CM0 で LVGL を 1 回だけコンパイルするため）。
-# 共有のコード（platform.c、keys_source.c）と lv_conf.h は software/common/ にある（SKJAR_COMMON_DIR）。
+# 共有のコード（platform.c、keys_source.c、設定の settings.c、見た目の skin.c・fonts.c・background.c）と lv_conf.h は software/common/ にある（SKJAR_COMMON_DIR）。
 
 add_executable(skjar-wifi
     src/wifi_main.c
@@ -8,7 +8,11 @@ add_executable(skjar-wifi
     src/wifi.c
     src/nmparse.c
     ${SKJAR_COMMON_DIR}/src/keys_source.c
-    ${SKJAR_COMMON_DIR}/src/platform.c)
+    ${SKJAR_COMMON_DIR}/src/platform.c
+    ${SKJAR_COMMON_DIR}/src/settings.c
+    ${SKJAR_COMMON_DIR}/src/skin.c
+    ${SKJAR_COMMON_DIR}/src/fonts.c
+    ${SKJAR_COMMON_DIR}/src/background.c)
 target_include_directories(skjar-wifi PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(skjar-wifi PRIVATE -Wall -Wextra)

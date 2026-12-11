@@ -28,12 +28,15 @@
 /* スキンの色のうち、スキンの外（色を直に付けている所）でも使うもの */
 typedef struct {
     uint32_t ground;        /* いちばん暗い地（画面、パッド、グラフ） */
+    uint32_t text;          /* 地の字 */
     uint32_t panel;         /* 板（パネル） */
     uint32_t chip;          /* 札、溝 */
     uint32_t accent;        /* グラフの線、電光掲示板の字 */
     uint32_t badge;         /* News の札（字は黒） */
     /* 一覧のボタン（字が白のもの。Regulatory & licenses の項目）：普段と、選んでいるとき */
     uint32_t list_top, list_bottom, list_sel_top, list_sel_bottom, list_border;
+    /* 字の色を変えずに「選んでいる」を見せる一覧（skjar-wifi の接続先）：選んでいる行の縁。地は chip */
+    uint32_t focus;
     /* 押している間に重ねる色と濃さ。press_opa が 0 なら、ほかの見た目と同じく黒を重ねて暗くする。
      * 地が黒に近いスキン（Cyber、Term）は、暗くしても見分けられないので、明るい色を重ねて光らせる */
     uint32_t press;

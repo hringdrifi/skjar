@@ -1,5 +1,5 @@
 # タッチ UI（skjar-ui）とそのテスト。単独ではビルドしない：software/CMakeLists.txt が LVGL を用意して、
-# このフォルダを取り込む。アプリと共有するコード（platform.c、settings.c、link.c、serial_port.c）は software/common/src/ にある
+# このフォルダを取り込む。アプリと共有するコード（platform.c、settings.c、link.c、serial_port.c、見た目の skin.c・fonts.c・background.c）は software/common/src/ にある
 # （SKJAR_COMMON_DIR）。
 if(NOT TARGET lvgl)
     message(FATAL_ERROR "Build from software/ (cmake -S software), not from software/ui/")
@@ -18,9 +18,9 @@ add_executable(skjar-ui
     src/keylabel.c
     src/keysound.c
     src/icons.c
-    src/background.c
-    src/skin.c
-    src/fonts.c
+    ${SKJAR_COMMON_DIR}/src/background.c
+    ${SKJAR_COMMON_DIR}/src/skin.c
+    ${SKJAR_COMMON_DIR}/src/fonts.c
     src/movie.c
     src/music.c
     src/music_player.c

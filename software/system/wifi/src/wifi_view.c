@@ -8,13 +8,22 @@
  *       P でパスワードを打ってつなぐ（保存したパスワードを替えるときも）。Backspace か F を 2 回（3 秒以内）で
  *       保存した接続を消す。R で探し直す。Esc で終わる。
  *       パスワードの箱：文字を打つ、Backspace で 1 文字消す、Tab で見せる・隠す、Enter でつなぐ、Esc でやめる。
+ *
+ * 見た目は、タッチ UI の System タブの Look に合わせる（起動したときの ui.conf の look。動いている間は変えない）。
+ * Plain はこれまでの色のまま。Glass は背景の絵（オーロラ）を出し、一覧の行とボタンを半透明にする。
+ * Steam、Sport、Cyber、Term は、UI と同じスキン（skin.h）と背景の絵、Term はドットの字（fonts.h）。
+ * スキンの間は、ボタンはスキンの「押すと動くボタン」の顔、一覧の行はスキンの一覧の色で、選んでいる行は
+ * 縁（skin_colors_t の focus）で見せる（行の字の色は変えない）。電波の強さ、つながっている印、状態の 1 行の
+ * 赤・黄・緑は、意味のある色なので、どの見た目でも同じ。
  */
 #include "wifi_view.h"
 
 #include <stdio.h>
 #include <string.h>
 
+#include "fonts.h"
 #include "keys_source.h"
+#include "skin.h"
 #include "wifi.h"
 
 #define SCREEN_W    1920
@@ -40,8 +49,20 @@
 #define COLOR_GREEN     lv_color_hex(0x46A758)
 #define COLOR_YELLOW    lv_color_hex(0xF5D90A)
 #define COLOR_BLUE      lv_color_hex(0x4C9AFF)
-#define COLOR_DIM       lv_color_hex(0x8B949E)
 #define COLOR_FAINT     lv_color_hex(0x3A424D)
+#define COLOR_DIM_PLAIN lv_color_hex(0x8B949E)
+
+/* Glass の透け具合（UI の Glass と同じくらい） */
+#define GLASS_ROW_OPA       120
+#define GLASS_SELECTED_OPA  230
+#define GLASS_BUTTON_OPA    150
+
+/* 見た目で変わる字の色（pick_colors で決める）：地の字、薄い字、見出し（いまの接続の SSID） */
+static lv_color_t color_text, color_dim, color_heading;
+#define COLOR_DIM color_dim
+
+static look_t look;
+static const skin_colors_t *skin;       /* スキン（Steam、Sport、Cyber、Term）の色。Plain と Glass は NULL */
 
 static void (*quit_cb)(void);
 
@@ -64,6 +85,31 @@ static int nrows;
 static lv_obj_t *pw_box, *pw_title, *pw_field, *pw_hint;
 
 static void refresh_labels(void);
+
+static void pick_colors(look_t l)
+{
+    look = l;
+    skin = skin_colors(l);
+    if (skin) {
+        color_text = lv_color_hex(skin->text);
+        color_dim = lv_color_mix(lv_color_hex(skin->text), lv_color_hex(skin->ground), 150);
+        color_heading = lv_color_hex(skin->heading ? skin->heading : skin->text);
+    } else {
+        color_text = lv_color_white();
+        color_dim = COLOR_DIM_PLAIN;
+        color_heading = lv_color_white();
+    }
+}
+
+/* 押している間：地が黒に近いスキン（Cyber、Term）は、明るい色を重ねて光らせる（UI と同じ）。
+ * ほかは、テーマの初期値（黒を重ねて暗くする）のまま */
+static void press_glow(lv_obj_t *obj)
+{
+    if (skin && skin->press_opa > 0) {
+        lv_obj_set_style_recolor(obj, lv_color_hex(skin->press), LV_STATE_PRESSED);
+        lv_obj_set_style_recolor_opa(obj, skin->press_opa, LV_STATE_PRESSED);
+    }
+}
 
 static void set_text(lv_obj_t *label, const char *text)
 {
@@ -116,6 +162,36 @@ static lv_color_t signal_color(int signal)
     return bars >= 3 ? COLOR_GREEN : bars == 2 ? COLOR_YELLOW : COLOR_RED;
 }
 
+/* 一覧の行。行はボタンなので、スキンの間は「押すと動くボタン」の顔が付く：色をスキンの一覧の色に替える */
+static void style_row(lv_obj_t *row)
+{
+    lv_obj_set_style_shadow_width(row, 0, 0);
+    if (skin) {
+        lv_obj_set_style_bg_color(row, lv_color_hex(skin->list_top), 0);
+        lv_obj_set_style_bg_grad_color(row, lv_color_hex(skin->list_bottom), 0);
+        lv_obj_set_style_border_color(row, lv_color_hex(skin->list_border), 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_bg_color(row, lv_color_hex(skin->chip), LV_STATE_CHECKED);
+        lv_obj_set_style_bg_grad_color(row, lv_color_hex(skin->chip), LV_STATE_CHECKED);
+        lv_obj_set_style_border_color(row, lv_color_hex(skin->focus), LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(row, 3, LV_STATE_CHECKED);
+        lv_obj_set_style_text_color(row, color_text, 0);
+        press_glow(row);
+        return;
+    }
+    lv_obj_set_style_bg_color(row, COLOR_PANEL, 0);
+    lv_obj_set_style_bg_color(row, COLOR_SELECTED, LV_STATE_CHECKED);
+    lv_obj_set_style_border_color(row, COLOR_BLUE, LV_STATE_CHECKED);
+    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_style_border_width(row, 5, LV_STATE_CHECKED);
+    lv_obj_set_style_radius(row, 6, 0);
+    if (look == LOOK_GLASS) {
+        lv_obj_set_style_bg_opa(row, GLASS_ROW_OPA, 0);
+        lv_obj_set_style_bg_opa(row, GLASS_SELECTED_OPA, LV_STATE_CHECKED);
+    }
+}
+
 static void rebuild_list(void)
 {
     const wifi_state_t *s = wifi_state();
@@ -125,32 +201,25 @@ static void rebuild_list(void)
         const net_t *n = &s->nets[i];
         lv_obj_t *row = lv_button_create(list);
         lv_obj_set_size(row, lv_pct(100), 54);
-        lv_obj_set_style_bg_color(row, COLOR_PANEL, 0);
-        lv_obj_set_style_bg_color(row, COLOR_SELECTED, LV_STATE_CHECKED);
-        lv_obj_set_style_border_color(row, COLOR_BLUE, LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_LEFT, 0);
-        lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_style_border_width(row, 5, LV_STATE_CHECKED);
-        lv_obj_set_style_shadow_width(row, 0, 0);
-        lv_obj_set_style_radius(row, 6, 0);
+        style_row(row);
         lv_obj_set_style_pad_hor(row, 16, 0);
         lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
 
         if (n->in_use)
-            lv_label_set_text(row_label(row, &lv_font_montserrat_20, COLOR_GREEN, LV_ALIGN_LEFT_MID, 0), LV_SYMBOL_OK);
-        lv_obj_t *t = row_label(row, &lv_font_montserrat_20, lv_color_white(), LV_ALIGN_LEFT_MID, 36);
+            lv_label_set_text(row_label(row, &ui_font_20, COLOR_GREEN, LV_ALIGN_LEFT_MID, 0), LV_SYMBOL_OK);
+        lv_obj_t *t = row_label(row, &ui_font_20, color_text, LV_ALIGN_LEFT_MID, 36);
         lv_obj_set_width(t, LIST_W - 520);
         lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
         lv_label_set_text(t, n->ssid);
 
         if (n->profile[0])
-            lv_label_set_text(row_label(row, &lv_font_montserrat_14, COLOR_BLUE, LV_ALIGN_RIGHT_MID, -330), "Saved");
-        lv_label_set_text(row_label(row, &lv_font_montserrat_14, n->security[0] ? COLOR_DIM : COLOR_YELLOW,
+            lv_label_set_text(row_label(row, &ui_font_14, skin ? color_text : COLOR_BLUE, LV_ALIGN_RIGHT_MID, -330), "Saved");
+        lv_label_set_text(row_label(row, &ui_font_14, n->security[0] ? COLOR_DIM : COLOR_YELLOW,
                                     LV_ALIGN_RIGHT_MID, -140),
                           n->security[0] ? n->security : "Open");
         char sig[32];
         snprintf(sig, sizeof sig, LV_SYMBOL_WIFI " %3d%%", n->signal);
-        lv_label_set_text(row_label(row, &lv_font_montserrat_20, signal_color(n->signal), LV_ALIGN_RIGHT_MID, 0), sig);
+        lv_label_set_text(row_label(row, &ui_font_20, signal_color(n->signal), LV_ALIGN_RIGHT_MID, 0), sig);
         rows[i] = row;
     }
     char text[64];
@@ -485,36 +554,45 @@ static lv_obj_t *make_button(lv_obj_t *parent, int x, int y, int w, int h, lv_co
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_set_pos(btn, x, y);
     lv_obj_set_size(btn, w, h);
+    lv_obj_add_event_cb(btn, button_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)key);
+    lv_obj_t *label = lv_label_create(btn);
+    lv_obj_set_style_text_font(label, &ui_font_28, 0);
+    lv_obj_center(label);
+    if (skin) {
+        /* スキンの「押すと動くボタン」の顔（地、縁、字、角）のまま */
+        press_glow(btn);
+        return label;
+    }
     lv_obj_set_style_bg_color(btn, color, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
     lv_obj_set_style_radius(btn, 10, 0);
-    lv_obj_add_event_cb(btn, button_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)key);
-    lv_obj_t *label = lv_label_create(btn);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(label, lv_color_white(), 0);
-    lv_obj_center(label);
+    if (look == LOOK_GLASS)
+        lv_obj_set_style_bg_opa(btn, GLASS_BUTTON_OPA, 0);
     return label;
 }
 
-void wifi_view_create(lv_obj_t *screen, void (*quit)(void))
+void wifi_view_create(lv_obj_t *screen, look_t l, void (*quit)(void))
 {
     quit_cb = quit;
+    pick_colors(l);
 
-    lv_obj_set_style_bg_color(screen, COLOR_BG, 0);
+    if (!skin)      /* スキンの間は、スキンの地の色 */
+        lv_obj_set_style_bg_color(screen, COLOR_BG, 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(screen, false);
 
     /* 左上：終わるボタンと題 */
     lv_label_set_text(make_button(screen, 16, 16, 60, 60, COLOR_BUTTON, KEYS_ESC), LV_SYMBOL_CLOSE);
-    make_label(screen, &lv_font_montserrat_28, lv_color_white(), LEFT_X, 28, LV_SYMBOL_WIFI "  SKJAR Wi-Fi");
+    make_label(screen, &ui_font_28, color_text, LEFT_X, 28, LV_SYMBOL_WIFI "  SKJAR Wi-Fi");
 
     /* いまの接続 */
-    make_label(screen, &lv_font_montserrat_14, COLOR_DIM, LEFT_X, 92, "CURRENT NETWORK");
-    lbl_ssid = make_label(screen, &lv_font_montserrat_40, lv_color_white(), LEFT_X, 112, "");
+    make_label(screen, &ui_font_14, COLOR_DIM, LEFT_X, 92, "CURRENT NETWORK");
+    lbl_ssid = make_label(screen, &ui_font_40, color_heading, LEFT_X, 112, "");     /* 見出し：Term ではアンバー */
     lv_obj_set_width(lbl_ssid, LEFT_W);
     lv_label_set_long_mode(lbl_ssid, LV_LABEL_LONG_MODE_DOTS);
-    lbl_detail = make_label(screen, &lv_font_montserrat_20, COLOR_DIM, LEFT_X, 166, "");
-    lbl_status = make_label(screen, &lv_font_montserrat_20, COLOR_DIM, LEFT_X, 210, "");
+    lbl_detail = make_label(screen, &ui_font_20, COLOR_DIM, LEFT_X, 166, "");
+    lbl_status = make_label(screen, &ui_font_20, COLOR_DIM, LEFT_X, 210, "");
     lv_obj_set_width(lbl_status, LEFT_W);
     lv_label_set_long_mode(lbl_status, LV_LABEL_LONG_MODE_WRAP);
 
@@ -526,8 +604,8 @@ void wifi_view_create(lv_obj_t *screen, void (*quit)(void))
     lv_label_set_text(make_button(screen, LEFT_X + bw + 16, 376, bw, bh, COLOR_BUTTON, 'r'), LV_SYMBOL_REFRESH "  Rescan");
 
     /* 右：一覧 */
-    make_label(screen, &lv_font_montserrat_28, lv_color_white(), LIST_X, 28, "Networks");
-    lbl_count = make_label(screen, &lv_font_montserrat_14, COLOR_DIM, LIST_X + 160, 40, "");
+    make_label(screen, &ui_font_28, color_text, LIST_X, 28, "Networks");
+    lbl_count = make_label(screen, &ui_font_14, COLOR_DIM, LIST_X + 160, 40, "");
 
     list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
@@ -536,9 +614,9 @@ void wifi_view_create(lv_obj_t *screen, void (*quit)(void))
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lbl_empty = make_label(screen, &lv_font_montserrat_20, COLOR_DIM, LIST_X, LIST_Y + 20, "No networks found yet");
+    lbl_empty = make_label(screen, &ui_font_20, COLOR_DIM, LIST_X, LIST_Y + 20, "No networks found yet");
 
-    make_label(screen, &lv_font_montserrat_14, COLOR_DIM, LIST_X, 406,
+    make_label(screen, &ui_font_14, COLOR_DIM, LIST_X, 406,
                LV_SYMBOL_UP " " LV_SYMBOL_DOWN "  select        Enter  connect        P  type password        "
                "Backspace twice  forget        R  rescan        Esc  quit");
 
@@ -546,25 +624,29 @@ void wifi_view_create(lv_obj_t *screen, void (*quit)(void))
     pw_box = lv_obj_create(screen);
     lv_obj_set_pos(pw_box, LIST_X - 20, 20);
     lv_obj_set_size(pw_box, LIST_W + 40, 440);
-    lv_obj_set_style_bg_color(pw_box, COLOR_PANEL, 0);
-    lv_obj_set_style_border_color(pw_box, COLOR_BLUE, 0);
+    lv_obj_set_style_bg_color(pw_box, skin ? lv_color_hex(skin->panel) : COLOR_PANEL, 0);
+    lv_obj_set_style_bg_opa(pw_box, LV_OPA_COVER, 0);      /* 下の一覧が透けないように */
+    lv_obj_set_style_border_color(pw_box, skin ? lv_color_hex(skin->focus) : COLOR_BLUE, 0);
     lv_obj_set_style_border_width(pw_box, 2, 0);
-    lv_obj_set_style_radius(pw_box, 12, 0);
+    if (!skin)
+        lv_obj_set_style_radius(pw_box, 12, 0);
     lv_obj_set_scrollable(pw_box, false);
-    pw_title = make_label(pw_box, &lv_font_montserrat_28, lv_color_white(), 20, 20, "");
+    pw_title = make_label(pw_box, &ui_font_28, color_text, 20, 20, "");
     lv_obj_set_width(pw_title, LIST_W - 20);
     lv_label_set_long_mode(pw_title, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_t *field_bg = lv_obj_create(pw_box);
     lv_obj_set_pos(field_bg, 20, 110);
     lv_obj_set_size(field_bg, LIST_W - 20, 90);
-    lv_obj_set_style_bg_color(field_bg, COLOR_BG, 0);
-    lv_obj_set_style_border_color(field_bg, COLOR_FAINT, 0);
-    lv_obj_set_style_radius(field_bg, 8, 0);
+    lv_obj_set_style_bg_color(field_bg, skin ? lv_color_hex(skin->ground) : COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(field_bg, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(field_bg, skin ? lv_color_hex(skin->list_border) : COLOR_FAINT, 0);
+    if (!skin)
+        lv_obj_set_style_radius(field_bg, 8, 0);
     lv_obj_set_scrollable(field_bg, false);
-    pw_field = make_label(field_bg, &lv_font_montserrat_40, lv_color_white(), 0, 0, "");
+    pw_field = make_label(field_bg, &ui_font_40, color_text, 0, 0, "");
     lv_obj_align(pw_field, LV_ALIGN_LEFT_MID, 8, 0);
-    pw_hint = make_label(pw_box, &lv_font_montserrat_20, COLOR_DIM, 20, 240, "");
-    make_label(pw_box, &lv_font_montserrat_14, COLOR_DIM, 20, 300,
+    pw_hint = make_label(pw_box, &ui_font_20, COLOR_DIM, 20, 240, "");
+    make_label(pw_box, &ui_font_14, COLOR_DIM, 20, 300,
                "Type with the keyboard. The password is saved by NetworkManager when the connection works.");
     lv_obj_set_hidden(pw_box, true);
 
