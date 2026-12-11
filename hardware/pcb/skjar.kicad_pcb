@@ -33095,7 +33095,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Bksp"
+		(property "Value" "-"
 			(at 0 -11.025 0)
 			(layer "B.Fab")
 			(uuid "1020a51e-56bf-45fe-b592-766d4ce87e4e")
@@ -77679,7 +77679,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Tab"
+		(property "Value" "Caps"
 			(at 0 -11.025 0)
 			(layer "B.Fab")
 			(uuid "0746930f-3e6a-41fa-870c-b3ec6a66b056")
@@ -108936,7 +108936,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Esc"
+		(property "Value" "Tab"
 			(at 0 -11.025 0)
 			(layer "B.Fab")
 			(uuid "0e3f0dce-8efb-42eb-8105-e966cd7cbb52")
