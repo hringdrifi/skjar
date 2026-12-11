@@ -7,7 +7,7 @@
 <rect x="36.4" y="103.5" width="623.3" height="157.9" fill="#15181d" stroke="#3a404a"/>
 <text x="348.0" y="182.5" font-size="13" fill="#e6e9ee" font-weight="normal" text-anchor="middle" dominant-baseline="central">サイバーデッキモード：画面は CM0 のコンソール。タッチキーはない</text>
 <rect x="27.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="51.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Esc</text>
+<text x="51.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Tab</text>
 <rect x="81.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
 <text x="105.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Q</text>
 <rect x="135.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
@@ -29,9 +29,10 @@
 <rect x="567.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
 <text x="591.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">P</text>
 <rect x="621.0" y="280.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="645.0" y="304.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Bksp</text>
+<text x="645.0" y="309.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">-</text>
+<text x="645.0" y="291.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">_</text>
 <rect x="27.0" y="334.0" width="61.5" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="57.8" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Tab</text>
+<text x="57.8" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Caps</text>
 <rect x="94.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
 <text x="118.5" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">A</text>
 <rect x="148.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>

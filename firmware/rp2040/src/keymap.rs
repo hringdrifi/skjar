@@ -23,7 +23,7 @@
 //!
 //! タブを開くキー（Vial の USER0〜4）：USER0 = Keys、USER1 = Pad、USER2 = Media、USER3 = Apps、USER4 = System。
 //! USER5 は電源キー（power.rs）：CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けると
-//! シャットダウンを頼む。初めは右のスペースの長押し（レイヤー 2 / 5）の Esc の位置。
+//! シャットダウンを頼む。初めは右のスペースの長押し（レイヤー 2 / 5）の左上（Tab の位置）。
 
 use rmk::types::action::KeyAction;
 use rmk::types::modifier::ModifierCombination;
@@ -56,12 +56,12 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
 
         // 0：基本
         layer!([
-            // R0：上段の左（Esc Q W E R T）
-            [k!(Escape), k!(Q), k!(W), k!(E), k!(R), k!(T)],
-            // R1：上段の右（外側から Bksp P O I U Y）
-            [k!(Backspace), k!(P), k!(O), k!(I), k!(U), k!(Y)],
-            // R2：中段の左（Tab A S D F G）
-            [k!(Tab), k!(A), k!(S), k!(D), k!(F), k!(G)],
+            // R0：上段の左（Tab Q W E R T）
+            [k!(Tab), k!(Q), k!(W), k!(E), k!(R), k!(T)],
+            // R1：上段の右（外側から - P O I U Y）
+            [k!(Minus), k!(P), k!(O), k!(I), k!(U), k!(Y)],
+            // R2：中段の左（Caps A S D F G）
+            [k!(CapsLock), k!(A), k!(S), k!(D), k!(F), k!(G)],
             // R3：中段の右（RCtrl Enter L K J H）
             [k!(RCtrl), k!(Enter), k!(L), k!(K), k!(J), k!(H)],
             // R4：下段の左（LShift Z X C V B）
@@ -81,10 +81,11 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
         ]),
         // 1：数字・記号・矢印（左のスペースの長押し）
         layer!([
-            [k!(Grave), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
-            [k!(Delete), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
-            // Tab の位置は Caps Lock
-            [k!(CapsLock), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
+            // 左上（Tab）は Esc、右上（-）は Bksp。画面のないサイバーデッキモードでも打てるように
+            [k!(Escape), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
+            [k!(Backspace), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
+            // Caps の位置は `、A は Del（- は基本の右上にある）
+            [k!(Grave), k!(Delete), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
             [a!(Transparent), a!(Transparent), k!(Right), k!(Up), k!(Down), k!(Left)],
             // R4：Z X C V B で Home PgDn PgUp End Insert（右手の矢印と同じ 左・下・上・右 の順）
             [a!(Transparent), k!(Home), k!(PageDown), k!(PageUp), k!(End), k!(Insert)],
@@ -100,7 +101,7 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [k!(Semicolon), k!(Quote), k!(Left), k!(Down), k!(Right), k!(Delete)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 2：F キー・メディア・タブ（右のスペースの長押し）。Esc の位置は電源キー（USER5）
+        // 2：F キー・メディア・タブ（右のスペースの長押し）。左上（Tab の位置）は電源キー（USER5）
         layer!([
             [user!(5), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
@@ -124,9 +125,9 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
 
         // 3：基本
         layer!([
-            [k!(Escape), k!(Q), k!(W), k!(E), k!(R), k!(T)],
-            [k!(Backspace), k!(P), k!(O), k!(I), k!(U), k!(Y)],
-            [k!(Tab), k!(A), k!(S), k!(D), k!(F), k!(G)],
+            [k!(Tab), k!(Q), k!(W), k!(E), k!(R), k!(T)],
+            [k!(Minus), k!(P), k!(O), k!(I), k!(U), k!(Y)],
+            [k!(CapsLock), k!(A), k!(S), k!(D), k!(F), k!(G)],
             [k!(RCtrl), k!(Enter), k!(L), k!(K), k!(J), k!(H)],
             [k!(LShift), k!(Z), k!(X), k!(C), k!(V), k!(B)],
             [k!(RGui), mt!(Slash, ModifierCombination::RSHIFT), k!(Dot), k!(Comma), k!(M), k!(N)],
@@ -140,10 +141,11 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
         ]),
         // 4：数字・記号・矢印（左のスペースの長押し）
         layer!([
-            [k!(Grave), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
-            [k!(Delete), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
-            // Tab の位置は Caps Lock
-            [k!(CapsLock), k!(Minus), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
+            // 左上（Tab）は Esc、右上（-）は Bksp。画面のないサイバーデッキモードでも打てるように
+            [k!(Escape), k!(Kc1), k!(Kc2), k!(Kc3), k!(Kc4), k!(Kc5)],
+            [k!(Backspace), k!(Kc0), k!(Kc9), k!(Kc8), k!(Kc7), k!(Kc6)],
+            // Caps の位置は `、A は Del（- は基本の右上にある）
+            [k!(Grave), k!(Delete), k!(Equal), k!(LeftBracket), k!(RightBracket), k!(Backslash)],
             [a!(Transparent), a!(Transparent), k!(Right), k!(Up), k!(Down), k!(Left)],
             // R4：Z X C V B で Home PgDn PgUp End Insert（右手の矢印と同じ 左・下・上・右 の順）
             [a!(Transparent), k!(Home), k!(PageDown), k!(PageUp), k!(End), k!(Insert)],
@@ -155,7 +157,7 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 5：F キー・メディア（右のスペースの長押し）。Esc の位置は電源キー（USER5）
+        // 5：F キー・メディア（右のスペースの長押し）。左上（Tab の位置）は電源キー（USER5）
         layer!([
             [user!(5), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],

@@ -86,7 +86,7 @@ bind_interrupts!(struct Irqs {
     DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>, embassy_rp::dma::InterruptHandler<DMA_CH1>;
 });
 
-/// 電源の判断（power.rs）。`boot_mode` は Esc を押しながら挿したか（USB ブート）
+/// 電源の判断（power.rs）。`boot_mode` は左上のキー（Tab）を押しながら挿したか（USB ブート）
 #[embassy_executor::task]
 async fn power_task(board: board::Board, boot_mode: bool) {
     power::run(board, boot_mode).await
@@ -126,7 +126,7 @@ async fn main(spawner: Spawner) {
     #[allow(unused_mut)]
     let mut p = embassy_rp::init(Default::default());
 
-    // USB ブートの要求：Esc（ROW0 と COL0）を押しながら挿したか。キーマトリクスを作る前に、その 1 キーだけ読む
+    // USB ブートの要求：左上のキー（Tab。ROW0 と COL0）を押しながら挿したか。キーマトリクスを作る前に、その 1 キーだけ読む
     #[cfg(feature = "skjar")]
     let boot_mode = {
         let _col = Output::new(p.PIN_22.reborrow(), Level::High); // COL0
