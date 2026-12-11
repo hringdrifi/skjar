@@ -4,3 +4,6 @@
 *.wrl -text
 *.pdf binary
 *.png binary
+
+# Fabrication data as sent to the fab; keep it byte-identical
+hardware/pcb/production/rev*/** -text
