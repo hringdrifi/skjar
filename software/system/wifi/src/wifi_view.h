@@ -6,9 +6,11 @@
 #include <stdint.h>
 
 #include "lvgl.h"
+#include "settings.h"
 
-/* quit：Esc か、左上の × のボタンで呼ぶ */
-void wifi_view_create(lv_obj_t *screen, void (*quit)(void));
+/* look：見た目（System タブの Look）。スキンと背景は呼ぶ前に出しておく（wifi_main.c）。
+ * quit：Esc か、左上の × のボタンで呼ぶ */
+void wifi_view_create(lv_obj_t *screen, look_t look, void (*quit)(void));
 
 /* 10 ms ごとに呼ぶ（キーを読み、nmcli の終わりを受け取り、画面を動かす） */
 void wifi_view_poll(void);

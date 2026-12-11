@@ -39,11 +39,12 @@ INCS = ["-I", COMMON, "-I", os.path.join(COMMON, "src"), "-I", LVGL, "-I", os.pa
 CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
 LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
-UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "background.c", "skin.c", "fonts.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
+UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c", "applist.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
-COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c"]
-UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c"]
+COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c",
+                  "skin.c", "fonts.c", "background.c"]
+UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c", "skin.c", "fonts.c", "background.c"]
 
 # コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
 #   sources：アプリの src/ のファイル、shared：software/common/src/ から使うファイル、
@@ -83,7 +84,8 @@ APP_LIST = [
     # System タブから起動する（software/system/wifi/。root はアプリのフォルダの親）。
     # テストは、にせものの nmcli を通すので platform.c も使う（test_shared）
     {"name": "wifi", "root": SYSTEM, "sources": ["wifi_main.c", "wifi_view.c", "wifi.c", "nmparse.c"],
-     "shared": ["keys_source.c", "platform.c"],
+     # 見た目は System タブの Look に合わせる（settings.c で読み、skin.c・fonts.c・background.c で描く）
+     "shared": ["keys_source.c", "platform.c", "settings.c", "skin.c", "fonts.c", "background.c"],
      "tests": [("wifi_test.c", ["nmparse.c", "wifi.c"])], "test_shared": ["platform.c"]},
 ]
 

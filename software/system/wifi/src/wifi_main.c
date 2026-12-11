@@ -11,10 +11,13 @@
  *   出ている間は起動しない（フレームバッファのロックを skjar-ui と取り合う）。
  * PC（sdl、windows）：1920 × 480 の窓を開き、窓に打ったキーで動かす。Windows には nmcli がないので、いつも --demo。
  *
+ * 見た目：タッチ UI の設定（ui.conf の look。System タブの Look）を読んで合わせる（wifi_view.c）。
+ *
  * 使い方：skjar-wifi [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]
- *                    [--demo] [--press <keys>] [--snapshot <bmp>]
+ *                    [--demo] [--look <name>] [--press <keys>] [--snapshot <bmp>]
  *
  * --demo：nmcli の代わりに、中のにせものの nmcli を使う（Wi-Fi のない PC で試す）。
+ * --look：確認用。ui.conf の代わりに、この見た目にする（plain glass steam sport cyber term）。
  * --press：確認用。一覧を読んだあと、そのキーを順に押す（> は ↓、< は ↑、| は Enter、~ は Tab、^ は Esc、ほかは文字）。
  * --snapshot：確認用。一覧を読み、--press のキーを押して、nmcli が終わるのを待ってから、画面を BMP に書いて終わる。
  */
@@ -34,8 +37,11 @@
 
 #include "lvgl.h"
 
+#include "background.h"
 #include "keys_source.h"
 #include "platform.h"
+#include "settings.h"
+#include "skin.h"
 #include "wifi.h"
 #include "wifi_view.h"
 
@@ -51,6 +57,7 @@ typedef struct {
     int demo;                   /* にせものの nmcli */
     const char *press;          /* 確認用：一覧を読んだあとに押すキー */
     const char *snapshot;       /* 画面を BMP に書いて終わる */
+    int look;                   /* 確認用：見た目（look_t）。-1 なら ui.conf の look */
 } options_t;
 
 static volatile sig_atomic_t quit;
@@ -71,7 +78,7 @@ static void usage(const char *argv0)
 {
     fprintf(stderr,
             "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
-            "          [--demo] [--press <keys>] [--snapshot <bmp>]\n", argv0);
+            "          [--demo] [--look <name>] [--press <keys>] [--snapshot <bmp>]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -85,6 +92,7 @@ static int parse_args(int argc, char **argv)
     opt.demo = 1;
 #endif
     opt.zoom = 100;
+    opt.look = -1;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -94,6 +102,17 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
         else if (strcmp(a, "--demo") == 0) { opt.demo = 1; }
+        else if (strcmp(a, "--look") == 0 && v) {
+            static const char *const names[] = { "plain", "glass", "steam", "sport", "cyber", "term" };
+            for (int k = 0; k < LOOK_COUNT; k++)
+                if (strcmp(v, names[k]) == 0)
+                    opt.look = k;
+            if (opt.look < 0) {
+                fprintf(stderr, "--look must be plain, glass, steam, sport, cyber or term\n");
+                return -1;
+            }
+            i++;
+        }
         else if (strcmp(a, "--press") == 0 && v) { opt.press = v; i++; }
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
         else { usage(argv[0]); return -1; }
@@ -304,7 +323,17 @@ int main(int argc, char **argv)
         fprintf(stderr, "cannot create the display\n");
         return 1;
     }
-    wifi_view_create(lv_screen_active(), request_quit);
+    /* 見た目：UI と同じスキンと背景を、部品を作る前に出す（skin.h）。設定は読むだけで、書かない */
+    settings_load(NULL);
+    look_t look = opt.look >= 0 ? (look_t)opt.look : settings()->look;
+    lv_obj_t *screen = lv_screen_active();
+    skin_init(lv_display_get_default());
+    skin_set(look);
+    background_create(screen, NULL);    /* Glass はオーロラ（UI の --background の PNG は使わない） */
+    background_show(look == LOOK_GLASS ? BACKGROUND_PICTURE : look == LOOK_STEAM ? BACKGROUND_STEAM
+                    : look == LOOK_SPORT ? BACKGROUND_SPORT : look == LOOK_CYBER ? BACKGROUND_CYBER
+                    : look == LOOK_TERM ? BACKGROUND_TERM : BACKGROUND_NONE);
+    wifi_view_create(screen, look, request_quit);
     lv_timer_create(poll_cb, 10, NULL);
 
     int result = 0;

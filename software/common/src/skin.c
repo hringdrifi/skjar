@@ -37,7 +37,6 @@ typedef struct {
 
 typedef struct {
     skin_colors_t c;        /* 外でも使う色 */
-    uint32_t text;
     uint32_t border;        /* 板の縁 */
     face_t item;            /* 並びの中のボタン、タッチキー */
     face_t selected;        /* 選んでいるボタン */
@@ -49,10 +48,9 @@ typedef struct {
 } skin_t;
 
 static const skin_t steam = {
-    .c = { .ground = 0x17100A, .panel = 0x2B1E13, .chip = 0x4A3520, .accent = 0xD9B155, .badge = 0xD9B155,
+    .c = { .ground = 0x17100A, .text = 0xF1DFB4, .panel = 0x2B1E13, .chip = 0x4A3520, .accent = 0xD9B155, .badge = 0xD9B155,
            .list_top = 0x5C4226, .list_bottom = 0x38260F, .list_sel_top = 0xB8892E, .list_sel_bottom = 0x8A6420,
-           .list_border = 0x8A6A2F },
-    .text = 0xF1DFB4,                                       /* 生成り */
+           .list_border = 0x8A6A2F, .focus = 0xE8C46A },         /* 字は生成り。選んでいる行は磨いた真鍮の縁 */
     .border = 0x8A6A2F,                                     /* 暗い真鍮 */
     .item = { 0x5C4226, 0x38260F, 0x8A6A2F, 0xF1DFB4, 0 },     /* 古びた青銅 */
     .selected = { 0xE8C46A, 0xA87E2C, 0xF6E0A0, 0x21160B, 0 }, /* 磨いた真鍮 */
@@ -63,10 +61,9 @@ static const skin_t steam = {
 };
 
 static const skin_t sport = {
-    .c = { .ground = 0x09090A, .panel = 0x141416, .chip = 0x2A2A2E, .accent = 0xFF2D37, .badge = 0xF2F2F4,
+    .c = { .ground = 0x09090A, .text = 0xF5F5F7, .panel = 0x141416, .chip = 0x2A2A2E, .accent = 0xFF2D37, .badge = 0xF2F2F4,
            .list_top = 0x2C2C30, .list_bottom = 0x17171A, .list_sel_top = 0xD8222C, .list_sel_bottom = 0x9A1019,
-           .list_border = 0x4A4A50 },
-    .text = 0xF5F5F7,
+           .list_border = 0x4A4A50, .focus = 0xFFFFFF },         /* 選んでいる行は白（アルミ）の縁 */
     .border = 0x3A3A40,
     .item = { 0x2C2C30, 0x121214, 0x4A4A50, 0xF5F5F7, 0 },     /* ピアノブラック */
     .selected = { 0xFFFFFF, 0xC4C4CA, 0xFFFFFF, 0x0A0A0B, 0 }, /* 白（アルミ） */
@@ -81,10 +78,10 @@ static const skin_t sport = {
  * 選んでいるものと、押すと動くボタンだけ、縁の外に光をにじませる
  * （影を描くのは重いので、数の多いタッチキーには付けない） */
 static const skin_t cyber = {
-    .c = { .ground = 0x04050B, .panel = 0x080D1A, .chip = 0x142038, .accent = 0x00F0FF, .badge = 0xFF2BD6,
+    .c = { .ground = 0x04050B, .text = 0xB8FBFF, .panel = 0x080D1A, .chip = 0x142038, .accent = 0x00F0FF, .badge = 0xFF2BD6,
            .list_top = 0x0C1528, .list_bottom = 0x060A14, .list_sel_top = 0x5A0A50, .list_sel_bottom = 0x2E0529,
-           .list_border = 0x1B8CA6, .press = 0x00F0FF, .press_opa = 100 },        /* 押すと水色に光る */
-    .text = 0xB8FBFF,                                               /* 薄い水色（端末の字） */
+           .list_border = 0x1B8CA6, .focus = 0x00F0FF,                            /* 字は薄い水色（端末の字） */
+           .press = 0x00F0FF, .press_opa = 100 },                                /* 押すと水色に光る */
     .border = 0x127A92,                                             /* 暗いネオン */
     .item = { 0x0C1528, 0x060A14, 0x1B8CA6, 0x9AF6FF, 0 },          /* 黒いキーに水色の縁 */
     .selected = { 0x00566A, 0x00303D, 0x00F0FF, 0xE8FFFF, 14 },     /* 暗い水色の地に、光る縁 */
@@ -99,11 +96,11 @@ static const skin_t cyber = {
  * 選んでいるものと、押すと動くボタンだけ、縁の外に蛍光体の光をにじませる
  * （影を描くのは重いので、数の多いタッチキーには付けない） */
 static const skin_t term = {
-    .c = { .ground = 0x030605, .panel = 0x06100D, .chip = 0x10302A, .accent = 0xFF9A3C, .badge = 0xFF9A3C,
+    .c = { .ground = 0x030605, .text = 0x9AF2DC, .panel = 0x06100D, .chip = 0x10302A, .accent = 0xFF9A3C, .badge = 0xFF9A3C,
            .list_top = 0x06100D, .list_bottom = 0x06100D, .list_sel_top = 0x9AF2DC, .list_sel_bottom = 0x86E4CC,
            .list_border = 0x5FD6BE, .press = 0x9AF2DC, .press_opa = 110,         /* 押すとミント色に光る */
-           .heading = 0xFF9A3C },                                                /* 見出しはアンバー */
-    .text = 0x9AF2DC,                                               /* ミント色の蛍光体 */
+           .heading = 0xFF9A3C,                                                  /* 見出しはアンバー */
+           .focus = 0x9AF2DC },                                                  /* 字はミント色の蛍光体 */
     .border = 0x3FA896,                                             /* 暗いミント */
     .item = { 0x06100D, 0x06100D, 0x5FD6BE, 0x9AF2DC, 0 },          /* 黒い地に、細いミントの枠 */
     .selected = { 0x9AF2DC, 0x86E4CC, 0xC8FFF2, 0x062019, 12 },     /* ミントで塗りつぶし、字は黒 */
@@ -154,7 +151,7 @@ static void fill(const skin_t *k)
     const int32_t r_card = k->radius >= 0 ? k->radius : theme_radius_card;
 
     lv_style_set_bg_color(&st.screen, lv_color_hex(k->c.ground));
-    lv_style_set_text_color(&st.screen, lv_color_hex(k->text));
+    lv_style_set_text_color(&st.screen, lv_color_hex(k->c.text));
     lv_style_set_text_font(&st.screen, &ui_font_20);       /* 字を付けていない部品も、入れ替えられる字に */
 
     /* 板：背景がうっすら透ける */
@@ -163,12 +160,12 @@ static void fill(const skin_t *k)
     lv_style_set_border_color(&st.card, lv_color_hex(k->border));
     lv_style_set_border_width(&st.card, 2);
     lv_style_set_radius(&st.card, r_card);
-    lv_style_set_text_color(&st.card, lv_color_hex(k->text));
+    lv_style_set_text_color(&st.card, lv_color_hex(k->c.text));
 
     /* ボタンの並びの枠は見せない（ボタンの間から背景が見える） */
     lv_style_set_bg_opa(&st.matrix, LV_OPA_TRANSP);
     lv_style_set_border_width(&st.matrix, 0);
-    lv_style_set_text_color(&st.matrix, lv_color_hex(k->text));
+    lv_style_set_text_color(&st.matrix, lv_color_hex(k->c.text));
 
     face(&st.item, &k->item, r_button);
     face(&st.item_checked, &k->selected, r_button);

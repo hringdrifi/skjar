@@ -41,7 +41,7 @@
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_MONTSERRAT_40 1
-#define LV_FONT_UNSCII_8 1         /* ドットのフォント（ui の fonts.h。見た目 Term で拡大して使う） */
+#define LV_FONT_UNSCII_8 1         /* ドットのフォント（fonts.h。見た目 Term で拡大して使う） */
 #define LV_FONT_DEFAULT LV_FONT_DEFAULT_MONTSERRAT_20
 
 /* 日本語：ニュースの電光掲示板だけ、TTF のフォントを起動時に読んで描く（widgets.c）。

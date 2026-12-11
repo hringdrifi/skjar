@@ -17,10 +17,10 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | キーの音（Media タブの「Key sound」。押すたびに 切 → Clack → Thock → Snap。初期値は切、`ui.conf` の `key_sound=clack` など）：キーを打つと、CM0 がタイプライターのような音を鳴らす。Enter はベルが付く（隣の「Enter bell」で、ほかのキーと同じ音にもできる。`enter_bell=off`） | 実装した（[src/keysound.c](src/keysound.c)。下の「キーの音」）。音を作るところはテスト（`keysound-test`）で、ボタンと、画面のキーを押して鳴るところは Windows で確かめた（2026-12-08）。実機では動かして確かめていない（aarch64 向けのコンパイルまで） |
 | 隠し機能：ヘッダーの時計を 5 回叩くと、動画を全画面で流し、キーのライトも合わせて光らせる。叩くと止まる | 実装した（[src/movie.c](src/movie.c)）。動画（mp4 など）は自分で用意する（下の「隠し機能の動画」） |
 | 見た目（試し）：背景の画像と、半透明のボタン・パネル（すりガラス風）。System タブの Look で Plain / Glass を選ぶ（`ui.conf` の `look=glass`。前の名前の `look=picture` も読む） | 実装した。画像は `--background` の PNG か、なければ起動時に描くオーロラ風の絵 |
-| 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[src/skin.c](src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [src/background.c](src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
+| 見た目 Steam（スチームパンク風）：真鍮と銅のボタン、焦げ茶の板、噛み合った歯車の背景。System タブの Look で選ぶ（`ui.conf` の `look=steam`） | 実装した（[common/src/skin.c](../common/src/skin.c)。色と形は LVGL の既定のテーマに重ねるスキン、歯車は初めて出すときに [common/src/background.c](../common/src/background.c) が描く）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面、Regulatory & licenses の画面と、Plain / Glass に戻しても元の見た目になることを確かめた（2026-12-07）。実機での描く速さ（ボタンのグラデーション）は未確認 |
 | 見た目 Sport（スポーツカーの内装風）：黒地に白と赤。ピアノブラックのキー、選んでいるものは白、押すと動くボタンは赤、カーボン織りの背景、ヘッダーの下に赤いライン 1 本。System タブの Look で選ぶ（`ui.conf` の `look=sport`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、4 つのタブ、Widget strip、場所を選ぶ画面と、ほかの見た目との行き来を確かめた（2026-12-07）。実機では未確認 |
 | 見た目 Cyber（サイバーパンクのコンソール風）：黒に近い紺の地に、ネオンの水色の縁と字。選んでいるものは水色、押すと動くボタンは桃色の縁で、縁の外に光がにじむ。押している間は、キーやボタンが水色に光る（ほかの見た目は暗くなる。地が黒に近いので、暗くしても見分けられないため）。角はほとんど丸めない。背景は地平線へ狭まる桃色の床の格子、走査線、まばらな光る点。ヘッダーの下に水色のライン 1 本。System タブの Look で選ぶ（`ui.conf` の `look=cyber`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、5 つのタブ、Widget strip と、Steam / Plain に戻すと元の見た目になることを確かめた（2026-12-10）。実機での描く速さ（光のにじみ）は未確認 |
-| 見た目 Term（古い CRT 端末の画面風）：黒に近い緑がかった地に、ミント色の蛍光体の細い枠と字。選んでいるものはミント色で塗りつぶして字を黒く、押すと動くボタンはアンバーの枠と字。押している間は、ミント色に光る。時計、Media の曲名、Typing の WPM の数字もアンバー（差し色）。角は丸めない。背景は走査線とざらつき、四隅が暗いブラウン管の地。ヘッダーの下にミント色のライン 1 本。字はドットのフォント。System タブの Look で選ぶ（`ui.conf` の `look=term`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、5 つのタブと Widget strip を確かめた（2026-12-10）。字は LVGL に入っているドットのフォント unscii_8 を縦長に拡大したもの（[src/fonts.c](src/fonts.c)。アイコンは Montserrat のまま）で、Plain に戻すと Montserrat に戻ることも確かめた。実機では未確認 |
+| 見た目 Term（古い CRT 端末の画面風）：黒に近い緑がかった地に、ミント色の蛍光体の細い枠と字。選んでいるものはミント色で塗りつぶして字を黒く、押すと動くボタンはアンバーの枠と字。押している間は、ミント色に光る。時計、Media の曲名、Typing の WPM の数字もアンバー（差し色）。角は丸めない。背景は走査線とざらつき、四隅が暗いブラウン管の地。ヘッダーの下にミント色のライン 1 本。字はドットのフォント。System タブの Look で選ぶ（`ui.conf` の `look=term`） | 実装した（Steam と同じスキンの仕組み）。Windows の録画で、5 つのタブと Widget strip を確かめた（2026-12-10）。字は LVGL に入っているドットのフォント unscii_8 を縦長に拡大したもの（[common/src/fonts.c](../common/src/fonts.c)。アイコンは Montserrat のまま）で、Plain に戻すと Montserrat に戻ることも確かめた。実機では未確認 |
 | トラックパッド（Pad）：1 本指で移動・叩いてクリック・叩いてすぐ動かしてドラッグ、2 本指でスクロール・叩いて右クリック、3 本指で叩いて中クリック、スクロールの帯、L / M / R ボタン | 実装した。UART の `PTR` / `WHEEL` で RP2040 に送る。実機（Linux）ではタッチパネルの evdev からマルチタッチを読む。実機のパネルでは未確認 |
 | バックライトの明るさ（スライダー）と、RP2040 から届く上限 | 実装した |
 | 無操作で画面を消す：触らず、打たずに 15 分（Media タブの「Screen off」で Never / 5 / 15 / 30 分）たったら、黒で覆い、バックライトを 0 にして、パネルの表示を止め（FBIOBLANK）、RP2040 に LCD の電源を切ってもらう（`LCD,0`）。キー（`ACT`、`USER`）か、画面を叩くと戻る（実機では、LCD の電源を切るとタッチも止まるので、キーで戻す）。戻すのに叩いた指は、離れるまで何も押さない。隠し機能の動画を流している間と、録画中は消さない | 実装した（[src/ui.c](src/ui.c) の「画面を消す」）。Windows の窓で、消える・`ACT` で戻る・叩いて戻る（叩いた指でタッチキーが押されない）を確かめた（2026-12-04）。実機では未確認 |
@@ -45,9 +45,9 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [src/display_drm.c](src/display_drm.c) | 実機の描画先：DRM / KMS のページフリップ（回して、表示していないバッファに写し、垂直帰線で入れ替える） |
 | [src/ui.c](src/ui.c) | 画面の中身。タッチキーの既定の割り当て（RP2040 から届くまでの表示）もここ |
 | [src/keylabel.c](src/keylabel.c) | キーの動作の符号（`TKL`）をキーの表示にする |
-| [src/background.c](src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く。Steam の歯車、Sport のカーボン織り、Cyber のネオンの格子、Term の CRT の地の絵も描く） |
-| [src/fonts.c](src/fonts.c) | UI の字（14、20、28、40 px）。普段は Montserrat、見た目 Term の間はドットのフォント（unscii_8 を拡大）に入れ替える |
-| [src/skin.c](src/skin.c) | スキン：見た目 Steam、Sport、Cyber、Term の色と形（LVGL の既定のテーマに重ねる） |
+| [common/src/background.c](../common/src/background.c) | 背景の画像（PNG を読むか、オーロラ風の絵を描く。Steam の歯車、Sport のカーボン織り、Cyber のネオンの格子、Term の CRT の地の絵も描く） |
+| [common/src/fonts.c](../common/src/fonts.c) | UI の字（14、20、28、40 px）。普段は Montserrat、見た目 Term の間はドットのフォント（unscii_8 を拡大）に入れ替える |
+| [common/src/skin.c](../common/src/skin.c) | スキン：見た目 Steam、Sport、Cyber、Term の色と形（LVGL の既定のテーマに重ねる） |
 | [src/movie.c](src/movie.c) | 隠し機能の動画（再生、キーのライトの見本、音） |
 | [src/music.c](src/music.c) | CM0 で鳴らす音楽：曲の並びと状態（再生・一時停止・次・前・音量）。LVGL も OS も使わない |
 | [src/music_player.c](src/music_player.c) | 音楽を鳴らす側：フォルダから曲を探す、ffmpeg と aplay の子プロセス（Windows は ffplay）、amixer の音量 |
