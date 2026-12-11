@@ -7,9 +7,19 @@
 物理キーは文字入力に必要な最小限にとどめ、数字列・F キー・マクロ・メディア操作・ステータス表示などはタッチディスプレイ側に持たせます。PC につなげば普通の USB キーボードとして動き、本体側では Linux のアプリケーションが動きます。
 
 > [!WARNING]
-> **開発中のプロジェクトです。** 回路図・基板はまだ試作も動作確認もしていません。誤りが含まれている可能性が高いので、**このままの設計データで基板を発注したり、部品を買いそろえたりしないでください。** 内容は予告なく大きく変わります。
+> **開発中のプロジェクトです。** 試作基板は発注しましたが、回路図・基板の動作はまだ確認していません。誤りが含まれている可能性が高いので、**このままの設計データで基板を発注したり、部品を買いそろえたりしないでください。** 内容は予告なく大きく変わります。
 
-**状態：** 回路図を作成中。基板は部品の仮置きまで（配線は未着手）。決めたことは [docs/design-decisions.md](docs/design-decisions.md)、残っていることは [docs/open-items.md](docs/open-items.md) にあります。
+**状態（2026-12-11）：**
+
+| 部分 | 状態 |
+|---|---|
+| 回路図・基板 | 回路図は完成。基板（2 層）は試作（revA）を発注済み。発注したデータは [hardware/pcb/production/](hardware/pcb/production/)。届いた基板での動作確認はまだ |
+| ケース・プレート | ケースは一体型の形を作り、基板を裏の SMT スタッドに底からねじで留める形に決めた。スイッチプレートは FR-4 の基板として作った。どちらも未製作 |
+| ファームウェア（RP2040） | RMK で、キーマトリクス、PC への USB HID、CM0 への HID over I²C、UART、タッチキー、Vial、電源の判定まで実装した。XIAO RP2040 と Pi 4B で、HID over I²C と UART を確かめた |
+| 専用 UI（CM0） | LVGL で、タッチキー、トラックパッド、メディア、Widget strip、6 種の見た目（Look）などを実装した。主に Windows の窓で確かめ、一部は Pi 4B と 8.8 インチのタッチパネルで確かめた |
+| アプリ | Claude Code / Codex のクライアント、ワープロ、ゲーム、チューナー、騒音計、録音などを、UI から起動するアプリとして作った（[software/README.md](software/README.md)） |
+
+決めたことは [docs/design-decisions.md](docs/design-decisions.md)、残っていることは [docs/open-items.md](docs/open-items.md) にあります。
 
 ---
 
@@ -82,17 +92,21 @@ docs/                     文書（CC BY-SA 4.0）
 ├─ pin-assignment.md      ピンの割り当てとシート間の信号
 ├─ schematic/             回路図のシートごとの仕様（部品、接続、定数）
 ├─ images/                図（構成図など）
+├─ articles/              紹介記事の下書き
 └─ references/README.md   参照した一次資料の出典と要点
 hardware/                 ハードウェア（CERN-OHL-S-2.0）
 ├─ pcb/                   KiCad 10 のプロジェクト（lib/：専用部品、production/：製造用データ）
 ├─ layout/                キー配列
-└─ case/                  ケース
+├─ plate/                 スイッチプレート（KiCad の基板として作る）
+└─ case/                  ケース（FreeCAD のスクリプトで作る）
 firmware/                 ファームウェア（MIT）
 └─ rp2040/                キーボードと電源管理
 software/                 CM0 側のソフトウェア（MIT）
 ├─ ui/                    専用 UI
-├─ apps/                  コンソールから起動するアプリ（apps/doom/ だけ GPL-2.0-or-later）
+├─ apps/                  コンソールか UI の Apps タブから起動するアプリ（apps/doom/ だけ GPL-2.0-or-later）
+├─ system/                UI の System タブから起動するアプリ（Wi-Fi の設定）
 ├─ common/                専用 UI とアプリが共有するコード
+├─ tools/                 Windows でのビルド
 └─ os/                    OS の設定とイメージ作成
 ```
 
