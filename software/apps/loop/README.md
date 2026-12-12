@@ -205,3 +205,11 @@ PAN は L100（左端）〜 C（中央）〜 R100（右端）。LOW PASS は ＋
 設定フォルダの `loop.conf` に変更後約2秒と終了時に自動保存。録音ファイルは Recordings に `loop-YYYYMMDD-HHMMSS.wav` として置き、設定には音声へのパスと再生範囲を保存する。`--config` でプロジェクト、`--dir` でサンプルフォルダを指定できる。`--bounce mix.wav --bars 4` でパンとエフェクトを反映した内蔵音源とサンプルを4小節分、ステレオWAV（48 kHz、16ビット、末尾に余韻1秒）に書き出す。外部音源は録音されない。
 
 [software のビルド手順](../../README.md) に従う。Windows では software で `python tools/build_windows.py --test` を実行する。出力先は `build-windows/skjar-loop.exe`。
+
+## 紹介の動画
+
+KiCad の基板の 3D を Three.js で描き、画面に `--record` で撮った Loop の動画を貼る。押したキーを押し下げ、キーの RGB を実機と同じ色で光らせ、画面に触れた指を光で見せ、下に字幕を出す。音は Loop が鳴らした音そのもの。台本（ビート、ステップ入力、ステップ詳細、LIVE の録音、パターンの複製、サンプラー、LIVE FX。約 46 秒）は `src/loop_main.c` の `demo_script`、字幕と構図は `tools/make_loop_3d.py` にある。software/apps/loop で下を走らせるとブラウザでページが開き、**Export mp4** で `build-demo/loop_3d.mp4`（1920 × 1080、30 fps、音つき）ができる（書き出しの間はタブを前に出しておく）。KiCad 10 と ffmpeg が要り、Three.js はネットから読む。PCB を変えたら `--glb`、台本を変えたら `--record` を付けて作り直す。台本の MIX REC で録った WAV は `build-demo/recordings/` に置く（`build-demo/` は Git に入れない）。
+
+```
+py tools\make_loop_3d.py
+```

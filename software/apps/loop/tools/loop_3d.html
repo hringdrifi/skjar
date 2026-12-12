@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<!--
+  グルーブボックス（skjar-loop）の紹介の動画（3D。Three.js）。make_loop_3d.py が配信する（直接開いても動かない）。
+  build-demo/loop_demo.json（make_loop_3d.py の CAPTIONS と SHOTS から書いたもの）を読む。
+  UI の機能の動画（software/ui/tools/demo_3d.html、キーの音の動画）と同じ作り：
+
+  - 本体：KiCad の基板から書き出した GLB（build-demo/skjar.glb）
+  - 画面：skjar-loop --record の動画を、DISP1 の viewing_area に貼る
+  - キー：記録の押したキーに合わせて、キーキャップとスイッチのステムを押し下げる（大文字と > は Shift も一緒に）
+  - キーの光：記録の leds（実機のキーの RGB と同じ色）で、キーキャップの周りににじむ光と、キャップのかすかな色
+  - 指：記録の指（finger）の所に、画面の上で光る点。短く触れて離したら、輪が広がる
+  - 音：skjar-loop が鳴らした音そのもの（--record の .wav）
+  - 視点：場面（字幕の区切り）ごとの構図に、カットで切り替える。回る場面は同じ向きに回り、push の場面は回さずにかすかに寄る
+  - 光：暖色のスポット（柔らかい影）、上のソフトボックス、後ろの寒色のリム、画面の青い光（面光源）
+  - 下の帯：字幕だけ（真ん中）。小さい見出しは Loop のアンバー
+  - 「Export mp4」：1 コマずつ描いてサーバーに送り、build-demo/loop_3d.mp4 にする（音つき）
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>SKJÁR Loop demo 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0f13; overflow: hidden; font: 13px system-ui, sans-serif; }
+  #view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #bar { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; align-items: center;
+         background: rgba(255,255,255,.85); padding: 6px 10px; border-radius: 8px; }
+  button { font: inherit; padding: 4px 10px; }
+  #seek { width: 320px; }
+  #status { min-width: 220px; color: #333; }
+  body.exporting #bar button, body.exporting #seek { pointer-events: none; opacity: .5; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.171.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"><canvas id="out"></canvas></div>
+<div id="bar">
+  <button id="play">▶ Play</button>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <button id="export">Export mp4</button>
+  <span id="status">loading…</span>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+const GLB = '../build-demo/skjar.glb';
+const CFG = await (await fetch('../build-demo/loop_demo.json')).json();
+const VIDEO = CFG.video, EVENTS = CFG.events, AUDIO = CFG.audio;
+
+const FPS = 30;
+const OUT_W = 1920, OUT_H = 1080;
+const TRAVEL = 3.0;                    // Choc v2 の押し下げ（mm）
+const SCREEN_W = 1920, SCREEN_H = 480; // アプリの画面（px）
+const FADE = 0.35;                     // 字幕の出入り（秒）
+
+const status = document.getElementById('status');
+const say = (s) => { status.textContent = s; };
+
+// ---- 文字 → スイッチ（PCB の位置から。hardware/pcb の SW501〜SW542。type_3d.html と同じ） ----
+const ROWS = [
+  ['SW501', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'SW512'],
+  ['SW513', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'SW523'],
+  ['SW524', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/'],
+];
+const ROW_START = [501, 513, 524];
+const CHAR_SW = {};
+ROWS.forEach((row, r) => row.forEach((c, i) => { if (!c.startsWith('SW')) CHAR_SW[c] = 'SW' + (ROW_START[r] + i); }));
+CHAR_SW[' '] = 'SW538';
+CHAR_SW['\n'] = 'SW523';               // Enter
+CHAR_SW['\t'] = 'SW501';               // Tab
+const SHIFT = 'SW524';
+const SHIFTED = { '>': '.', '<': ',', '?': '/' };   // Shift と一緒に押す記号
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+// 記録：「時刻 ms  種類  [値…]」
+async function loadEvents() {
+  const text = await (await fetch(EVENTS)).text();
+  const out = { cues: [], chars: [], keys: [], fingers: [], leds: [], end: 0 };
+  const r = rng(7);
+  for (const line of text.split('\n')) {
+    const p = line.trim().split(/\s+/);
+    if (!p[0]) continue;
+    const t = +p[0] / 1000, kind = p[1];
+    if (kind === 'cue') out.cues.push({ t, name: p[2] });
+    else if (kind === 'char') {
+      const c = String.fromCharCode(parseInt(p[2], 16));
+      out.chars.push({ t, c });
+      const lower = SHIFTED[c] || c.toLowerCase();
+      const sw = CHAR_SW[lower];
+      const hold = 0.07 + r() * 0.04 + (c === ' ' ? 0.02 : 0);
+      if (c !== lower) out.keys.push({ t: t - 0.06, sw: SHIFT, hold: hold + 0.1 });
+      if (sw) out.keys.push({ t, sw, hold });
+    }
+    else if (kind === 'finger') out.fingers.push(p[2] === 'up' ? { t, down: false } : { t, down: true, x: +p[2], y: +p[3] });
+    else if (kind === 'leds') {
+      const rgb = [];
+      for (let i = 0; i < 42; i++) rgb.push([0, 2, 4].map(k => parseInt(p[2].substr(i * 6 + k, 2), 16)));
+      out.leds.push({ t, rgb });
+    }
+    else if (kind === 'end') out.end = t;
+  }
+  out.keys.sort((a, b) => a.t - b.t);
+  // 指の位置を、離したときにも持たせる（軌跡と、短く触れたときの輪のため）
+  let last = null, downAt = 0, startPos = null;
+  out.fingerTaps = [];
+  for (const f of out.fingers) {
+    if (f.down) {
+      if (!last || !last.down) { downAt = f.t; startPos = f; }
+      last = f;
+    } else {
+      if (last && last.down) {
+        f.x = last.x; f.y = last.y;
+        const moved = Math.hypot(last.x - startPos.x, last.y - startPos.y);
+        if (f.t - downAt < 0.35 && moved < 10) out.fingerTaps.push({ t: f.t, x: f.x, y: f.y });
+      }
+      last = f;
+    }
+  }
+  return out;
+}
+
+function depthAt(e, t) {
+  const d = t - e.t;
+  if (d < 0) return 0;
+  const DOWN = 0.015, UP = 0.045;
+  if (d < DOWN) return d / DOWN;
+  if (d < e.hold) return 1;
+  if (d < e.hold + UP) { const u = (d - e.hold) / UP; return 1 - u * u * (3 - 2 * u); }
+  return 0;
+}
+
+// ---- シーン ----
+const out = document.getElementById('out');
+out.width = OUT_W; out.height = OUT_H;
+const ctx = out.getContext('2d');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(OUT_W, OUT_H, false);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+RectAreaLightUniformsLib.init();
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;     // 映り込みのため。明るさは下の光で作る
+
+const camera = new THREE.PerspectiveCamera(24, OUT_W / OUT_H, 5, 5000);
+// 下の字幕の帯のぶん、本体を少し上に見せる
+camera.setViewOffset(OUT_W, OUT_H, 0, OUT_H * 0.09, OUT_W, OUT_H);
+
+// ---- 読み込み ----
+say('loading model, video, sound and events…');
+const [gltf, videoBlob, ev, audioBytes] = await Promise.all([
+  new GLTFLoader().loadAsync(GLB),
+  fetch(VIDEO).then(r => r.blob()),
+  loadEvents(),
+  fetch(AUDIO).then(r => r.arrayBuffer()),
+]);
+const captions = CFG.captions;
+
+const video = document.createElement('video');
+video.src = URL.createObjectURL(videoBlob);
+video.muted = true; video.playsInline = true; video.preload = 'auto';
+await new Promise(r => video.addEventListener('loadeddata', r, { once: true }));
+const duration = Math.min(video.duration, ev.end || video.duration);
+const screenTex = new THREE.VideoTexture(video);
+screenTex.colorSpace = THREE.SRGBColorSpace;
+screenTex.generateMipmaps = false;
+screenTex.minFilter = THREE.LinearFilter;
+screenTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+const model = gltf.scene;
+model.scale.setScalar(1000);              // m → mm
+scene.add(model);
+model.updateMatrixWorld(true);
+
+const caseMat = new THREE.MeshPhysicalMaterial({ color: 0x2e2f32, metalness: 0.75, roughness: 0.32, clearcoat: 0.3, clearcoatRoughness: 0.25 });
+const capMat = new THREE.MeshPhysicalMaterial({ color: 0x050505, metalness: 0.0, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.35, envMapIntensity: 0.5 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.12, depthWrite: false });
+const pcbMat = new THREE.MeshStandardMaterial({ color: 0x3c3d40, metalness: 0.0, roughness: 0.7 });
+const fixed = new Set();
+model.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = true; o.receiveShadow = true;
+  const m = o.material;
+  if (!fixed.has(m) && m.metalness === 1 && m.roughness === 1) { m.metalness = 0.0; m.roughness = 0.55; fixed.add(m); }
+});
+
+function baseName(o) { return o.name.replace(/_\d+$/, ''); }
+const PARTS = model.children.length === 1 && !model.children[0].name ? model.children[0].children : model.children;
+function topGroups(name) { return PARTS.filter(c => baseName(c) === name); }
+topGroups('CASE1').forEach(g => g.traverse(o => { if (o.isMesh) o.material = caseMat; }));
+const lcdCaseMat = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.0, roughness: 0.6 });
+topGroups('DISP1').forEach(g => g.traverse(o => {
+  if (baseName(o) === 'case') o.traverse(m => { if (m.isMesh) m.material = lcdCaseMat; });
+}));
+PARTS.filter(c => c.name.startsWith('=>')).forEach(g => g.traverse(o => { if (o.isMesh) o.material = pcbMat; }));
+
+// 画面
+let viewing = null, lens = null, screenBox = null;
+model.traverse(o => {
+  if (baseName(o) === 'viewing_area' && o.isMesh) viewing = o;
+  if (baseName(o) === 'cover_lens' && o.isMesh) lens = o;
+});
+if (lens) { lens.material = glassMat; lens.castShadow = false; lens.renderOrder = 2; }
+if (viewing) {
+  const g = viewing.geometry.clone();
+  g.applyMatrix4(viewing.matrixWorld);
+  g.computeBoundingBox();
+  const bb = g.boundingBox, pos = g.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) - bb.min.x) / (bb.max.x - bb.min.x);
+    uv[i * 2 + 1] = 1 - (pos.getZ(i) - bb.min.z) / (bb.max.z - bb.min.z);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const screen = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  screen.renderOrder = 1;
+  screen.castShadow = false;
+  viewing.visible = false;
+  scene.add(screen);
+  screenBox = bb.clone();
+}
+
+// キー
+const keyGroups = {};
+for (const c of PARTS) {
+  if (!/^SW5\d\d$/.test(baseName(c))) continue;
+  (keyGroups[baseName(c)] ||= []).push(c);
+}
+function unitScale(o) { const s = new THREE.Vector3(); o.parent.getWorldScale(s); return 1 / s.y; }
+const movers = {};
+const keysBox = new THREE.Box3();
+for (const [sw, groups] of Object.entries(keyGroups)) {
+  groups.sort((a, b) => a.position.y - b.position.y);
+  const cap = groups[groups.length - 1];
+  cap.traverse(o => { if (o.isMesh) o.material = capMat; });
+  keysBox.expandByObject(cap);
+  const parts = [cap];
+  for (const g of groups) g.traverse(o => {
+    if (baseName(o) === 'stem' && baseName(o.parent) !== 'stem') parts.push(o);
+  });
+  movers[sw] = parts.map(o => ({ o, y0: o.position.y, scale: unitScale(o) }));
+}
+
+// 細かい部品を材質ごとにまとめる（type_3d.html と同じ。動かすものは別）
+function mergeInto(root, skip) {
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map(), found = [];
+  (function walk(o) {
+    if (skip.has(o)) return;
+    if (o !== root && o.isMesh && o.visible) {
+      const g = o.geometry;
+      const sig = o.material.uuid + '|' + Object.keys(g.attributes).sort().join(',') + (g.index ? '|i' : '|n');
+      const geo = g.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      for (const k of Object.keys(geo.morphAttributes)) delete geo.morphAttributes[k];
+      if (!groups.has(sig)) groups.set(sig, { mat: o.material, geos: [] });
+      groups.get(sig).geos.push(geo);
+      found.push(o);
+    }
+    for (const c of [...o.children]) walk(c);
+  })(root);
+  for (const o of found) {
+    if (o.children.length) {
+      const holder = new THREE.Object3D();
+      holder.name = o.name; holder.matrix.copy(o.matrix); holder.matrix.decompose(holder.position, holder.quaternion, holder.scale);
+      for (const c of [...o.children]) holder.add(c);
+      o.parent.add(holder);
+    }
+    o.parent.remove(o);
+    o.geometry.dispose();
+  }
+  for (const { mat, geos } of groups.values()) {
+    const m = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(geos, false), mat);
+    m.castShadow = m.receiveShadow = true;
+    root.add(m);
+  }
+}
+const moving = new Set();
+for (const parts of Object.values(movers)) for (const p of parts) moving.add(p.o);
+for (const o of moving) mergeInto(o, new Set());
+if (lens) moving.add(lens);
+mergeInto(model, moving);
+
+const box = new THREE.Box3().setFromObject(model);
+const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+if (!screenBox) screenBox = box.clone();
+if (keysBox.isEmpty()) keysBox.copy(box);
+
+// ---- キーの RGB：スイッチの LED がキャップの周りににじむ光と、キャップのかすかな色 ----
+// loop_leds.c の並び（firmware/rp2040/src/keymap.rs のレイヤー 3。右手側は外から内へ）
+const MATRIX = '_qwert' + '-poiuy' + '_asdfg' + '__lkjh' + '_zxcvb' + '_/.,mn' + '______';
+const haloTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const ledKeys = MATRIX.split('').map(ch => {
+  const sw = CHAR_SW[ch];
+  if (ch === '_' || ch === '-' || !sw || !movers[sw]) return null;
+  const cap = movers[sw][0].o;
+  const bb = new THREE.Box3().setFromObject(cap), cs = bb.getSize(new THREE.Vector3());
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(cs.x * 2.2, cs.z * 2.2), new THREE.MeshBasicMaterial({
+    map: haloTex, color: 0x000000, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.set((bb.min.x + bb.max.x) / 2, bb.min.y + 0.4, (bb.min.z + bb.max.z) / 2);
+  halo.renderOrder = 2;
+  scene.add(halo);
+  const mat = capMat.clone();
+  cap.traverse(o => { if (o.isMesh) o.material = mat; });
+  return { halo, mat };
+});
+const ledColor = new THREE.Color();
+function applyLeds(t) {
+  let cur = null;
+  for (const l of ev.leds) { if (l.t > t) break; cur = l; }
+  ledKeys.forEach((k, i) => {
+    if (!k) return;
+    const c = cur ? cur.rgb[i] : [0, 0, 0];
+    ledColor.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
+    k.halo.material.color.copy(ledColor).multiplyScalar(0.95);
+    k.mat.emissive.copy(ledColor).multiplyScalar(0.14);
+  });
+}
+
+// ---- 光：スタジオで撮ったように ----
+// 床（影だけを受ける。背景は 2D の側で描くグラデーション）
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.ShadowMaterial({ opacity: 0.42 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = box.min.y - 0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// 主光：左前の上から、暖色のスポット。縁をぼかし、影も柔らかく
+const keyLight = new THREE.SpotLight(0xffe0c2, 5.5, 0, THREE.MathUtils.degToRad(26), 0.85, 0);
+keyLight.position.set(center.x - size.x * 0.9, center.y + size.x * 1.5, center.z + size.x * 0.9);
+keyLight.target.position.copy(center);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(4096, 4096);
+keyLight.shadow.radius = 10;
+keyLight.shadow.blurSamples = 20;
+keyLight.shadow.bias = -0.0002;
+keyLight.shadow.camera.near = size.x * 0.5;
+keyLight.shadow.camera.far = size.x * 5;
+scene.add(keyLight, keyLight.target);
+
+// 上のソフトボックス：白い大きな面光源。キーキャップの上面に、なめらかな照り
+const softbox = new THREE.RectAreaLight(0xf4f6ff, 1.3, size.x * 1.4, size.z * 1.2);
+softbox.position.set(center.x + size.x * 0.15, center.y + size.x * 0.9, center.z + size.z * 0.3);
+softbox.lookAt(center);
+scene.add(softbox);
+
+// リム：右後ろから寒色。ケースの縁を浮かせる
+const rim = new THREE.SpotLight(0x8db4ff, 1.0, 0, THREE.MathUtils.degToRad(30), 0.9, 0);
+rim.position.set(center.x + size.x * 1.0, center.y + size.x * 0.6, center.z - size.x * 1.1);
+rim.target.position.copy(center);
+scene.add(rim, rim.target);
+
+// 画面の光：画面の大きさの青い面光源を、キーの方へ向ける
+const sc = screenBox.getCenter(new THREE.Vector3()), ss = screenBox.getSize(new THREE.Vector3());
+const glow = new THREE.RectAreaLight(0x4f86ff, 1.6, ss.x, Math.max(ss.z, 20));
+glow.position.set(sc.x, screenBox.max.y + 1, sc.z);
+glow.lookAt(keysBox.getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, -5, 0)));
+scene.add(glow);
+
+// 低い位置からの、ごく弱い補い（影の中が真っ黒にならないように）
+scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x1a1410, 0.25));
+
+// ---- 画面の上の印：指の光と軌跡、押した所の輪 ----
+function screenPoint(px, py, lift = 0.6) {
+  return new THREE.Vector3(
+    screenBox.min.x + px / SCREEN_W * (screenBox.max.x - screenBox.min.x),
+    screenBox.max.y + lift,
+    screenBox.min.z + py / SCREEN_H * (screenBox.max.z - screenBox.min.z));
+}
+const mmPerPx = (screenBox.max.x - screenBox.min.x) / SCREEN_W;
+const overlay = (geo, opacity) => {
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false,
+    toneMapped: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 3;
+  scene.add(m);
+  return m;
+};
+// 押した所の輪（短く触れたとき）
+const ripple = overlay(new THREE.RingGeometry(0.85, 1, 64), 0);
+const ripples = ev.fingerTaps;
+function applyRipple(t) {
+  ripple.material.opacity = 0;
+  for (const tap of ripples) {
+    const age = t - tap.t;
+    if (age < 0 || age >= 0.5) continue;
+    ripple.position.copy(screenPoint(tap.x, tap.y));
+    ripple.scale.setScalar((20 + age * 160) * mmPerPx);
+    ripple.material.opacity = (1 - age / 0.5) * 0.85;
+  }
+}
+// 指：指先の光（芯と、にじみ）と、少し前までの軌跡
+const TRAIL = 12, TRAIL_DT = 0.025;
+const fingerCore = overlay(new THREE.CircleGeometry(1, 48), 0);
+const fingerGlow = overlay(new THREE.RingGeometry(0.55, 1, 48), 0);
+const trail = [...Array(TRAIL)].map(() => overlay(new THREE.CircleGeometry(1, 24), 0));
+function fingerAt(t) {
+  let f = null;
+  for (const x of ev.fingers) { if (x.t > t) break; f = x; }
+  return f && f.down ? f : null;
+}
+function applyFinger(t) {
+  const f = fingerAt(t);
+  // 置いた直後は、少し大きく見せてから落ち着かせる
+  let since = 0;
+  if (f) { for (const x of ev.fingers) { if (x.t > t) break; if (!x.down) since = x.t; } }
+  const settle = f ? Math.min(1, (t - Math.max(since, ev.fingers.find(x => x.down && x.t > since)?.t ?? t)) / 0.15) : 0;
+  fingerCore.material.opacity = f ? 0.55 : 0;
+  fingerGlow.material.opacity = f ? 0.35 : 0;
+  if (f) {
+    const p = screenPoint(f.x, f.y, 0.8);
+    fingerCore.position.copy(p); fingerGlow.position.copy(p);
+    fingerCore.scale.setScalar(26 * mmPerPx);
+    fingerGlow.scale.setScalar((46 + 14 * (1 - settle)) * mmPerPx);
+  }
+  for (let k = 0; k < TRAIL; k++) {
+    const g = fingerAt(t - (k + 1) * TRAIL_DT);
+    const m = trail[k];
+    m.material.opacity = 0;
+    if (!g || !f) continue;
+    if (Math.hypot(g.x - f.x, g.y - f.y) < 3) continue;
+    m.position.copy(screenPoint(g.x, g.y, 0.7));
+    m.scale.setScalar((20 - k * 1.2) * mmPerPx);
+    m.material.opacity = 0.32 * (1 - k / TRAIL);
+  }
+}
+
+// ---- 構図 ----
+// 場面（字幕の区切り）ごとの構図は CFG.shots（make_loop_3d.py の SHOTS）。場面が替わるときは、カットで切り替える
+const keysCenter = keysBox.getCenter(new THREE.Vector3());
+function resolveShot(s) {
+  const tgt = s.at === 'screen' ? screenPoint(s.px, s.py, 0) : (s.at === 'keys' ? keysCenter : center).clone();
+  tgt.x += (s.dx || 0) * size.x;
+  tgt.z += (s.dz || 0) * size.z;
+  return { tgt, az: s.az, el: s.el, dist: s.dist, spin: s.spin || 0, push: s.push };
+}
+const segs = ev.cues.filter(c => CFG.shots[c.name]).map(c => ({ t0: c.t, ...resolveShot(CFG.shots[c.name]) }));
+if (!segs.length || segs[0].t0 > 0) {
+  const first = Object.values(CFG.shots)[0];
+  segs.unshift({ t0: 0, ...(first ? resolveShot(first) : { tgt: center.clone(), az: 0, el: 38, dist: 2, spin: 1 }) });
+}
+segs.sort((a, b) => a.t0 - b.t0);
+segs.forEach((s, i) => { s.t1 = i + 1 < segs.length ? segs[i + 1].t0 : Infinity; });
+
+const DIST = size.x;
+const ease = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+function cameraAt(t) {
+  let s = segs[0];
+  for (const x of segs) if (x.t0 <= t) s = x;
+  let az = s.az, dist = s.dist;
+  if (s.push) {
+    const t1 = Math.min(s.t1, duration);
+    dist = s.push[0] + (s.push[1] - s.push[0]) * ease((t - s.t0) / Math.max(0.1, t1 - s.t0));
+  } else az += s.spin * (t - s.t0);
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(s.el), r = dist * DIST;
+  camera.position.set(s.tgt.x + r * Math.cos(e) * Math.sin(a), s.tgt.y + r * Math.sin(e), s.tgt.z + r * Math.cos(e) * Math.cos(a));
+  camera.lookAt(s.tgt);
+}
+const shots = segs;
+
+function applyKeys(t) {
+  const depth = {};
+  for (const e of ev.keys) {
+    if (e.t > t) break;
+    const d = depthAt(e, t);
+    if (d > (depth[e.sw] || 0)) depth[e.sw] = d;
+  }
+  for (const [sw, parts] of Object.entries(movers)) {
+    const d = (depth[sw] || 0) * TRAVEL;
+    for (const p of parts) p.o.position.y = p.y0 - d * p.scale;
+  }
+}
+
+// ---- 2D：背景と字幕 ----
+const JP = '"Yu Gothic UI", "Yu Gothic", YuGothic, Meiryo, sans-serif';
+const MONO = 'Consolas, "DejaVu Sans Mono", monospace';
+const INK = '#f4f4f8', ACCENT = [240, 160, 48];   // Loop のアンバー（C_ON）。字幕の見出しだけ
+const spans = [];
+{
+  const starts = captions.map(c => ({ ...c, t: ev.cues.find(q => q.name === c.cue)?.t })).filter(c => c.t !== undefined)
+    .sort((a, b) => a.t - b.t);
+  starts.forEach((c, i) => spans.push({ t0: c.t, t1: i + 1 < starts.length ? starts[i + 1].t : duration, small: c.small, big: c.big }));
+}
+function rgb(c, a = 1) { return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`; }
+
+function drawBackground() {
+  const g = ctx.createRadialGradient(OUT_W * 0.5, OUT_H * 0.38, 60, OUT_W * 0.5, OUT_H * 0.5, OUT_W * 0.72);
+  g.addColorStop(0, '#3a3f49');
+  g.addColorStop(0.55, '#1b1e24');
+  g.addColorStop(1, '#08090b');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, OUT_W, OUT_H);
+}
+
+function drawBand(t) {
+  // 下の帯：下ほど暗く
+  const g = ctx.createLinearGradient(0, OUT_H - 280, 0, OUT_H);
+  g.addColorStop(0, 'rgba(8,9,12,0)');
+  g.addColorStop(0.35, 'rgba(8,9,12,0.72)');
+  g.addColorStop(1, 'rgba(8,9,12,0.9)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, OUT_H - 280, OUT_W, 280);
+
+  for (const s of spans) {
+    if (t < s.t0 - 1e-6 || t >= s.t1) continue;
+    const a = Math.max(0, Math.min(1, (t - s.t0) / FADE, s.t1 < duration ? (s.t1 - t) / FADE : 1));
+    let size = 54;
+    const room = OUT_W - 240;
+    ctx.font = `700 ${size}px ${JP}`;
+    while (ctx.measureText(s.big).width > room && size > 28) { size -= 2; ctx.font = `700 ${size}px ${JP}`; }
+    const w = ctx.measureText(s.big).width;
+    ctx.font = `700 34px ${JP}`;
+    const x = (OUT_W - Math.max(w, ctx.measureText(s.small).width)) / 2;
+    const lift = (1 - a) * 10;
+    ctx.globalAlpha = a;
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12;
+    ctx.fillStyle = rgb(ACCENT);
+    ctx.font = `700 34px ${JP}`;
+    ctx.fillText(s.small, x, OUT_H - 196 + lift);
+    ctx.fillStyle = INK;
+    ctx.font = `700 ${size}px ${JP}`;
+    ctx.fillText(s.big, x, OUT_H - 132 + lift);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    break;
+  }
+}
+
+function drawVignette() {
+  const g = ctx.createRadialGradient(OUT_W / 2, OUT_H / 2, OUT_H * 0.45, OUT_W / 2, OUT_H / 2, OUT_W * 0.65);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, OUT_W, OUT_H);
+}
+
+function frame(t) {
+  cameraAt(t);
+  applyKeys(t);
+  applyLeds(t);
+  applyRipple(t);
+  applyFinger(t);
+  renderer.render(scene, camera);
+  drawBackground();
+  ctx.drawImage(renderer.domElement, 0, 0);
+  drawVignette();
+  drawBand(t);
+  // 頭と終わりの暗転
+  const fade = Math.min(1, t / 0.6, (duration - t) / 0.9);
+  if (fade < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - Math.max(0, fade)})`; ctx.fillRect(0, 0, OUT_W, OUT_H); }
+}
+
+function fit() {
+  const vw = innerWidth, vh = innerHeight;
+  const w = Math.min(vw, vh * OUT_W / OUT_H), h = w * OUT_H / OUT_W;
+  out.style.width = w + 'px'; out.style.height = h + 'px';
+}
+let exporting = false;
+addEventListener('resize', fit);
+fit();
+
+// ---- 再生 ----
+const actx = new AudioContext({ sampleRate: 48000 });
+const audioBuf = await actx.decodeAudioData(audioBytes.slice(0));
+let src = null;
+const playBtn = document.getElementById('play'), seek = document.getElementById('seek');
+function startAudio() {
+  stopAudio();
+  src = actx.createBufferSource(); src.buffer = audioBuf; src.connect(actx.destination);
+  src.start(0, video.currentTime);
+}
+function stopAudio() { if (src) { try { src.stop(); } catch {} src = null; } }
+playBtn.onclick = async () => {
+  await actx.resume();
+  if (video.paused) {
+    if (video.ended || video.currentTime >= duration - 0.05) video.currentTime = 0;
+    await video.play(); startAudio(); playBtn.textContent = '❚❚ Pause';
+  } else { video.pause(); stopAudio(); playBtn.textContent = '▶ Play'; }
+};
+video.addEventListener('ended', () => { stopAudio(); playBtn.textContent = '▶ Play'; });
+seek.oninput = () => { video.currentTime = seek.value / 1000 * duration; if (!video.paused) startAudio(); };
+
+renderer.setAnimationLoop(() => {
+  if (exporting) return;
+  const t = video.currentTime;
+  if (!video.paused) seek.value = Math.round(t / duration * 1000);
+  frame(t);
+});
+say(`ready — ${ev.chars.length} keys, ${shots.length} shots, ${duration.toFixed(1)} s`);
+
+// ---- 書き出し ----
+function seekTo(t) {
+  return new Promise(resolve => {
+    video.addEventListener('seeked', () => resolve(), { once: true });
+    video.currentTime = t;
+  });
+}
+
+document.getElementById('export').onclick = async () => {
+  exporting = true; document.body.classList.add('exporting');
+  video.pause(); stopAudio(); playBtn.textContent = '▶ Play';
+  try {
+    say('sending sound…');
+    let r = await fetch('/api/start', { method: 'POST', body: audioBytes });
+    if (!r.ok) throw new Error(await r.text());
+    const n = Math.floor(duration * FPS);
+    const t0 = performance.now();
+    for (let f = 0; f < n; f++) {
+      const t = f / FPS;
+      await seekTo(Math.min(t + 0.5 / FPS, video.duration - 0.001));
+      screenTex.needsUpdate = true;
+      frame(t);
+      const blob = await new Promise(res => out.toBlob(res, 'image/jpeg', 0.95));
+      for (let tries = 0; ; tries++) {
+        try { r = await fetch('/api/frame?i=' + f, { method: 'POST', body: blob }); break; }
+        catch (e) { if (tries >= 3) throw e; await new Promise(res => setTimeout(res, 300)); }
+      }
+      if (!r.ok) throw new Error(await r.text());
+      if (f % 15 === 0) {
+        const left = (performance.now() - t0) / (f + 1) * (n - f - 1) / 1000;
+        say(`frame ${f + 1} / ${n} — about ${Math.ceil(left)} s left`);
+      }
+    }
+    say('encoding…');
+    r = await fetch('/api/finish', { method: 'POST' });
+    say(r.ok ? `wrote ${await r.text()}` : `failed: ${await r.text()}`);
+  } catch (e) {
+    say('failed: ' + e.message);
+    fetch('/api/abort', { method: 'POST' });
+  } finally {
+    exporting = false; document.body.classList.remove('exporting');
+  }
+};
+window.skjar = { frame, seekTo, duration, ev, shots, video, scene, camera, model, renderer, movers, THREE };
+</script>
+</body>
+</html>
