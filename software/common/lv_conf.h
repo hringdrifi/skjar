@@ -37,6 +37,7 @@
 #define LV_CACHE_DEF_SIZE (8 * 1024 * 1024)
 
 /* 文字はほぼ英数字だけ（Montserrat に日本語の字形はない） */
+#define LV_FONT_MONTSERRAT_12 1
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_28 1
