@@ -63,4 +63,7 @@ void keys_source_set_editor(bool on);
 /* 定期的に呼ぶ（10 ms ごとくらい）。届いたキーを cb に渡す */
 void keys_source_poll(void);
 
+/* 指定した小文字の英字が押されている間、並び順のビットを立てる。最大32文字。 */
+uint32_t keys_source_held(const char *letters);
+
 #endif /* SKJAR_KEYS_SOURCE_H */

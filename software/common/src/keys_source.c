@@ -373,3 +373,49 @@ void keys_source_poll(void)
 }
 
 #endif
+
+#if defined(SKJAR_UI_SDL)
+#include LV_SDL_INCLUDE_PATH
+#endif
+
+uint32_t keys_source_held(const char *letters)
+{
+    if (!enabled)
+        return 0;
+    uint32_t mask = 0;
+#if defined(SKJAR_UI_FBDEV)
+    for (int i = 0; i < fd_count; i++) {
+        unsigned long bits[KEY_MAX / (8 * sizeof(long)) + 1] = {0};
+        if (ioctl(fds[i], EVIOCGKEY(sizeof bits), bits) < 0)
+            continue;
+        for (unsigned code = KEY_Q; code <= KEY_M; code++) {
+            if (!BIT_SET(bits, code) || plain[code] < 'a' || plain[code] > 'z')
+                continue;
+            const char *key = strchr(letters, plain[code]);
+            if (key && key - letters < 32)
+                mask |= 1u << (key - letters);
+        }
+    }
+#else
+#if defined(SKJAR_UI_WINDOWS)
+    if (!window || GetForegroundWindow() != window)
+        return 0;
+#else
+    if (!SDL_GetKeyboardFocus())
+        return 0;
+    const Uint8 *state = SDL_GetKeyboardState(NULL);
+#endif
+    for (int i = 0; i < 32 && letters[i]; i++) {
+        int index = letters[i] - 'a';
+        if (index < 0 || index >= 26)
+            continue;
+#if defined(SKJAR_UI_WINDOWS)
+        if (GetAsyncKeyState('A' + index) & 0x8000)
+#else
+        if (state[SDL_SCANCODE_A + index])
+#endif
+            mask |= 1u << i;
+    }
+#endif
+    return mask;
+}
