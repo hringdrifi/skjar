@@ -51,6 +51,8 @@
 #include "engine.h"
 #include "loop_view.h"
 #include "keys_source.h"
+#include "link.h"
+#include "serial_port.h"
 #include "platform.h"
 #include "project.h"
 #include "sample.h"
@@ -70,6 +72,7 @@ typedef struct {
     const char *dir;            /* サンプルのフォルダ。NULL ならホームの Recordings */
     const char *device;         /* 録音のデバイス（arecord の -D） */
     const char *midi_port, *input_port;
+    const char *link_path;      /* キーの RGB 専用。- で無効 */
     const char *out_device;     /* 再生のデバイス（aplay の -D） */
     double tone;                /* 0 でなければ、マイクの代わりにこの高さの音を録る */
     const char *snapshot;       /* 確認用：画面を BMP に書いて終わる */
@@ -95,7 +98,7 @@ static void request_quit(void)
 static void usage(const char *argv0)
 {
     fprintf(stderr,
-            "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
+            "usage: %s [--link <tty|COMn|->] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
             "          [--config <path>] [--dir <path>] [--device <alsa>] [--out <alsa>] [--tone <hz>] [--midi <port>] [--midi-in <port>]\n"
             "          [--snapshot <bmp>] [--keys <chars>] [--bounce <wav>] [--bars <n>]\n", argv0);
 }
@@ -105,6 +108,7 @@ static int parse_args(int argc, char **argv)
 #if defined(SKJAR_UI_FBDEV)
     opt.rotate = 90;            /* skjar-ui と同じ向き */
     opt.fb_path = "/dev/fb0";
+    opt.link_path = "/dev/serial0";
     opt.vt_path = "/dev/tty1";
 #endif
     opt.zoom = 100;
@@ -114,6 +118,7 @@ static int parse_args(int argc, char **argv)
         const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
         if (strcmp(a, "--rotate") == 0 && v) { opt.rotate = atoi(v); i++; }
         else if (strcmp(a, "--fb") == 0 && v) { opt.fb_path = v; i++; }
+        else if (strcmp(a, "--link") == 0 && v) { opt.link_path = v; i++; }
         else if (strcmp(a, "--touch") == 0 && v) { opt.touch_path = v; i++; }
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
@@ -371,6 +376,13 @@ static void tick_cb(lv_timer_t *t)
     uint32_t dt = now - last_tick;
     last_tick = now;
     loop_view_step(dt);
+    static uint32_t last_led;
+    if (serial_is_open() && now - last_led >= 32) {
+        uint8_t rgb[42][3];
+        loop_view_leds(now, rgb);
+        link_send_leds_rgb(rgb, now);
+        last_led = now;
+    }
 }
 
 int main(int argc, char **argv)
@@ -432,6 +444,9 @@ int main(int argc, char **argv)
         if (!go.midi_in && opt.input_port)
             loop_view_set_status("Cannot open MIDI input");
         audio_open(&engine, opt.out_device);
+        /* HELLO / ALIVE で入力先が PC に戻らないよう、LED のコマンドだけ送る。 */
+        if (opt.link_path && strcmp(opt.link_path, "-") && !serial_open(opt.link_path))
+            loop_view_set_status("Key LEDs unavailable");
         last_tick = lv_tick_get();
         lv_timer_create(tick_cb, TICK_MS, NULL);
         while (!quit && lv_display_get_default() != NULL) {
@@ -439,6 +454,10 @@ int main(int argc, char **argv)
             if (idle > 5)
                 idle = 5;
             platform_sleep_ms(idle);
+        }
+        if (serial_is_open()) {
+            link_send_leds((const uint8_t[42]){0});
+            serial_close();
         }
         loop_view_save();
         audio_close();
