@@ -2,9 +2,10 @@
 #ifdef WRITE_ANTHY
 #include "anthy_backend.h"
 #else
-bool kkc_open_anthy(kkc_t *k)
+bool kkc_open_anthy_profile(kkc_t *k, const char *profile)
 {
     (void)k;
+    (void)profile;
     return false;
 }
 #endif
@@ -304,6 +305,11 @@ static void candidates(const kkc_t *k, const char *r, int len, list_t *out)
     char kata[SEG_MAX_CHARS * 8 + KKC_READING_MAX];
     size_t n = kana_to_katakana(r, (size_t)len, kata, sizeof kata);
     list_add(out, kata, n);
+}
+
+bool kkc_open_anthy(kkc_t *k)
+{
+    return kkc_open_anthy_profile(k, "skjar-write");
 }
 
 void kkc_init(kkc_t *k, const dict_t *dict)

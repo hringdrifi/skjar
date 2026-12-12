@@ -59,6 +59,8 @@ void keys_source_set_extended(bool on);
  * Windows の窓では、Ctrl ＋ 英字はキーの状態を見て拾う（窓が前に出ているときだけ）。
  * SDL の窓では、修飾キーは届かない */
 void keys_source_set_editor(bool on);
+/* evdev の編集モードでも Backspace 以外は長押しを繰り返さない（Agent の確定と送信）。 */
+void keys_source_suppress_repeat(bool on);
 
 /* 定期的に呼ぶ（10 ms ごとくらい）。届いたキーを cb に渡す */
 void keys_source_poll(void);

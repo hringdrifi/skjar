@@ -6,11 +6,17 @@
 static keys_cb_t callback;
 static bool enabled;
 static bool extended;   /* ↑ ↓ と Tab も渡す */
+static bool suppress_repeat;
 static bool editor;     /* 修飾キー、Home などのキー、どのキーでも繰り返し（skjar-write） */
 
 void keys_source_set_extended(bool on)
 {
     extended = on;
+}
+
+void keys_source_suppress_repeat(bool on)
+{
+    suppress_repeat = on;
 }
 
 void keys_source_set_editor(bool on)
@@ -168,8 +174,8 @@ static void handle_event(const struct input_event *ev)
         ctrl_right = ev->value != 0;
         return;
     }
-    if (ev->value == 0)
-        return;     /* 離した */
+    if (ev->value == 0 || (suppress_repeat && ev->value == 2 && ev->code != KEY_BACKSPACE))
+        return;
     if (editor) {
         handle_editor_key(ev->code);    /* 繰り返し（value 2）も渡す */
         return;

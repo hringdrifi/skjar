@@ -54,7 +54,7 @@ APP_LIST = [
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("typetest_test.c", ["typetest.c"])]},
     # テストでは、子プロセス（agent_proc.c）をテストの中のにせものに差し替える
-    {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_link.c", "agent_proc.c", "json.c"],
+    {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_ime.c", "agent_link.c", "agent_proc.c", "json.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
     # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
@@ -194,6 +194,9 @@ def main():
     for app in APP_LIST:
         d = os.path.join(app.get("root", APPS), app["name"])
         src = [objs[os.path.join(d, "src", f)] for f in app["sources"]]
+        if app["name"] == "agent":
+            src += [objs[os.path.join(APPS, "write", "src", f)]
+                    for f in ("romaji.c", "kkc.c", "dict.c", "text.c", "files.c")]
         exe = os.path.join(OUT, f"skjar-{app['name']}.exe")
         link(lv_objs + src + [common_objs[f] for f in app["shared"]], exe)
         print(f"built {exe}")

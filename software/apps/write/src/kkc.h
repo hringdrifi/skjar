@@ -51,9 +51,10 @@ typedef struct {
 } kkc_t;
 
 void kkc_init(kkc_t *k, const dict_t *dict);
+bool kkc_open_anthy(kkc_t *k);
 void kkc_free(kkc_t *k);
 /* 初期化済みで辞書をまだ読んでいないときに呼ぶ。 */
-bool kkc_open_anthy(kkc_t *k);
+bool kkc_open_anthy_profile(kkc_t *k, const char *profile);
 
 /* 読み（ひらがな。記号や英数字が混ざってもよい）を変換する。文節ができたら true */
 bool kkc_convert(kkc_t *k, const char *reading);

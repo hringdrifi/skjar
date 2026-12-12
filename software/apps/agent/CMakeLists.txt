@@ -9,6 +9,7 @@
 add_executable(skjar-agent
     src/agent_main.c
     src/agent_view.c
+    src/agent_ime.c
     src/agent_link.c
     src/agent_proc.c
     src/json.c
@@ -19,7 +20,7 @@ target_include_directories(skjar-agent PRIVATE ${SKJAR_COMMON_DIR}/src)
 if(NOT MSVC)
     target_compile_options(skjar-agent PRIVATE -Wall -Wextra)
 endif()
-target_link_libraries(skjar-agent PRIVATE lvgl::lvgl)
+target_link_libraries(skjar-agent PRIVATE skjar-ime lvgl::lvgl)
 if(SKJAR_UI_BACKEND STREQUAL "windows")
     target_link_libraries(skjar-agent PRIVATE user32 gdi32 winmm)
 endif()
@@ -32,3 +33,11 @@ if(NOT MSVC)
     target_compile_options(agent-link-test PRIVATE -Wall -Wextra)
 endif()
 add_test(NAME agent-link COMMAND agent-link-test)
+
+if(SKJAR_UI_BACKEND STREQUAL "fbdev")
+    add_executable(agent-ime-test tests/agent_ime_test.c src/agent_view.c src/agent_ime.c
+                   src/agent_link.c src/json.c)
+    target_include_directories(agent-ime-test PRIVATE ${SKJAR_COMMON_DIR}/src)
+    target_link_libraries(agent-ime-test PRIVATE skjar-ime lvgl::lvgl)
+    add_test(NAME agent-ime COMMAND agent-ime-test)
+endif()

@@ -1,4 +1,5 @@
 #include "agent_view.h"
+#include "agent_ime.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,7 +95,7 @@ static tool_ref_t tools[TOOLS_MAX];
 static lv_obj_t *approval_box;
 static lv_obj_t *lbl_approval_title;
 static lv_obj_t *lbl_approval_detail;
-static lv_obj_t *btn_approval_session;
+static lv_obj_t *btn_approval_session, *btn_allow, *btn_deny;
 static approval_t approvals[APPROVALS_MAX];
 static int approval_count;
 
@@ -504,6 +505,7 @@ static void stream_close(void)
 
 static void clear_chat(void)
 {
+    agent_ime_cancel();
     stream_close();
     lv_obj_clean(transcript);
     item_count = 0;
@@ -535,7 +537,17 @@ static void leave_chat(void)
 
 static void send_input(void)
 {
+    if (approval_count)
+        return;
+    if (agent_ime_composing()) {
+        agent_ime_key(KEYS_ENTER);
+        return;
+    }
     static char text[36 * 1024];
+    if (strlen(lv_textarea_get_text(input)) >= sizeof text) {
+        add_note("Prompt too long. Shorten it before sending.", true);
+        return;
+    }
     snprintf(text, sizeof text, "%s", lv_textarea_get_text(input));
     /* 前後の空白を落とす */
     char *start = text;
@@ -589,9 +601,14 @@ static void deny_clicked(lv_event_t *e) { (void)e; answer_approval("deny"); }
 
 static void approvals_show(void)
 {
+    agent_ime_pause(approval_count > 0);
     if (approval_count == 0) {
         lv_obj_set_hidden(approval_box, true);
     } else {
+        bool typing = agent_ime_composing();
+        lv_label_set_text(lv_obj_get_child(btn_allow, 0), typing ? "Allow" : "Allow (Y)");
+        lv_label_set_text(lv_obj_get_child(btn_approval_session, 0), typing ? "Allow for session" : "Allow for session (S)");
+        lv_label_set_text(lv_obj_get_child(btn_deny, 0), typing ? "Deny" : "Deny (N)");
         lv_label_set_text(lbl_approval_title, approvals[0].title);
         lv_label_set_text(lbl_approval_detail, approvals[0].detail);
         if (approvals[0].can_session)
@@ -603,7 +620,7 @@ static void approvals_show(void)
     chat_status();
 }
 
-static void build_chat_page(lv_obj_t *screen)
+static void build_chat_page(lv_obj_t *screen, bool learn)
 {
     page_chat = make_box(screen);
     lv_obj_set_size(page_chat, SCREEN_W, SCREEN_H);
@@ -627,7 +644,7 @@ static void build_chat_page(lv_obj_t *screen)
     btn_stop = make_button(side, LV_SYMBOL_STOP "  Stop", stop_clicked);
     lv_obj_set_width(btn_stop, LV_PCT(100));
     lv_obj_t *hint = make_label(side, &lv_font_montserrat_14, COLOR_DIM,
-                                "Enter send   Up/Down scroll\nEsc stop / back to sessions");
+                                "Ctrl+Space   ABC / JP\nEsc stop / back to sessions");
     lv_obj_set_width(hint, LV_PCT(100));
 
     const int main_w = SCREEN_W - SIDE_W;
@@ -659,7 +676,9 @@ static void build_chat_page(lv_obj_t *screen)
     lv_obj_set_style_border_color(input, COLOR_BUTTON, 0);
     lv_textarea_set_placeholder_text(input, "Type a prompt and press Enter");
     lv_obj_add_state(input, LV_STATE_FOCUSED);      /* カーソルを出す */
-    lv_obj_set_width(make_button(bar, "Send", send_clicked), 120);
+    lv_obj_t *send = make_button(bar, "Send", send_clicked);
+    lv_obj_set_width(send, 138);
+    agent_ime_create(page_chat, bar, input, send, font_text, SIDE_W, main_w, SCREEN_H - input_h, learn);
 
     /* 承認の枠：会話の右半分に重ねる */
     approval_box = lv_obj_create(page_chat);
@@ -693,14 +712,14 @@ static void build_chat_page(lv_obj_t *screen)
     lv_obj_set_size(buttons, LV_PCT(100), 52);
     lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(buttons, 10, 0);
-    lv_obj_t *allow = make_button(buttons, "Allow (Y)", allow_clicked);
-    lv_obj_set_style_bg_color(allow, lv_palette_darken(LV_PALETTE_GREEN, 2), 0);
-    lv_obj_set_flex_grow(allow, 1);
+    btn_allow = make_button(buttons, "Allow (Y)", allow_clicked);
+    lv_obj_set_style_bg_color(btn_allow, lv_palette_darken(LV_PALETTE_GREEN, 2), 0);
+    lv_obj_set_flex_grow(btn_allow, 1);
     btn_approval_session = make_button(buttons, "Allow for session (S)", session_clicked);
     lv_obj_set_flex_grow(btn_approval_session, 1);
-    lv_obj_t *deny = make_button(buttons, "Deny (N)", deny_clicked);
-    lv_obj_set_style_bg_color(deny, lv_palette_darken(LV_PALETTE_RED, 2), 0);
-    lv_obj_set_flex_grow(deny, 1);
+    btn_deny = make_button(buttons, "Deny (N)", deny_clicked);
+    lv_obj_set_style_bg_color(btn_deny, lv_palette_darken(LV_PALETTE_RED, 2), 0);
+    lv_obj_set_flex_grow(btn_deny, 1);
     lv_obj_set_hidden(approval_box, true);
 }
 
@@ -985,6 +1004,9 @@ static void list_key(uint32_t key)
 static void chat_key(uint32_t key)
 {
     if (approval_count > 0) {
+        /* ローマ字入力中に承認が割り込んだら、続きの y/s/n で回答しない。 */
+        if (agent_ime_composing() && key != KEYS_ESC)
+            return;
         /* 承認の枠が出ている間は、答えのキーだけを受ける（打ちかけの文に混ざらないように） */
         if (key == 'y' || key == 'Y')
             answer_approval("allow");
@@ -996,6 +1018,8 @@ static void chat_key(uint32_t key)
             stop_turn();
         return;
     }
+    if (agent_ime_key(key))
+        return;
     if (key == KEYS_ESC) {
         if (in_turn)
             stop_turn();
@@ -1041,13 +1065,14 @@ void agent_view_create(lv_obj_t *screen, const char *command, const char *font_p
     lv_obj_set_style_bg_color(screen, lv_color_black(), 0);
     lv_obj_set_scrollable(screen, false);
     build_list_page(screen);
-    build_chat_page(screen);
+    build_chat_page(screen, command != NULL);
     show_page(PAGE_LIST);
     request_list();
     update_new_hint();
 
     keys_source_open(lv_obj_get_display(screen), on_key);
-    keys_source_set_extended(true);
+    keys_source_set_editor(true);
+    keys_source_suppress_repeat(true);
     keys_source_enable(true);
 
     if (bridge_command[0])

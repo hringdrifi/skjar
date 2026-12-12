@@ -43,10 +43,21 @@ skjar-agent
   - **↑ ↓**（か指）で会話を上下に送る。上へ送ると、新しい行を追いかけるのをやめる（いちばん下に戻すと、また追いかける）。
   - **Esc**：ターンの途中なら止める（画面の Stop も同じ）。そうでなければ一覧に戻る。
 - **承認：** コマンドの実行やファイルの変更の許可を求められると、右に枠が出る。**Y** 許可、**S** このセッションでは同じものを聞かない、**N** 拒否（画面のボタンでも）。枠が出ている間、ほかのキーは受けない。答えるまでターンは進まない。
-- 打てるのは英数字と記号だけ（CM0 に日本語の入力はない）。表示は日本語も出す。日本語のフォント（TTF）を起動時に読む（`fonts-ipafont-gothic` など。Widget strip の News と同じ場所を探す。`--font <ttf>` か `agent.conf` の `font=` で指定できる）。見つからなければ、日本語は出ない。
+- **日本語入力**　会話画面で Ctrl+Space、Ctrl+J、または入力欄の ABC / JP ボタンで切り替える。起動時は英数。日本語のフォント（TTF）を起動時に読む（`fonts-ipafont-gothic` など。Widget strip の News と同じ場所を探す。`--font <ttf>` か `agent.conf` の `font=` で指定できる）。見つからなければ、日本語は出ない。
 - Markdown はそのまま出す（見出しや表の整形はしない）。
 - キーは `skjar-type` と同じく evdev から読み、動いている間は独り占めする（Ctrl+C では止まらない。US 配列）。`video` と `input` のグループも同じ。
 - オプション：`--rotate`、`--fb`、`--touch`、`--vt`、`--zoom` はタッチ UI と同じ（[software/ui/README.md](../../ui/README.md) の「起動のオプション」）。`--bridge <command>` はブリッジを起動するコマンド、`--config <path>` は設定のファイル。確認用：`--snapshot <bmp>` は画面を BMP に書いて終わる（`--demo <list|chat|approval>` を付けると、ブリッジにつながずに決まった場面を出す。付けなければ、つないで `--after <ms>` だけ動かしてから書く）。`--keys <keys>` は、キーを順に打ったことにする（`\n` Enter、`\t` Tab、`\e` Esc、`\u` `\d` ↑ ↓、`\w` 待つ）。
+
+### 日本語で依頼する
+
+1. JP に切り替えてローマ字で入力する。Space で変換、Ctrl+K でカタカナ確定。ひらがなのまま確定するには Enter。
+2. Space / ↓ で次候補、↑ で前候補。数字 1〜9 または候補のタッチで選択して次の文節へ進む。最後の文節なら確定する。
+3. ← → で文節移動、Shift+← → で文節の伸縮。画面の Prev / Next、Shorter / Longer でも操作できる。候補のページは < / > で切り替える。
+4. Enter または Commit は入力欄への確定だけ。内容を確認して、もう一度 Enter または Send で送る。未確定中の Esc は変換の取り消し、かな入力中なら入力の取り消し。
+
+未確定の文字があるときに承認が割り込んだ場合は、画面上のボタンで回答する。ローマ字の Y / S / N を誤って回答に使わないようにするため。承認画面が閉じると入力に戻れる。
+
+初めて JP に切り替えたときに Write と共通の変換処理を読み込む。Linux は Anthy を優先し、学習履歴には Agent 専用の `skjar-agent` を使う。Windows または Anthy が使えないときは設定フォルダの `SKK-JISYO.L`、Linux ならさらに `/usr/share/skk/SKK-JISYO.L`（`skkdic`）を探す。SKK の学習は `agent-learn.txt` に保存する。辞書がなければ、ひらがな・カタカナで入力できる。
 
 ### CM0 の準備
 
@@ -66,10 +77,10 @@ skjar-agent
    bridge=ssh pc skjar-agent-bridge
    ```
 
-3. 日本語のフォントを入れる：
+3. ビルド前に日本語のフォントと変換エンジンを入れる。すでにビルドした場合は CMake の構成とビルドをやり直す。
 
    ```sh
-   sudo apt install fonts-ipafont-gothic
+   sudo apt install fonts-ipafont-gothic libanthy-dev anthy-common
    ```
 
 ### Windows で試す

@@ -57,6 +57,25 @@ enable_testing()
 
 add_subdirectory(ui)
 
+# Write と Agent のかな漢字変換。ローマ字・SKK は Windows でも使用する。
+set(IME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/apps/write/src")
+add_library(skjar-ime STATIC
+    ${IME_DIR}/romaji.c ${IME_DIR}/kkc.c ${IME_DIR}/dict.c ${IME_DIR}/text.c ${IME_DIR}/files.c)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_path(ANTHY_INCLUDE_DIR anthy/anthy.h)
+    if(ANTHY_INCLUDE_DIR)
+        target_sources(skjar-ime PRIVATE ${IME_DIR}/anthy_backend.c)
+        target_include_directories(skjar-ime PRIVATE ${ANTHY_INCLUDE_DIR})
+        target_compile_definitions(skjar-ime PRIVATE WRITE_ANTHY=1)
+        target_link_libraries(skjar-ime PRIVATE ${CMAKE_DL_LIBS})
+    else()
+        message(STATUS "Write / Agent: install libanthy-dev to enable Anthy. Using SKK only.")
+    endif()
+endif()
+if(NOT MSVC)
+    target_compile_options(skjar-ime PRIVATE -Wall -Wextra)
+endif()
+
 # アプリ：apps/<名前>/ に CMakeLists.txt があれば取り込む（実行ファイルとテストは、アプリの側で決める）。
 # CMakeLists.txt のないフォルダ（LVGL を使わず、自分でビルドする apps/doom/ など）は取り込まない
 file(GLOB skjar_app_lists RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS apps/*/CMakeLists.txt)

@@ -49,6 +49,7 @@
 
 #include "agent_link.h"
 #include "agent_view.h"
+#include "agent_ime.h"
 #include "keys_source.h"
 #include "platform.h"
 #include "settings.h"
@@ -258,10 +259,10 @@ static char conf_font[600];
 static void load_config(void)
 {
     char path[700];
+    settings_load(NULL);
     if (opt.config_path) {
         snprintf(path, sizeof path, "%s", opt.config_path);
     } else {
-        settings_load(NULL);
         snprintf(path, sizeof path, "%s" SEP "agent.conf", settings_dir());
     }
     FILE *f = fopen(path, "r");
@@ -461,6 +462,7 @@ int main(int argc, char **argv)
     }
 
     agent_link_stop();
+    agent_ime_close();
     keys_source_enable(false);      /* キーボードの独り占めを解く */
     restore_console();
     return result;

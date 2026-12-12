@@ -1,4 +1,4 @@
-/* Linux の Write 専用。実行先に libanthy がなくても SKK で起動できるようにする。 */
+/* Linux の Write / Agent 用。実行先に libanthy がなくても SKK で起動できるようにする。 */
 #include "anthy_backend.h"
 #include "text.h"
 #include <anthy/anthy.h>
@@ -39,7 +39,7 @@ void backend_close(kkc_t *k)
     k->anthy = NULL;
 }
 
-bool kkc_open_anthy(kkc_t *k)
+bool kkc_open_anthy_profile(kkc_t *k, const char *profile)
 {
     struct write_anthy *a = calloc(1, sizeof *a);
     if (!a)
@@ -68,7 +68,7 @@ bool kkc_open_anthy(kkc_t *k)
         goto fail;
     a->initialized = true;
     /* ほかのアプリの学習履歴と混ぜない。 */
-    if (a->set_personality("skjar-write") < 0)
+    if (a->set_personality(profile) < 0)
         goto fail;
     a->ctx = a->create_context();
     if (!a->ctx || a->context_set_encoding(a->ctx, ANTHY_UTF8_ENCODING) != ANTHY_UTF8_ENCODING)
