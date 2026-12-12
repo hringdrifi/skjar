@@ -355,8 +355,8 @@ int main(int argc, char **argv)
                 idle = 10;
             platform_sleep_ms(idle);
         }
-        editor_close();
     }
+    editor_close();
 
     restore_console();
     return result;

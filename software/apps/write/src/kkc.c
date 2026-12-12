@@ -1,4 +1,13 @@
 #include "kkc.h"
+#ifdef WRITE_ANTHY
+#include "anthy_backend.h"
+#else
+bool kkc_open_anthy(kkc_t *k)
+{
+    (void)k;
+    return false;
+}
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -328,6 +337,9 @@ void kkc_free(kkc_t *k)
         free(k->learn[i].word);
     }
     free(k->learn);
+#ifdef WRITE_ANTHY
+    backend_close(k);
+#endif
     k->learn = NULL;
     k->learn_count = k->learn_cap = 0;
 }
@@ -418,6 +430,10 @@ bool kkc_convert(kkc_t *k, const char *reading)
         return false;
     memcpy(k->reading, reading, len + 1);
     k->reading_len = (int)len;
+#ifdef WRITE_ANTHY
+    if (k->anthy)
+        return backend_convert(k);
+#endif
     segment_from(k, 0, 0);
     k->focus = 0;
     return k->nseg > 0;
@@ -454,6 +470,12 @@ void kkc_resize(kkc_t *k, int delta)
     static int b[KKC_READING_MAX + 1];
     if (k->nseg == 0)
         return;
+#ifdef WRITE_ANTHY
+    if (k->anthy) {
+        backend_resize(k, delta);
+        return;
+    }
+#endif
     int nch = char_bounds(k->reading, k->reading_len, b, KKC_READING_MAX + 1);
     kkc_seg_t *s = &k->seg[k->focus];
     int first = 0;
@@ -532,6 +554,12 @@ static void learn(kkc_t *k, const char *reading, size_t reading_len, const char 
 
 void kkc_commit(kkc_t *k)
 {
+#ifdef WRITE_ANTHY
+    if (k->anthy) {
+        backend_commit(k);
+        return;
+    }
+#endif
     for (int i = 0; i < k->nseg; i++) {
         kkc_seg_t *s = &k->seg[i];
         /* 最初の候補のままなら、覚えるものはない */

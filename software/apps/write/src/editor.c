@@ -116,7 +116,7 @@ static void config_save(void)
 static void learn_save(void)
 {
     char path[1024];
-    if (!data_dir[0])
+    if (!data_dir[0] || E.kkc.anthy)
         return;
     file_make_dirs(data_dir);
     config_path(path, sizeof path, "write-learn.txt");
@@ -239,7 +239,8 @@ static void ime_commit(void)
         n = (size_t)snprintf(out, sizeof out, "%s%s", E.pre, tail);
     } else if (E.ime == IME_CONV) {
         n = kkc_result(&E.kkc, out, sizeof out);
-        kkc_commit(&E.kkc);
+        if (data_dir[0])  /* --snapshot では学習しない */
+            kkc_commit(&E.kkc);
     }
     ime_reset();
     commit_text(out, n);
@@ -1246,6 +1247,9 @@ void editor_close(void)
 {
     config_save();
     learn_save();
+    kkc_free(&E.kkc);
+    dict_free(E.dict);
+    E.dict = NULL;
 }
 
 void editor_create(lv_obj_t *parent, const editor_options_t *opt, void (*quit)(void))
@@ -1266,9 +1270,13 @@ void editor_create(lv_obj_t *parent, const editor_options_t *opt, void (*quit)(v
     else
         snprintf(E.docs_dir, sizeof E.docs_dir, "%s%sDocuments", file_home(), file_sep());
 
-    load_dict(opt->dict_path ? opt->dict_path : cfg_dict);
-    kkc_init(&E.kkc, E.dict);
-    if (data_dir[0]) {
+    const char *dict = opt->dict_path ? opt->dict_path : cfg_dict;
+    kkc_init(&E.kkc, NULL);
+    if (dict[0] || !kkc_open_anthy(&E.kkc)) {
+        load_dict(dict);
+        E.kkc.dict = E.dict;
+    }
+    if (!E.kkc.anthy && data_dir[0]) {
         char path[1024];
         config_path(path, sizeof path, "write-learn.txt");
         kkc_learn_load(&E.kkc, path);
@@ -1289,10 +1297,12 @@ void editor_create(lv_obj_t *parent, const editor_options_t *opt, void (*quit)(v
     create_side(parent);
 
     char dict_line[80];
-    if (E.dict) {
+    if (E.kkc.anthy) {
+        snprintf(dict_line, sizeof dict_line, "IME: Anthy");
+    } else if (E.dict) {
         char count[32];
         format_count(dict_count(E.dict), count, sizeof count);
-        snprintf(dict_line, sizeof dict_line, "Dictionary: %s entries", count);
+        snprintf(dict_line, sizeof dict_line, "SKK: %s entries", count);
     } else {
         snprintf(dict_line, sizeof dict_line, "No dictionary: kana only");
     }

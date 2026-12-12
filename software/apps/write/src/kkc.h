@@ -1,5 +1,5 @@
 /*
- * かな漢字変換（簡易）。SKK の辞書（dict.h）を引いて、読みを文節に分け、文節ごとの候補を出す。
+ * かな漢字変換。Linux では Anthy を優先。以下はフォールバックの仕組み。SKK の辞書（dict.h）を引いて、読みを文節に分け、文節ごとの候補を出す。
  * LVGL を使わない。
  *
  * 文法の知識や単語のつながりの確率は持たない。やっているのは：
@@ -37,6 +37,7 @@ typedef struct {
 } kkc_learn_t;
 
 typedef struct {
+    struct write_anthy *anthy;  /* Linux の Write だけが開く */
     const dict_t *dict;
     char reading[KKC_READING_MAX];
     int reading_len;
@@ -51,6 +52,8 @@ typedef struct {
 
 void kkc_init(kkc_t *k, const dict_t *dict);
 void kkc_free(kkc_t *k);
+/* 初期化済みで辞書をまだ読んでいないときに呼ぶ。 */
+bool kkc_open_anthy(kkc_t *k);
 
 /* 読み（ひらがな。記号や英数字が混ざってもよい）を変換する。文節ができたら true */
 bool kkc_convert(kkc_t *k, const char *reading);

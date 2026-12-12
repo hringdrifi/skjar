@@ -56,7 +56,7 @@ Raspberry Pi Imager で、**Raspberry Pi OS Lite (64-bit)** を microSD に書�
 ```sh
 sudo apt update && sudo apt full-upgrade -y
 sudo apt install -y git build-essential cmake pkg-config libevdev-dev device-tree-compiler \
-                    evtest fonts-ipafont-gothic skkdic
+                    evtest fonts-ipafont-gothic libanthy-dev anthy-common skkdic
 git clone https://github.com/hringdrifi/skjar.git
 cd skjar
 ```

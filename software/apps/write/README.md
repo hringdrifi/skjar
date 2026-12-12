@@ -14,13 +14,15 @@ skjar-write
 
 ## 実機で要るもの
 
-リポジトリには入れていない（どちらも apt で入る）。
+CM0 ではビルド前に以下を入れる。すでにビルド済みなら、導入後に CMake の構成とビルドをやり直す。
 
 ```sh
-sudo apt install skkdic fonts-ipafont-gothic
+sudo apt install libanthy-dev anthy-common fonts-ipafont-gothic
 ```
 
-- **辞書（`skkdic`）：** SKK の辞書 `/usr/share/skk/SKK-JISYO.L`（GPL）。起動時に丸ごと読む。**なくても動くが、漢字にならない**（ひらがなとカタカナだけ。左下に「No dictionary: kana only」と出る）。探す順は、`--dict`、`write.conf` の `dict=`、設定のフォルダの `SKK-JISYO.L`、`/usr/share/skk/`。文字コードは EUC-JP でも UTF-8 でもよい。
+- **標準の変換（Linux）**　左下に「IME: Anthy」と出る。Write から libanthy を直接呼び出し、終了時に解放する。IBus や Fcitx は不要。Anthy を使う間は SKK 辞書を読み込まない。
+- **従来の変換（SKK）**　Windows、ビルド時に Anthy ヘッダーがない場合、実行時に Anthy を初期化できない場合に使う。Linux では必要に応じて `sudo apt install skkdic` で辞書を入れる。設定フォルダの `SKK-JISYO.L`、次に `/usr/share/skk/` を探す。辞書がない場合はかな入力だけ使える。
+- **辞書を明示した場合**　`--dict` または `write.conf` の `dict=` にファイルを指定すると、Anthy があっても SKK を使う。Anthy に戻すには指定を外す。
 - **フォント（`fonts-ipafont-gothic`）：** 日本語の TTF（タッチ UI のニュースや skjar-agent と同じ場所を探す。`--font` か `write.conf` の `font=` で指定できる）。なければ、日本語は出ない。
 
 ## 日本語の入力
@@ -44,10 +46,8 @@ sudo apt install skkdic fonts-ipafont-gothic
 変換中は左の「Segment 4 / 5」のような表示で、いま選んでいる文節がわかる。
 「< Prev」「Next >」で文節を移動し、「Shorter」「Longer」で区切りを変える。候補をタッチすると数字キーと同じように選択し、次の文節へ進む。最後の文節なら確定。候補欄の < と > は前後のページに移る。
 
-- **変換は簡易なもの。** 辞書にある語で文節に分け、文節ごとに候補を出すだけで、文のつながりは見ない（PC の日本語入力のように、長い文を一度に正しくは変換できない）。**単語か文節ごとに変換する**と楽。切り方が違うときは Shift+← → で直す。
-- 選んだ候補は覚えて、次からその読みの最初に出す（設定のフォルダの `write-learn.txt`。保存するときと終わるときに書く）。
-- 「は」「です」「する」など、ひらがなで書くことが多い語は、ひらがなが最初の候補。
-- 送りがなのある語は、よくある活用の形だけ変換できる（書く、書きます、食べた、新しかった など）。
+- Anthy では読み全体をまとめて渡す。文節の区切りは Shift+← → で調整できる。確定した候補は Anthy の Write 専用の学習履歴（`skjar-write`）に記録される。
+- SKK では辞書から文節ごとの候補を出す。学習結果は従来どおり設定フォルダの `write-learn.txt` に保存する。Anthy と履歴は共有しない。
 - 行の頭では、かなのままでも Markdown の記号（`#` `-` `>` `1.`）がそのまま入る。数字・大文字・空白は、いつも半角で入る。
 - かなのとき、**Tab** は全角の空白 1 つ（段落の字下げ）。
 
@@ -110,7 +110,7 @@ Edit、Ctrl+P、Esc、Enter で編集に戻る。本文をタッチするとそ�
 | `last=` | 前に開いていた文書（アプリが書く） |
 | `ime=` | 前に終わったときの入力（1 がかな。アプリが書く） |
 | `dir=` | 文書のフォルダ |
-| `dict=` | SKK の辞書 |
+| `dict=` | 指定すると SKK の辞書を優先 |
 | `font=` | 日本語のフォント |
 | `size=` | 本文の字の大きさ（px。初めは 26、16〜48） |
 
@@ -149,6 +149,7 @@ py tools\build_windows.py --test
 | [src/markdown.c](src/markdown.c) | Markdown の行の種類と、行の中の飾り |
 | [src/romaji.c](src/romaji.c) | ローマ字 → ひらがな |
 | [src/dict.c](src/dict.c) | SKK の辞書を読んで引く |
+| [src/anthy_backend.c](src/anthy_backend.c) | Linux の Anthy 接続、文節の調整、候補の取得と確定 |
 | [src/kkc.c](src/kkc.c) | かな漢字変換（文節に分ける、候補を並べる、覚える） |
 | [src/files.c](src/files.c) | ファイルの読み書きと一覧（OS ごとの違い） |
 | [tests/write_test.c](tests/write_test.c) | 中身のテスト（テストの中の小さな辞書を使う） |
