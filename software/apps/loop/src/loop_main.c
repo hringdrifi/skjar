@@ -360,6 +360,7 @@ static const char *project_file(void)
 /* ---- 書き出し ---- */
 
 static engine_t engine;
+static void render_audio(int16_t *out, int frames) { engine_render(&engine, out, frames); }
 
 static int bounce(void)
 {
@@ -727,7 +728,7 @@ int main(int argc, char **argv)
             loop_view_set_status("Cannot open MIDI output");
         if (!go.midi_in && opt.input_port)
             loop_view_set_status("Cannot open MIDI input");
-        audio_open(&engine, opt.out_device);
+        audio_open(render_audio, opt.out_device);
         /* HELLO / ALIVE で入力先が PC に戻らないよう、LED のコマンドだけ送る。 */
         if (opt.link_path && strcmp(opt.link_path, "-") && !serial_open(opt.link_path))
             loop_view_set_status("Key LEDs unavailable");

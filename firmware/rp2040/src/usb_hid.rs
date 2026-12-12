@@ -36,6 +36,7 @@ use crate::{cm0_link, power};
 #[derive(Clone, Copy)]
 pub enum UsbReport {
     Keyboard { modifier: u8, keys: [u8; 6] },
+    Morse(u8),
     Consumer(u16),
     Mouse { buttons: u8, x: i8, y: i8, wheel: i8, pan: i8 },
 }
@@ -155,6 +156,15 @@ pub async fn run(driver: Driver<'static, USB>) {
                     buf[0] = modifier;
                     buf[2..8].copy_from_slice(&keys);
                     with_timeout(WRITE_TIMEOUT, keyboard_writer.write(&buf)).await
+                }
+                // 押下と解放を一つのキュー項目にして、満杯でも解放だけが欠けないようにする。
+                UsbReport::Morse(usage) => {
+                    if cm0_link::output_to_pc() {
+                        continue;
+                    }
+                    let buf = [0, 0, usage, 0, 0, 0, 0, 0];
+                    let _ = with_timeout(WRITE_TIMEOUT, keyboard_writer.write(&buf)).await;
+                    with_timeout(WRITE_TIMEOUT, keyboard_writer.write(&[0; 8])).await
                 }
                 UsbReport::Consumer(usage) => {
                     let u = usage.to_le_bytes();

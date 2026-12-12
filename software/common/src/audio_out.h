@@ -1,5 +1,5 @@
 /*
- * エンジンの音を鳴らし続ける（別のスレッドで engine_render を呼んで、出す）。
+ * エンジンの音を鳴らし続ける（別のスレッドで render を呼んで、出す）。
  *
  * Linux（実機）：aplay を子のプロセスで動かし（48 kHz・16 ビット・ステレオの raw）、パイプに書く。
  *   既定の再生デバイスは /etc/asound.conf の dmix ＋ plug（software/os/drivers/skjar-sound/README.md）。
@@ -8,15 +8,16 @@
  *
  * 画面の側がエンジンを変えるときは、audio_lock と audio_unlock で囲む（鳴らす側は、作る間だけロックを取る）。
  */
-#ifndef SKJAR_LOOP_AUDIO_OUT_H
-#define SKJAR_LOOP_AUDIO_OUT_H
+#ifndef SKJAR_AUDIO_OUT_H
+#define SKJAR_AUDIO_OUT_H
 
 #include <stdbool.h>
 
-#include "engine.h"
+#include <stdint.h>
+typedef void (*audio_render_fn)(int16_t *stereo, int frames);
 
 /* device は aplay の -D（NULL なら既定）。Windows では使わない。鳴らし始められたら true */
-bool audio_open(engine_t *e, const char *device);
+bool audio_open(audio_render_fn fn, const char *device);
 void audio_close(void);
 
 /* 鳴らす側が止まったら（aplay が終わった、など）true */
@@ -25,4 +26,4 @@ bool audio_failed(void);
 void audio_lock(void);
 void audio_unlock(void);
 
-#endif /* SKJAR_LOOP_AUDIO_OUT_H */
+#endif /* SKJAR_AUDIO_OUT_H */

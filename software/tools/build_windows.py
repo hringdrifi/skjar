@@ -42,7 +42,7 @@ LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
               "sysinfo.c", "backlight.c", "applist.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
-COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c",
+COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c", "audio_out.c",
                   "skin.c", "fonts.c", "background.c"]
 UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c", "skin.c", "fonts.c", "background.c"]
 
@@ -81,8 +81,11 @@ APP_LIST = [
     {"name": "noise", "sources": ["noise_main.c", "noise_view.c", "level.c", "mic.c"],
      "shared": ["keys_source.c", "platform.c"],
      "tests": [("level_test.c", ["level.c"])]},
-    {"name": "loop", "sources": ["loop_main.c", "loop_view.c", "loop_leds.c", "engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "audio_out.c", "midi_out.c"],
-     "shared": ["keys_source.c", "platform.c", "settings.c", "mic.c", "link.c", "serial_port.c"],
+    {"name": "morse", "sources": ["main.c", "morse.c"],
+     "shared": ["audio_out.c", "keys_source.c", "platform.c", "mic.c", "link.c", "serial_port.c"],
+     "tests": [("morse_test.c", ["morse.c"])]},
+    {"name": "loop", "sources": ["loop_main.c", "loop_view.c", "loop_leds.c", "engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "midi_out.c"],
+     "shared": ["audio_out.c", "keys_source.c", "platform.c", "settings.c", "mic.c", "link.c", "serial_port.c"],
      "tests": [("loop_test.c", ["engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "loop_leds.c"])]},
     # System タブから起動する（software/system/wifi/。root はアプリのフォルダの親）。
     # テストは、にせものの nmcli を通すので platform.c も使う（test_shared）

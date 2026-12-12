@@ -471,6 +471,18 @@ fn handle_line(line: &[u8]) {
             };
             touch_key(index, pressed);
         }
+        // Morse の電鍵入力。物理キーは CM0 に残し、復号した英数字と空白だけを USB に送る。
+        "CW" if pc_connected() && !output_to_pc() => {
+            let Ok(byte) = args[0].parse::<u8>() else { return };
+            let usage = match byte {
+                b'A'..=b'Z' => 4 + (byte - b'A'),
+                b'1'..=b'9' => 30 + (byte - b'1'),
+                b'0' => 39,
+                b' ' => 44,
+                _ => return,
+            };
+            crate::usb_hid::push(crate::usb_hid::UsbReport::Morse(usage));
+        }
         "KEY" => {
             let (Some(page), Some(usage), Some(down)) = (parse_hex(args[0]), parse_hex(args[1]), parse_bool(args[2])) else {
                 warn!("cm0_link: bad KEY {}", body);

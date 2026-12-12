@@ -13,7 +13,7 @@ add_executable(skjar-loop
     src/pattern_edit.c
     src/project.c
     src/sample.c
-    src/audio_out.c
+    ${SKJAR_COMMON_DIR}/src/audio_out.c
     src/midi_out.c
     ${SKJAR_COMMON_DIR}/src/keys_source.c
     ${SKJAR_COMMON_DIR}/src/link.c

@@ -388,8 +388,8 @@ uint32_t keys_source_held(const char *letters)
         unsigned long bits[KEY_MAX / (8 * sizeof(long)) + 1] = {0};
         if (ioctl(fds[i], EVIOCGKEY(sizeof bits), bits) < 0)
             continue;
-        for (unsigned code = KEY_Q; code <= KEY_M; code++) {
-            if (!BIT_SET(bits, code) || plain[code] < 'a' || plain[code] > 'z')
+        for (unsigned code = KEY_Q; code <= KEY_SPACE; code++) {
+            if (!BIT_SET(bits, code) || !plain[code])
                 continue;
             const char *key = strchr(letters, plain[code]);
             if (key && key - letters < 32)
@@ -407,12 +407,12 @@ uint32_t keys_source_held(const char *letters)
 #endif
     for (int i = 0; i < 32 && letters[i]; i++) {
         int index = letters[i] - 'a';
-        if (index < 0 || index >= 26)
+        if (letters[i] != ' ' && (index < 0 || index >= 26))
             continue;
 #if defined(SKJAR_UI_WINDOWS)
-        if (GetAsyncKeyState('A' + index) & 0x8000)
+        if (GetAsyncKeyState(letters[i] == ' ' ? VK_SPACE : 'A' + index) & 0x8000)
 #else
-        if (state[SDL_SCANCODE_A + index])
+        if (state[letters[i] == ' ' ? SDL_SCANCODE_SPACE : SDL_SCANCODE_A + index])
 #endif
             mask |= 1u << i;
     }

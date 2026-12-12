@@ -5,7 +5,7 @@
 
 #define BLOCK_FRAMES 256
 
-static engine_t *engine;
+static audio_render_fn render;
 static volatile bool failed;
 static volatile bool stopping;
 
@@ -45,7 +45,7 @@ void audio_unlock(void)
 static void fill(int i)
 {
     EnterCriticalSection(&lock);
-    engine_render(engine, bufs[i], BUF_FRAMES);
+    render(bufs[i], BUF_FRAMES);
     LeaveCriticalSection(&lock);
     hdr[i].dwFlags &= ~WHDR_DONE;
     waveOutWrite(wo, &hdr[i], sizeof hdr[i]);
@@ -65,20 +65,20 @@ static DWORD WINAPI run(LPVOID arg)
     return 0;
 }
 
-bool audio_open(engine_t *e, const char *device)
+bool audio_open(audio_render_fn fn, const char *device)
 {
     (void)device;
-    engine = e;
+    render = fn;
     InitializeCriticalSection(&lock);
     lock_ready = true;
     WAVEFORMATEX fmt;
     memset(&fmt, 0, sizeof fmt);
     fmt.wFormatTag = WAVE_FORMAT_PCM;
     fmt.nChannels = 2;
-    fmt.nSamplesPerSec = ENGINE_RATE;
+    fmt.nSamplesPerSec = 48000;
     fmt.wBitsPerSample = 16;
     fmt.nBlockAlign = 4;
-    fmt.nAvgBytesPerSec = ENGINE_RATE * 4;
+    fmt.nAvgBytesPerSec = 48000 * 4;
     event = CreateEvent(NULL, FALSE, FALSE, NULL);
     if (waveOutOpen(&wo, WAVE_MAPPER, &fmt, (DWORD_PTR)event, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
         failed = true;
@@ -164,7 +164,7 @@ static void *run(void *arg)
     static int16_t buf[BLOCK_FRAMES * 2];
     while (!stopping) {
         pthread_mutex_lock(&lock);
-        engine_render(engine, buf, BLOCK_FRAMES);
+        render(buf, BLOCK_FRAMES);
         pthread_mutex_unlock(&lock);
         /* パイプが小さいので、ここで待つことが鳴らす速さに合わせることになる */
         if (!write_all(buf, sizeof buf)) {
@@ -175,9 +175,9 @@ static void *run(void *arg)
     return NULL;
 }
 
-bool audio_open(engine_t *e, const char *device)
+bool audio_open(audio_render_fn fn, const char *device)
 {
-    engine = e;
+    render = fn;
     signal(SIGPIPE, SIG_IGN);
     int fds[2];
     if (pipe(fds) != 0) {
@@ -196,7 +196,7 @@ bool audio_open(engine_t *e, const char *device)
         close(fds[0]);
         close(fds[1]);
         char rate[16];
-        snprintf(rate, sizeof rate, "%d", ENGINE_RATE);
+        snprintf(rate, sizeof rate, "%d", 48000);
         if (device)
             execlp("aplay", "aplay", "-q", "-D", device, "-t", "raw", "-f", "S16_LE", "-r", rate, "-c", "2",
                    "--buffer-time=30000", "--period-time=7500", (char *)NULL);
