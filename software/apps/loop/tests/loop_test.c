@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "../src/engine.h"
+#include "../src/loop_leds.h"
 #include "../src/pattern_edit.h"
 #include "../src/project.h"
 #include "../src/sample.h"
@@ -929,8 +930,71 @@ static void test_live(void)
     CHECK(e.playing && e.next_index == 2);
 }
 
+static unsigned led_color(const uint8_t pixel[3])
+{
+    return (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
+}
+
+static void test_key_leds(void)
+{
+    /* Physical RMK indices, including the reversed right half of each row. */
+    const int steps[] = {1,2,3,4,5,11,10,9,13,14,15,16,17,23,22,21};
+    const int tracks[] = {25,26,27,28,29,35,34,33};
+    engine_t e;
+    engine_init(&e);
+    uint8_t rgb[42][3];
+    loop_led_state_t state = {.view = LED_GRID, .track = 5, .bar = 7};
+    e.patterns[0].length = 128;
+    e.tracks[7].mute = true;
+    e.playing = true;
+    for (int i = 0; i < 16; i++) {
+        e.patterns[0].cells[5][112+i].on = true;
+        e.step = 112+i;
+        loop_led_frame(&e, state, 0, rgb);
+        CHECK(led_color(rgb[steps[i]]) == 0xffffff);
+    }
+    e.step = 0;
+    loop_led_frame(&e, state, 0, rgb);
+    for (int i = 0; i < 16; i++)
+        CHECK(led_color(rgb[steps[i]]) == 0xff8800);
+    for (int t = 0; t < 8; t++)
+        CHECK(led_color(rgb[tracks[t]]) == (t == 5 ? 0x00ddff : t == 7 ? 0x880000 : 0x222233));
+    e.patterns[0].lengths[5] = 113;
+    loop_led_frame(&e, state, 0, rgb);
+    CHECK(led_color(rgb[1]) && !led_color(rgb[2]));
+    state.view = LED_BANK;
+    e.selected = 1;
+    e.patterns[2].cells[3][0].on = true;
+    loop_led_frame(&e, state, 0, rgb);
+    CHECK(led_color(rgb[1]) == 0x00dd66 && led_color(rgb[2]) == 0x00ddff);
+    CHECK(led_color(rgb[3]) == 0xff8800 && led_color(rgb[4]) == 0x222233);
+    state.view = LED_SONG;
+    loop_led_frame(&e, state, 0, rgb);
+    CHECK(led_color(rgb[13]) == 0x00dd66 && led_color(rgb[27]) == 0xff8800);
+    state.view = LED_KEYS;
+    state.recording = true;
+    e.scale = 2;
+    e.key = 3;
+    loop_led_frame(&e, state, 0, rgb);
+    CHECK(led_color(rgb[13]) == 0xff8800 && led_color(rgb[17]) == 0xff8800);
+    CHECK(led_color(rgb[2]) == 0x00ddff && led_color(rgb[4]) == 0xff0000);
+    loop_led_frame(&e, state, 250, rgb);
+    CHECK(!led_color(rgb[4]));
+    state.recording = false;
+    state.view = LED_MIXER;
+    e.held_fx = 1u << FX_DELAY;
+    loop_led_frame(&e, state, 0, rgb);
+    CHECK(led_color(rgb[4]) == 0xffffff && led_color(rgb[5]) == 0x00dd66);
+    CHECK(!led_color(rgb[13]));
+    state.view = LED_OFF;
+    loop_led_frame(&e, state, 0, rgb);
+    for (int i = 0; i < 42; i++)
+        CHECK(!led_color(rgb[i]));
+}
+
 int main(void)
 {
+    test_key_leds();
     test_live();
     test_fx();
     test_hold_fx();

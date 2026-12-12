@@ -81,9 +81,9 @@ APP_LIST = [
     {"name": "noise", "sources": ["noise_main.c", "noise_view.c", "level.c", "mic.c"],
      "shared": ["keys_source.c", "platform.c"],
      "tests": [("level_test.c", ["level.c"])]},
-    {"name": "loop", "sources": ["loop_main.c", "loop_view.c", "engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "audio_out.c", "midi_out.c"],
-     "shared": ["keys_source.c", "platform.c", "settings.c", "mic.c"],
-     "tests": [("loop_test.c", ["engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c"])]},
+    {"name": "loop", "sources": ["loop_main.c", "loop_view.c", "loop_leds.c", "engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "audio_out.c", "midi_out.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c", "mic.c", "link.c", "serial_port.c"],
+     "tests": [("loop_test.c", ["engine.c", "effects.c", "pattern_edit.c", "project.c", "sample.c", "loop_leds.c"])]},
     # System タブから起動する（software/system/wifi/。root はアプリのフォルダの親）。
     # テストは、にせものの nmcli を通すので platform.c も使う（test_shared）
     {"name": "wifi", "root": SYSTEM, "sources": ["wifi_main.c", "wifi_view.c", "wifi.c", "nmparse.c"],

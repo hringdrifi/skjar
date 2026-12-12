@@ -28,6 +28,7 @@
 #include <time.h>
 
 #include "audio_out.h"
+#include "loop_leds.h"
 #include "pattern_edit.h"
 #include "keys_source.h"
 #include "mic.h"
@@ -102,7 +103,7 @@ static bool note_mode;
 #define MIX_ROWS (FX_COUNT + 1)
 static const int mixer_params[MIX_ROWS] = {-1, FX_PAN, FX_LOW, FX_HIGH, FX_DRIVE, FX_DELAY, FX_ROOM};
 static const char *const mix_names[MIX_ROWS] = {"VOLUME", "PAN", "LOW PASS", "HIGH PASS", "DRIVE", "DELAY", "REVERB"};
-static const char hold_keys[] = "qwert";
+static const char hold_keys[] = LOOP_FX_KEYS;
 static lv_obj_t *mixer, *mix_play, *mix_titles[ENGINE_TRACKS], *mix_labels[MIX_ROWS];
 static lv_obj_t *mix_values[MIX_ROWS][ENGINE_TRACKS], *pads[FX_PAN], *mix_mute;
 static int mix_row;
@@ -126,7 +127,7 @@ static uint32_t random_seed;
 #define KEY_RESET_ROW   0x340
 #define KEY_RANGE_DN    0x350
 #define KEY_RANGE_UP    0x360
-static const char pattern_keys[] = "qwertyuiasdfghjk";
+static const char pattern_keys[] = LOOP_STEP_KEYS;
 
 #define KEY_DETAIL_DOWN 0x300
 #define KEY_DETAIL_UP   0x310
@@ -1513,7 +1514,7 @@ static void mixer_key(uint32_t key)
         sel = index / 3 % ENGINE_TRACKS;
         if (action)
             change_mix(action == 1 ? -1 : 1);
-    } else if (key >= 0x20 && key < 0x7f && (t = key_index("zxcvbnm,", key)) >= 0) {
+    } else if (key >= 0x20 && key < 0x7f && (t = key_index(LOOP_TRACK_KEYS, key)) >= 0) {
         select_track(t, true);
     } else {
         switch (key) {
@@ -1535,7 +1536,7 @@ static void mixer_key(uint32_t key)
 }
 
 /* LIVE / SONG */
-static const char piano_keys[] = "awsedftgyhujk";
+static const char piano_keys[] = LOOP_PIANO_KEYS;
 static lv_obj_t *live_page, *keys_page, *song_page, *live_play, *live_rec, *live_info, *live_msg;
 static lv_obj_t *live_track[8], *piano[13], *live_params[5], *solo_btn, *hold_btn[2];
 static lv_obj_t *sync_btn, *cc_num, *cc_val, *cc_ch, *mode_btn, *chain_cell[16], *slot_btn;
@@ -2214,7 +2215,7 @@ void loop_view_key(uint32_t key)
         toggle_step(sel, 8 + i);
         return;
     }
-    if (key >= 0x20 && key < 0x7F && (i = key_index("zxcvbnm,", key)) >= 0) {
+    if (key >= 0x20 && key < 0x7F && (i = key_index(LOOP_TRACK_KEYS, key)) >= 0) {
         select_track(i, true);
         return;
     }
@@ -2663,6 +2664,27 @@ void loop_view_create(lv_obj_t *screen, engine_t *e, const loop_options_t *o, vo
     keys_source_open(lv_obj_get_display(screen), loop_view_key);
     keys_source_set_extended(true);
     keys_source_enable(true);
+}
+
+void loop_view_leds(uint32_t now, uint8_t rgb[42][3])
+{
+    loop_led_state_t state = {
+        .view = LED_GRID, .track = sel, .bar = page, .slice = wave_slice,
+        .recording = armed || recording,
+    };
+    if (!lv_obj_is_hidden(live_page))
+        state.view = song_tab ? LED_SONG : LED_KEYS;
+    else if (!lv_obj_is_hidden(mixer))
+        state.view = LED_MIXER;
+    else if (!lv_obj_is_hidden(wave_panel))
+        state.view = LED_WAVE;
+    else if (!lv_obj_is_hidden(tools) || !lv_obj_is_hidden(help_box))
+        state.view = LED_OFF;
+    else if (!lv_obj_is_hidden(bank))
+        state.view = LED_BANK;
+    audio_lock();
+    loop_led_frame(eng, state, now, rgb);
+    audio_unlock();
 }
 
 void loop_view_step(uint32_t dt_ms)

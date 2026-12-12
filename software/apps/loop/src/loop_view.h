@@ -21,6 +21,7 @@ typedef struct {
 void loop_view_create(lv_obj_t *screen, engine_t *e, const loop_options_t *o, void (*quit)(void));
 /* 定期的に呼ぶ：キーを読み、録音を進め、再生の位置と光を描き直し、変わっていれば少し待って保存する */
 void loop_view_step(uint32_t dt_ms);
+void loop_view_leds(uint32_t now, uint8_t rgb[42][3]);
 /* キーを 1 つ渡す（確認用。ふだんは keys_source から届く） */
 void loop_view_key(uint32_t key);
 void loop_view_set_status(const char *s);
