@@ -10,6 +10,10 @@
 #include <string.h>
 
 #include "editor_priv.h"
+#include "editor.h"
+#include "keys_source.h"
+
+#define HIDDEN 0x40
 #include "markdown.h"
 
 #define FONT_MAX_BYTES  (40u * 1024u * 1024u)
@@ -134,6 +138,7 @@ static bool is_heading(int kind)
 /* 太字は 1 ピクセルずらして 2 度描くので、幅も 1 ピクセル広い */
 static int char_w(int f, unsigned cp, uint8_t st, bool bold_line)
 {
+    if (st & HIDDEN) return 0;
     return glyph_w(f, cp) + ((bold_line || (st & MD_BOLD)) ? 1 : 0);
 }
 
@@ -189,7 +194,7 @@ static void add_line(size_t start, size_t end, int32_t *y, int h, int x, int kin
     v->start = (uint32_t)start;
     v->end = (uint32_t)end;
     v->y = *y;
-    v->h = (uint16_t)h;
+    v->h = h;
     v->x = (int16_t)x;
     v->kind = (uint8_t)kind;
     v->font = (uint8_t)font;
@@ -225,6 +230,12 @@ static void layout_paragraph(size_t ls, size_t le, bool *in_code, int32_t *y)
     } else {
         md_inline(s, n, (size_t)ml.marker_len, st);
         memset(st, MD_MARK, (size_t)ml.marker_len);
+    }
+    if (E.preview) {
+        for (size_t i = 0; i < n; i++)
+            if ((st[i] & MD_MARK) && (i >= (size_t)ml.marker_len ||
+                (ml.kind != MD_BULLET && ml.kind != MD_NUMBER)))
+                st[i] |= HIDDEN;
     }
     int font = ml.kind == MD_H1 ? F_H1 : ml.kind == MD_H2 ? F_H2 : ml.kind == MD_H3 ? F_H3 : F_BODY;
     bool bold = is_heading(ml.kind);
@@ -279,6 +290,8 @@ static void clamp_scroll(void)
         E.scroll_y = 0;
 }
 
+static int table_row(lv_layer_t *layer, const char *s, size_t n, bool header, int left, int top, int height);
+
 void layout_update(const char *composing, size_t composing_len, size_t focus_off, size_t focus_len)
 {
     if (composing_len >= COMPOSE_MAX)
@@ -304,13 +317,39 @@ void layout_update(const char *composing, size_t composing_len, size_t focus_off
     E.focus_len = in_bar ? 0 : focus_len;
 
     E.line_count = 0;
+    int columns = 0;
     int32_t y = 0;
     bool in_code = false;
     size_t pos = 0;
     for (;;) {
         const char *nl = memchr(E.disp + pos, '\n', E.disp_len - pos);
         size_t le = nl ? (size_t)(nl - E.disp) : E.disp_len;
-        layout_paragraph(pos, le, &in_code, &y);
+        int kind = MD_PARA;
+        if (E.preview && !in_code && E.disp[pos] == '|') {
+            md_cell_t cells[MD_COLS];
+            int count = md_cells(E.disp + pos, le - pos, cells, false);
+            if (count && count == columns) {
+                kind = MD_TABLE_ROW;
+            } else if (count && nl) {
+                size_t next = le + 1;
+                const char *end = memchr(E.disp + next, '\n', E.disp_len - next);
+                size_t stop = end ? (size_t)(end - E.disp) : E.disp_len;
+                if (md_cells(E.disp + next, stop - next, cells, true) == count) {
+                    kind = MD_TABLE_HEAD;
+                    columns = count;
+                    nl = end;
+                }
+            }
+        }
+        if (kind == MD_PARA) {
+            columns = 0;
+            layout_paragraph(pos, le, &in_code, &y);
+        } else {
+            int h = table_row(NULL, E.disp + pos, le - pos, kind == MD_TABLE_HEAD, 0, 0, 0);
+            memset(E.style + pos, 0, le - pos);
+            add_line(pos, le, &y, h, 0, kind, F_BODY, true, 0);
+            if (nl) le = (size_t)(nl - E.disp);
+        }
         if (!nl)
             break;
         pos = le + 1;
@@ -464,6 +503,41 @@ static void text_out(lv_layer_t *layer, int font, lv_color_t color, int x, int y
     }
 }
 
+/* 計測と描画で同じ折り返しを使う。長いセルは行の高さを広げる。 */
+static int table_row(lv_layer_t *layer, const char *s, size_t n, bool header, int left, int top, int height)
+{
+    md_cell_t cells[MD_COLS];
+    int count = md_cells(s, n, cells, false);
+    if (!count) return E.line_h[F_BODY];
+    int width = (VIEW_W - 2 * PAD_X) / count;
+    int line_h = E.line_h[F_BODY], rows = 1;
+    for (int c = 0; c < count; c++) {
+        int x = left + c * width;
+        if (layer)
+            fill(layer, x, top, width - 2, height - 2, header ? COLOR_SELECT : COLOR_CODE_BG, 2);
+        int row = 0, w = 0;
+        size_t start = cells[c].start, end = cells[c].end;
+        for (size_t pos = start; ; ) {
+            unsigned cp = 0;
+            int len = pos < end ? utf8_decode(s + pos, end - pos, &cp) : 0;
+            int advance = len ? char_w(F_BODY, cp, 0, header) : 0;
+            if (!len || w + advance > width - 28) {
+                int y = top + 5 + row * line_h;
+                if (layer && y + line_h >= 0 && y < SCREEN_H)
+                    text_out(layer, F_BODY, header ? COLOR_HEAD : COLOR_TEXT, x + 14, y, s + start, pos - start, header);
+                row++;
+                if (!len) break;
+                start = pos;
+                w = 0;
+            }
+            w += advance;
+            pos += (size_t)len;
+        }
+        if (row > rows) rows = row;
+    }
+    return rows * line_h + 6;
+}
+
 /* 入力欄など、1 色の短い文字。描いた幅を返す */
 static int ui_text(lv_layer_t *layer, lv_color_t color, int x, int y, const char *s)
 {
@@ -509,6 +583,10 @@ static void draw_line(lv_layer_t *layer, int index, int ox, int oy)
     int left = ox + PAD_X;
     int right = ox + VIEW_W - PAD_X;
 
+    if (v->kind == MD_TABLE_HEAD || v->kind == MD_TABLE_ROW) {
+        table_row(layer, E.disp + v->start, v->end - v->start, v->kind == MD_TABLE_HEAD, left, oy, v->h);
+        return;
+    }
     if (v->kind == MD_CODE || v->kind == MD_FENCE)
         fill(layer, left - 14, oy, right - left + 28, v->h, COLOR_CODE_BG, 0);
     if (v->kind == MD_QUOTE)
@@ -517,7 +595,7 @@ static void draw_line(lv_layer_t *layer, int index, int ox, int oy)
     /* 選択 */
     size_t sel0 = E.cursor < E.anchor ? E.cursor : E.anchor;
     size_t sel1 = E.cursor < E.anchor ? E.anchor : E.cursor;
-    if (sel0 != sel1 && E.comp_len == 0 && sel0 <= v->end && sel1 > v->start) {
+    if (!E.preview && sel0 != sel1 && E.comp_len == 0 && sel0 <= v->end && sel1 > v->start) {
         int x0 = ox + layout_x_of(index, sel0 > v->start ? sel0 : v->start);
         int x1 = ox + layout_x_of(index, sel1 < v->end ? sel1 : v->end);
         if (sel1 > v->end)
@@ -533,9 +611,26 @@ static void draw_line(lv_layer_t *layer, int index, int ox, int oy)
         size_t mark = v->start + v->marker_len - 2;
         int mx = ox + layout_x_of(index, mark);
         int mw = glyph_w(f, (unsigned char)E.disp[mark]);
-        fill(layer, mx + mw / 2 - 4, ty + font_h / 2 - 3, 8, 8, COLOR_ACCENT, 4);
+        size_t task = md_task(E.disp + v->start, v->end - v->start);
+        if (task && E.preview) {
+            bool checked = E.disp[v->start + task] != ' ';
+            int cy = ty + font_h / 2 - 11;
+            fill(layer, mx, cy, 22, 22, checked ? COLOR_ACCENT : COLOR_DIM, 5);
+            if (!checked)
+                fill(layer, mx + 2, cy + 2, 18, 18, COLOR_BG, 3);
+            else {
+                for (int i = 0; i < 6; i++) fill(layer, mx + 3 + i, cy + 10 + i, 3, 3, COLOR_BG, 1);
+                for (int i = 0; i < 10; i++) fill(layer, mx + 8 + i, cy + 15 - i, 3, 3, COLOR_BG, 1);
+            }
+        } else
+            fill(layer, mx + mw / 2 - 4, ty + font_h / 2 - 3, 8, 8, COLOR_ACCENT, 4);
         x = ox + layout_x_of(index, v->start + v->marker_len);
         pos = v->start + v->marker_len;
+        if (E.preview && task) {
+            pos = v->start + task + 2;
+            if (pos < v->end && E.disp[pos] == ' ') pos++;
+            x = mx + 36;
+        }
     }
 
     size_t run_start = pos;
@@ -558,7 +653,7 @@ static void draw_line(lv_layer_t *layer, int index, int ox, int oy)
             /* ここまでの字を、まとめて描く */
             bool bold = bold_line || (run.st & MD_BOLD);
             lv_color_t color = run_color(v, run);
-            if (!run.tab)
+            if (!run.tab && !(run.st & HIDDEN))
                 text_out(layer, f, color, run_x, ty, E.disp + run_start, pos - run_start, bold);
             if ((run.st & MD_STRIKE) && !(run.st & MD_MARK))
                 fill(layer, run_x, ty + font_h / 2, x - run_x, 1, color, 0);
@@ -588,50 +683,54 @@ static void draw_line(lv_layer_t *layer, int index, int ox, int oy)
 }
 
 /* 候補の一覧（選んでいる文節の下か上に、横に並べる） */
-static void draw_candidates(lv_layer_t *layer, int anchor_x, int below_y, int above_y, int ox)
+/* 候補とページ送りのヒット領域は、描いた位置を使う。 */
+static lv_area_t candidate_rect[CANDS_PER_PAGE + 2];
+static int candidate_count;
+
+static void draw_candidates(lv_layer_t *layer, int below_y, int above_y, int ox)
 {
     const kkc_seg_t *s = &E.kkc.seg[E.kkc.focus];
-    if (s->count == 0)
-        return;
-    int page = s->sel / CANDS_PER_PAGE;
-    int first = page * CANDS_PER_PAGE;
-    int last = first + CANDS_PER_PAGE;
-    if (last > s->count)
-        last = s->count;
-    int font_h = lv_font_get_line_height(E.font[F_UI]);
-    int h = font_h + 16;
-    char num[24];
-
-    int total = 14;
-    for (int i = first; i < last; i++) {
-        snprintf(num, sizeof num, "%d ", i - first + 1);
-        total += layout_text_width(F_UI, num, strlen(num)) + layout_text_width(F_UI, s->cand[i], strlen(s->cand[i])) + 24;
-    }
-    snprintf(num, sizeof num, "%d/%d", s->sel + 1, s->count);
-    total += layout_text_width(F_UI, num, strlen(num)) + 10;
-
-    int x = anchor_x - 10;
-    if (x + total > ox + VIEW_W - 8)
-        x = ox + VIEW_W - 8 - total;
-    if (x < ox + 8)
-        x = ox + 8;
+    if (!s->count) return;
+    int first = s->sel / CANDS_PER_PAGE * CANDS_PER_PAGE;
+    int count = s->count - first;
+    if (count > CANDS_PER_PAGE) count = CANDS_PER_PAGE;
+    int h = 60, x = ox + 10;
     int y = below_y + h + 4 <= SCREEN_H ? below_y + 4 : above_y - h - 4;
-
-    fill(layer, x - 1, y - 1, total + 2, h + 2, COLOR_ACCENT, 7);
-    fill(layer, x, y, total, h, COLOR_PANEL, 6);
-    int cx = x + 8;
-    for (int i = first; i < last; i++) {
-        snprintf(num, sizeof num, "%d ", i - first + 1);
-        int nw = layout_text_width(F_UI, num, strlen(num));
-        int cw = layout_text_width(F_UI, s->cand[i], strlen(s->cand[i]));
-        if (i == s->sel)
-            fill(layer, cx - 6, y + 3, nw + cw + 12, h - 6, COLOR_SELECT, 5);
-        ui_text(layer, COLOR_DIM, cx, y + 8, num);
-        ui_text(layer, i == s->sel ? COLOR_HEAD : COLOR_TEXT, cx + nw, y + 8, s->cand[i]);
-        cx += nw + cw + 24;
+    if (y < 0) y = 0;
+    int ty = y + (h - lv_font_get_line_height(E.font[F_UI])) / 2;
+    int width = (VIEW_W - 244) / count;
+    fill(layer, x, y, VIEW_W - 20, h, COLOR_PANEL, 8);
+    candidate_count = count;
+    for (int i = 0; i < count; i++) {
+        int cx = x + width * i;
+        candidate_rect[i] = (lv_area_t){cx, y, cx + width - 1, y + h - 1};
+        bool active = first + i == s->sel;
+        fill(layer, cx + 3, y + 4, width - 6, h - 8, active ? COLOR_SELECT : COLOR_CODE_BG, 6);
+        char num[] = { (char)('1' + i), 0 };
+        ui_text(layer, COLOR_ACCENT, cx + 12, ty, num);
+        const char *word = s->cand[first + i];
+        size_t n = strlen(word), len = 0;
+        int w = 0;
+        while (len < n) {
+            unsigned cp;
+            int used = utf8_decode(word + len, n - len, &cp);
+            w += glyph_w(F_UI, cp);
+            if (w > width - 56) break;
+            len += (size_t)used;
+        }
+        text_out(layer, F_UI, COLOR_HEAD, cx + 36, ty, word, len, false);
+        if (len < n) ui_text(layer, COLOR_DIM, cx + width - 22, ty, "...");
     }
+    x += count * width;
+    char num[24];
     snprintf(num, sizeof num, "%d/%d", s->sel + 1, s->count);
-    ui_text(layer, COLOR_DIM, cx, y + 8, num);
+    ui_text(layer, COLOR_TEXT, x + 66, ty, num);
+    for (int i = 0; i < 2; i++) {
+        int cx = x + 162 * i;
+        candidate_rect[count + i] = (lv_area_t){cx, y, cx + 59, y + h - 1};
+        fill(layer, cx + 3, y + 4, 54, h - 8, COLOR_BUTTON, 6);
+        ui_text(layer, COLOR_HEAD, cx + 21, ty, i ? ">" : "<");
+    }
 }
 
 /* 下の入力欄（検索、名前を付けて保存）と、確認 */
@@ -651,7 +750,6 @@ static void draw_bar(lv_layer_t *layer, int ox, int oy)
     const char *hint = E.prompt_kind == PROMPT_FIND ? "Enter: next    Esc: close" : "Enter: save    Esc: cancel";
     x += ui_text(layer, COLOR_ACCENT, x, ty, label);
     x += ui_text(layer, COLOR_HEAD, x, ty, E.prompt);
-    int comp_x = x;
     if (bar_comp_len) {
         text_out(layer, F_UI, COLOR_HEAD, x, ty, bar_comp, bar_comp_len, false);
         int w = layout_text_width(F_UI, bar_comp, bar_comp_len);
@@ -660,7 +758,6 @@ static void draw_bar(lv_layer_t *layer, int ox, int oy)
             int fx = x + layout_text_width(F_UI, bar_comp, bar_focus_at);
             fill(layer, fx, ty + font_h - 1, layout_text_width(F_UI, bar_comp + bar_focus_at, bar_focus_len), 3,
                  COLOR_ACCENT, 0);
-            comp_x = fx;
         }
         x += w;
     }
@@ -669,7 +766,7 @@ static void draw_bar(lv_layer_t *layer, int ox, int oy)
     int hint_w = layout_text_width(F_UI, hint, strlen(hint));
     ui_text(layer, COLOR_DIM, ox + VIEW_W - PAD_X - hint_w, ty, hint);
     if (E.ime == IME_CONV && E.cand_shown)
-        draw_candidates(layer, comp_x, SCREEN_H, y, ox);
+        draw_candidates(layer, SCREEN_H, y, ox);
 }
 
 static int files_top(void)
@@ -743,6 +840,7 @@ static void draw_cb(lv_event_t *e)
         draw_line(layer, i, ox, oy + PAD_Y + v->y - E.scroll_y);
     }
 
+    if (E.preview) return;
     if (E.mode == MODE_EDIT) {
         if (E.blink_on && E.ime != IME_CONV) {
             int cx, cy, ch;
@@ -753,7 +851,7 @@ static void draw_cb(lv_event_t *e)
             int line = layout_line_of(E.focus_at, false);
             const vline_t *v = &E.lines[line];
             int top = oy + PAD_Y + v->y - E.scroll_y;
-            draw_candidates(layer, ox + layout_x_of(line, E.focus_at), top + v->h, top, ox);
+            draw_candidates(layer, top + v->h, top, ox);
         }
     } else {
         draw_bar(layer, ox, oy);
@@ -765,6 +863,7 @@ static void draw_cb(lv_event_t *e)
 static void blink_cb(lv_timer_t *t)
 {
     (void)t;
+    if (E.preview) return;
     E.blink_on = !E.blink_on;
     if (E.mode == MODE_EDIT && E.line_count > 0) {
         int cx, cy, ch;
@@ -807,6 +906,15 @@ static void touch_cb(lv_event_t *e)
         lv_obj_get_coords(E.canvas, &a);
         int x = p.x - a.x1;
         int y = p.y - a.y1;
+        if (E.ime == IME_CONV && E.cand_shown && candidate_count) {
+            for (int i = 0; i < candidate_count + 2; i++) {
+                lv_area_t r = candidate_rect[i];
+                if (p.x >= r.x1 && p.x <= r.x2 && p.y >= r.y1 && p.y <= r.y2) {
+                    editor_key(i < candidate_count ? '1' + i : i == candidate_count ? KEYS_PGUP : KEYS_PGDN);
+                    return;
+                }
+            }
+        }
         if (E.mode == MODE_OPEN) {
             int row = (y - 64) / ROW_H;
             if (y >= 64 && row + files_top() < E.file_count)
@@ -814,6 +922,20 @@ static void touch_cb(lv_event_t *e)
         } else if (E.mode == MODE_EDIT && E.line_count > 0) {
             int doc_y = y - PAD_Y + E.scroll_y;
             int line = layout_line_at_y(doc_y < 0 ? 0 : doc_y);
+            const vline_t *v = &E.lines[line];
+            if (E.preview && v->first && v->kind == MD_BULLET && doc_y >= v->y && doc_y < v->y + v->h) {
+                size_t task = md_task(E.disp + v->start, v->end - v->start);
+                int mx = layout_x_of(line, v->start + v->marker_len - 2);
+                if (task && x >= mx - 14 && x < mx + 36) {
+                    editor_toggle_task(v->start + task);
+                    return;
+                }
+            }
+            if (E.preview) {
+                editor_tap_text(v->start, false);
+                layout_show_cursor();
+                return;
+            }
             size_t pos = layout_pos_at(line, x);
             bool at_wrap = pos == E.lines[line].end && line + 1 < E.line_count && !E.lines[line + 1].first;
             editor_tap_text(layout_disp_to_doc(pos), at_wrap);

@@ -86,6 +86,19 @@ static md_kind_t kind_of(const char *line)
 
 static void test_markdown(void)
 {
+    CHECK(md_task("- [ ] item", 10) == 3);
+    CHECK(md_task("  * [X] a", 9) == 5);
+    CHECK(md_task("- [x](url)", 10) == 0);
+    CHECK(md_task("- [", 3) == 0);
+    md_cell_t cells[MD_COLS];
+    const char *row = "| 日本語 |  | 123 |";
+    CHECK(md_cells(row, strlen(row), cells, false) == 3);
+    CHECK(cells[0].end - cells[0].start == strlen("日本語"));
+    CHECK(cells[1].end == cells[1].start);
+    CHECK(md_cells("|:---|---:|", 11, cells, true) == 2);
+    CHECK(md_cells("|--|---|", 8, cells, true) == 0);
+    CHECK(md_cells("|a|b", 4, cells, false) == 0);
+    CHECK(md_cells("||||||||||", 10, cells, false) == 0);
     CHECK(kind_of("# Title") == MD_H1);
     CHECK(kind_of("## Sub") == MD_H2);
     CHECK(kind_of("#### deep") == MD_H3);

@@ -153,3 +153,43 @@ void md_inline(const char *s, size_t len, size_t from, uint8_t *style)
         i++;
     }
 }
+
+size_t md_task(const char *s, size_t n)
+{
+    md_line_t m = md_classify(s, n, false);
+    size_t i = (size_t)m.marker_len;
+    if (m.kind != MD_BULLET || n < i + 3 || s[i] != '[' || s[i + 2] != ']' ||
+        (n > i + 3 && s[i + 3] != ' '))
+        return 0;
+    return s[i + 1] == ' ' || s[i + 1] == 'x' || s[i + 1] == 'X' ? i + 1 : 0;
+}
+
+/* 両端に | のある行だけを扱う。エスケープやコードを含む行は原文で表示する。 */
+int md_cells(const char *s, size_t n, md_cell_t cells[MD_COLS], bool separator)
+{
+    while (n && s[n - 1] == ' ')
+        n--;
+    if (n < 3 || s[0] != '|' || s[n - 1] != '|' || memchr(s, '\\', n) || memchr(s, '`', n))
+        return 0;
+    int count = 0;
+    for (size_t start = 1, i = 1; i < n; i++) {
+        if (s[i] != '|')
+            continue;
+        if (count == MD_COLS)
+            return 0;
+        size_t a = start, b = i;
+        while (a < b && s[a] == ' ') a++;
+        while (b > a && s[b - 1] == ' ') b--;
+        if (separator) {
+            if (a < b && s[a] == ':') a++;
+            if (b > a && s[b - 1] == ':') b--;
+            if (b - a < 3)
+                return 0;
+            for (size_t j = a; j < b; j++)
+                if (s[j] != '-') return 0;
+        }
+        cells[count++] = (md_cell_t){a, b};
+        start = i + 1;
+    }
+    return count;
+}

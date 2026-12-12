@@ -35,6 +35,7 @@ static lv_obj_t *lbl_info;
 static lv_obj_t *lbl_ime;
 static lv_obj_t *lbl_dict;
 static lv_obj_t *lbl_msg;
+static lv_obj_t *tools[4];
 
 static void refresh(bool show_cursor);
 static void do_action(pending_t act);
@@ -304,11 +305,11 @@ static bool ime_key(uint32_t k, bool ctrl, bool shift)
                 kkc_resize(&E.kkc, k == KEYS_RIGHT ? 1 : -1);
             else
                 kkc_focus(&E.kkc, k == KEYS_RIGHT ? 1 : -1);
-            E.cand_shown = false;
+            E.cand_shown = true;
             return true;
         case KEYS_TAB:
             kkc_focus(&E.kkc, shift ? -1 : 1);
-            E.cand_shown = false;
+            E.cand_shown = true;
             return true;
         case KEYS_ENTER:
             ime_commit();
@@ -327,7 +328,7 @@ static bool ime_key(uint32_t k, bool ctrl, bool shift)
             int index = seg->sel / 9 * 9 + (int)(k - '1');
             if (index < seg->count) {
                 kkc_pick(&E.kkc, index);
-                E.cand_shown = false;
+                E.cand_shown = true;
                 if (E.kkc.focus + 1 < E.kkc.nseg)
                     kkc_focus(&E.kkc, 1);
                 else
@@ -370,7 +371,7 @@ static bool ime_key(uint32_t k, bool ctrl, bool shift)
             pre_append(tail);
             if (kkc_convert(&E.kkc, E.pre))
                 E.ime = IME_CONV;
-            E.cand_shown = false;
+            E.cand_shown = E.ime == IME_CONV;
             break;
         }
         case KEYS_ENTER:
@@ -717,25 +718,29 @@ static void enter_key(void)
     size_t ls = text_line_start(&E.doc, E.cursor);
     size_t le = text_line_end(&E.doc, E.cursor);
     md_line_t ml = md_classify(E.doc.data + ls, le - ls, false);
+    int current = layout_line_of(E.cursor, E.bias_left);
+    size_t task = E.line_count && E.lines[current].kind == MD_BULLET ? md_task(E.doc.data + ls, le - ls) : 0;
     bool list = ml.kind == MD_BULLET || ml.kind == MD_NUMBER || ml.kind == MD_QUOTE;
     text_break_undo(&E.doc);
-    if (!list || has_selection() || E.cursor < ls + (size_t)ml.marker_len) {
+    if (!list || has_selection() || E.cursor < ls + (size_t)ml.marker_len || (task && E.cursor < ls + task + 2)) {
         insert_text("\n", 1);
-    } else if (le - ls == (size_t)ml.marker_len) {
+    } else if (le - ls == (size_t)ml.marker_len || (task && le - ls <= task + 3)) {
         E.anchor = ls;
         E.cursor = le;
         insert_text("", 0);
     } else {
         char next[64];
         int n;
-        if (ml.kind == MD_NUMBER) {
+        if (task) {
+            n = snprintf(next, sizeof next, "\n%.*s[ ] ", ml.marker_len > 40 ? 40 : ml.marker_len, E.doc.data + ls);
+        } else if (ml.kind == MD_NUMBER) {
             const char *num = E.doc.data + ls + ml.indent;
             char delim = E.doc.data[ls + (size_t)ml.marker_len - 2];
             n = snprintf(next, sizeof next, "\n%.*s%d%c ", ml.indent, E.doc.data + ls, atoi(num) + 1, delim);
         } else {
             n = snprintf(next, sizeof next, "\n%.*s", ml.marker_len > 40 ? 40 : ml.marker_len, E.doc.data + ls);
         }
-        insert_text(next, (size_t)n);
+        if (n > 0 && (size_t)n < sizeof next) insert_text(next, (size_t)n);
     }
     text_break_undo(&E.doc);
 }
@@ -761,6 +766,30 @@ static void tab_key(bool shift)
     } else {
         insert_text("  ", 2);
     }
+    text_break_undo(&E.doc);
+    E.want_x = -1;
+}
+
+/* かなモードでもチェックリストを作れるよう、行頭の記号をまとめて入れる。 */
+static void task_key(void)
+{
+    size_t ls = text_line_start(&E.doc, E.cursor);
+    size_t le = text_line_end(&E.doc, E.cursor);
+    md_line_t ml = md_classify(E.doc.data + ls, le - ls, false);
+    size_t task = md_task(E.doc.data + ls, le - ls);
+    if (task) {
+        editor_toggle_task(ls + task);
+        return;
+    }
+    bool bullet = ml.kind == MD_BULLET;
+    size_t pos = ls + (size_t)(bullet ? ml.marker_len : ml.indent);
+    const char *prefix = bullet ? "[ ] " : "- [ ] ";
+    size_t n = strlen(prefix);
+    if (E.doc.len + n > DOC_MAX_BYTES) return;
+    size_t cursor = (E.cursor < pos ? pos : E.cursor) + n;
+    text_break_undo(&E.doc);
+    if (text_replace(&E.doc, pos, 0, prefix, n, E.cursor, cursor))
+        E.cursor = E.anchor = cursor;
     text_break_undo(&E.doc);
     E.want_x = -1;
 }
@@ -812,6 +841,7 @@ static void edit_key(uint32_t k, bool ctrl, bool shift)
                 E.cursor = E.anchor = pos;
             E.want_x = -1;
             break;
+        case 't': task_key(); break;
         case 'b': wrap_selection("**"); break;
         case 'i': wrap_selection("*"); break;
         case KEYS_HOME: set_cursor(0, shift); E.want_x = -1; break;
@@ -973,6 +1003,26 @@ static void handle_key(uint32_t key)
         open_key(k);
         return;
     }
+    if (E.mode == MODE_EDIT && ctrl && k == 'p') {
+        ime_commit();
+        E.preview = !E.preview;
+        return;
+    }
+    if (E.preview && ctrl && k > 0 && k < 128 && strchr("sonqfj ", (int)k)) {
+        E.preview = false;
+        layout_update("", 0, 0, 0);
+    }
+    if (E.preview) {
+        if (k == KEYS_ESC || k == KEYS_ENTER)
+            E.preview = false;
+        else if (k == KEYS_UP || k == KEYS_DOWN)
+            layout_scroll_by((k == KEYS_UP ? -1 : 1) * E.line_h[F_BODY]);
+        else if (k == KEYS_PGUP || k == KEYS_PGDN || k == ' ')
+            layout_scroll_by((k == KEYS_PGUP ? -1 : 1) * (layout_view_h() - E.line_h[F_BODY]));
+        else if (k == KEYS_HOME || k == KEYS_END)
+            layout_scroll_by(k == KEYS_HOME ? -E.scroll_y : E.content_h - E.scroll_y);
+        return;
+    }
     if (ime_key(k, ctrl, shift))
         return;
     if (E.mode == MODE_PROMPT)
@@ -1022,7 +1072,22 @@ static void update_side(void)
         lv_label_set_text(lbl_ime, E.ime_on ? "KANA" : "ABC");
     lv_obj_set_style_bg_color(lv_obj_get_parent(lbl_ime), E.ime_on ? COLOR_ACCENT : COLOR_BUTTON, 0);
 
-    lv_label_set_text(lbl_msg, E.message);
+    const char *normal[] = { E.preview ? "Edit" : "Preview", "Find", "Undo", "Redo" };
+    const char *convert[] = { "< Prev", "Next >", "Shorter", "Longer" };
+    for (int i = 0; i < 4; i++) {
+        bool conv = E.ime == IME_CONV;
+        lv_label_set_text(tools[i], conv ? convert[i] : normal[i]);
+        lv_obj_t *btn = lv_obj_get_parent(tools[i]);
+        bool active = conv || (E.mode == MODE_EDIT && (!E.preview || !i));
+        if (active) lv_obj_remove_state(btn, LV_STATE_DISABLED);
+        else lv_obj_add_state(btn, LV_STATE_DISABLED);
+        lv_obj_set_style_opa(btn, active ? LV_OPA_COVER : LV_OPA_40, 0);
+    }
+    if (E.ime == IME_CONV) {
+        snprintf(buf, sizeof buf, "Segment %d / %d", E.kkc.focus + 1, E.kkc.nseg);
+        lv_label_set_text(lbl_msg, buf);
+    } else
+        lv_label_set_text(lbl_msg, E.preview ? "Preview   /   Esc to edit" : E.message);
     lv_obj_set_style_text_color(lbl_msg, E.message_error ? COLOR_ERROR : COLOR_ACCENT, 0);
 }
 
@@ -1055,6 +1120,12 @@ static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
 static void button_cb(lv_event_t *e)
 {
     uint32_t key = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    if (E.ime == IME_CONV) {
+        const uint32_t actions[] = {KEYS_LEFT, KEYS_RIGHT, KEYS_SHIFT | KEYS_LEFT, KEYS_SHIFT | KEYS_RIGHT};
+        for (int i = 0; i < 4; i++)
+            if (lv_event_get_target(e) == lv_obj_get_parent(tools[i]))
+                key = actions[i];
+    }
     editor_key(key);
 }
 
@@ -1105,14 +1176,12 @@ static void create_side(lv_obj_t *parent)
 
     lbl_msg = make_label(side, E.font[F_UI], COLOR_ACCENT, "", x, 314, w);
     lv_label_set_long_mode(lbl_msg, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_height(lbl_msg, 52);
+    lv_obj_set_height(lbl_msg, 44);
 
-    make_label(side, &lv_font_montserrat_14, COLOR_DIM,
-               "Space convert    Enter commit\n"
-               "Ctrl+S save    Ctrl+O open\n"
-               "Ctrl+F find    Ctrl+Z / Y undo\n"
-               "Ctrl+B bold    Esc quit",
-               x, 370, w);
+    const char keys[] = "pfzy";
+    for (int i = 0; i < 4; i++)
+        tools[i] = make_button(side, "", &lv_font_montserrat_20, x + (i % 2) * (bw + 10),
+                               356 + (i / 2) * 47, bw, 42, KEYS_CTRL | keys[i]);
     lbl_dict = make_label(side, &lv_font_montserrat_14, COLOR_DIM, "", x, 452, w);
 }
 
@@ -1125,12 +1194,24 @@ static void on_key(uint32_t key)
 
 void editor_key(uint32_t key)
 {
+    bool was_preview = E.preview;
     handle_key(key);
-    refresh(true);
+    if (!was_preview || !E.preview)
+        refresh(true);
+}
+
+void editor_toggle_task(size_t pos)
+{
+    if (pos >= E.doc.len || E.ime != IME_NONE) return;
+    text_break_undo(&E.doc);
+    text_replace(&E.doc, pos, 1, E.doc.data[pos] == ' ' ? "x" : " ", 1, E.cursor, E.cursor);
+    text_break_undo(&E.doc);
+    refresh(false);
 }
 
 void editor_tap_text(size_t doc_pos, bool bias_left)
 {
+    E.preview = false;
     /* 入力中の文字は確定する。確定で入った分だけ、後ろの位置がずれる */
     size_t old_cursor = E.cursor;
     size_t old_len = E.doc.len;

@@ -51,7 +51,7 @@ typedef struct {
     uint32_t start;
     uint32_t end;           /* 改行は含まない */
     int32_t y;              /* 文書の頭からの位置 */
-    uint16_t h;
+    int32_t h;
     int16_t x;              /* 行の頭の字の位置（折り返した行は、記号の幅だけ下げる） */
     uint8_t kind;           /* md_kind_t */
     uint8_t font;
@@ -71,12 +71,13 @@ typedef struct {
 
     /* 日本語の入力 */
     bool ime_on;
+    bool preview;
     ime_state_t ime;
     romaji_t roma;
     char pre[KKC_READING_MAX];
     kkc_t kkc;
     dict_t *dict;
-    bool cand_shown;        /* 候補の一覧を出している（2 回目の Space から） */
+    bool cand_shown;        /* 候補の一覧を出している（変換開始時から） */
 
     /* 画面の状態 */
     editor_mode_t mode;
@@ -136,6 +137,7 @@ int layout_text_width(int font, const char *s, size_t len);
 
 /* editor.c（layout.c のタッチの処理から呼ぶ） */
 void editor_tap_text(size_t doc_pos, bool bias_left);
+void editor_toggle_task(size_t pos);
 void editor_tap_file(int index);
 
 #endif /* SKJAR_WRITE_EDITOR_PRIV_H */

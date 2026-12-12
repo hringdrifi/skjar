@@ -25,6 +25,7 @@ typedef enum {
     MD_RULE,
     MD_FENCE,       /* ``` の行 */
     MD_CODE,        /* ``` の間の行 */
+    MD_TABLE_HEAD, MD_TABLE_ROW,
 } md_kind_t;
 
 typedef struct {
@@ -46,5 +47,11 @@ md_line_t md_classify(const char *line, size_t len, bool in_code);
 
 /* s の from バイト目から後ろの飾りを style（len バイト）に入れる。from より前は 0 にする */
 void md_inline(const char *s, size_t len, size_t from, uint8_t *style);
+
+#define MD_COLS 8
+typedef struct { size_t start, end; } md_cell_t;
+int md_cells(const char *s, size_t n, md_cell_t cells[MD_COLS], bool separator);
+/* チェック欄の空白か x の位置。該当しなければ 0 */
+size_t md_task(const char *s, size_t n);
 
 #endif /* SKJAR_WRITE_MARKDOWN_H */
