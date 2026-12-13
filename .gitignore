@@ -67,3 +67,4 @@ software/apps/doom/build/
 *.skm
 movie.wav
 *.mp4
+!/docs/videos/skjar-demo.mp4
