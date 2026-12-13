@@ -10,6 +10,10 @@
  * キー：keys_source.c の編集用（Ctrl、Shift、Home など）で読み、vt_encode_key でシェルに送る。
  *   Shift + PageUp / PageDown：遡って見る（指で上下になぞっても同じ）。何か打てば、いちばん下に戻る
  *   Ctrl + Shift + Q：シェルを終わらせて、アプリを終える（シェルで exit しても終わる）
+ *
+ * SSH（opt.pick）：初めに接続先を選ぶ画面を出す（hosts.h の一覧、新しい所を打つ欄、Local shell）。選ぶと
+ * 「ssh 接続先」を疑似端末で動かす。パスワードや鍵の合言葉は ssh が端末に聞くので、そのまま打つ。接続が
+ * 終わると、残った画面（エラーなど）を見せてから、キーを押せば選ぶ画面に戻る。
  */
 #include "term_view.h"
 
@@ -22,6 +26,7 @@
 #include "pty.h"
 #include "skin.h"
 #include "fonts.h"
+#include "hosts.h"
 #include "vt.h"
 
 #define SCREEN_W 1920
@@ -43,6 +48,23 @@ static bool last_cvis;
 static bool started, ended;
 static int drag_start_y, drag_start_off;
 static bool dragging;
+static int drag_start_x;
+
+/* SSH の接続先を選ぶ画面 */
+enum { ITEM_NEW, ITEM_HOST, ITEM_LOCAL };
+typedef struct {
+    int kind;
+    int host;                       /* ITEM_HOST のとき、hosts_get の番号 */
+    char text[HOSTS_LEN];
+} item_t;
+static bool picking;
+static char input[HOSTS_LEN];       /* 打っている接続先（打つと一覧も絞る） */
+static item_t items[HOSTS_MAX + 2];
+static int item_n, sel, list_scroll;
+static const char *picker_error;
+static char session_dest[HOSTS_LEN];    /* 繋いでいる所（空ならこの機械のシェル） */
+#define LIST_ROW0 6                 /* 一覧の初めの行（1 から数える） */
+#define LIST_COL 4
 
 static uint32_t color_fg, color_bg, color_cursor;
 
@@ -432,7 +454,13 @@ static void invalidate_rows(int r0, int r1)
 static void update_badge(void)
 {
     if (ended) {
-        lv_label_set_text(badge, started ? "Shell ended - press any key" : "Cannot start the shell - press any key");
+        if (!started)
+            lv_label_set_text(badge, session_dest[0] ? "Cannot start ssh - press any key"
+                                                     : "Cannot start the shell - press any key");
+        else if (session_dest[0])
+            lv_label_set_text_fmt(badge, "Connection to %s closed - press any key", session_dest);
+        else
+            lv_label_set_text(badge, "Shell ended - press any key");
         lv_obj_set_hidden(badge, false);
     } else if (view_off > 0) {
         lv_label_set_text_fmt(badge, "Scrollback  -%d / %d    Shift+PgDn", view_off, vt_scrollback_count(vt));
@@ -499,28 +527,254 @@ static void refresh(void)
 
 static void send_to_shell(const char *s, size_t n)
 {
-    if (n && !opt.demo)
+    if (n && !opt.demo && started && !ended)
         pty_write(s, n);
+}
+
+/* ---- SSH の接続先を選ぶ ---- */
+
+static bool contains(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    for (; *hay; hay++) {
+        size_t i = 0;
+        while (i < n && hay[i] && (hay[i] | 0x20) == (needle[i] | 0x20))
+            i++;
+        if (i == n)
+            return true;
+    }
+    return n == 0;
+}
+
+static void add_item(int kind, int host, const char *text)
+{
+    item_t *it = &items[item_n++];
+    it->kind = kind;
+    it->host = host;
+    snprintf(it->text, sizeof it->text, "%s", text);
+}
+
+static void build_items(void)
+{
+    item_n = 0;
+    bool exact = false;
+    for (int i = 0; i < hosts_count(); i++)
+        if (strcmp(hosts_get(i), input) == 0)
+            exact = true;
+    if (input[0] && !exact)
+        add_item(ITEM_NEW, -1, input);
+    for (int i = 0; i < hosts_count() && item_n < HOSTS_MAX + 1; i++)
+        if (contains(hosts_get(i), input))
+            add_item(ITEM_HOST, i, hosts_get(i));
+    if (contains("Local shell", input))
+        add_item(ITEM_LOCAL, -1, "Local shell");
+    if (sel >= item_n)
+        sel = item_n - 1;
+    if (sel < 0)
+        sel = 0;
+}
+
+static int list_rows(void)
+{
+    int n = rows - LIST_ROW0 - 2;
+    return n < 1 ? 1 : n;
+}
+
+static void draw_picker(void)
+{
+    build_items();
+    int lr = list_rows();
+    if (sel < list_scroll)
+        list_scroll = sel;
+    if (sel >= list_scroll + lr)
+        list_scroll = sel - lr + 1;
+    if (list_scroll > item_n - lr)
+        list_scroll = item_n - lr;
+    if (list_scroll < 0)
+        list_scroll = 0;
+
+    static char buf[32768];
+    size_t n = 0;
+#define PUT(...) do { int w_ = snprintf(buf + n, sizeof buf - n, __VA_ARGS__); \
+                      if (w_ > 0) n = n + (size_t)w_ < sizeof buf ? n + (size_t)w_ : sizeof buf - 1; } while (0)
+    int ar = (color_cursor >> 16) & 0xff, ag = (color_cursor >> 8) & 0xff, ab = color_cursor & 0xff;
+    PUT("\x1b[?25l\x1b[0m\x1b[H\x1b[2J");
+    PUT("\x1b[2;%dH\x1b[1;38;2;%d;%d;%dmSSH\x1b[0m\x1b[2m   Choose a host, or type user@host\x1b[0m",
+        LIST_COL, ar, ag, ab);
+    PUT("\x1b[4;%dH\x1b[2mConnect to\x1b[0m  %s", LIST_COL, input);
+    int input_col = LIST_COL + 12 + (int)strlen(input);
+    if (picker_error)
+        PUT("\x1b[4;%dH\x1b[38;2;%d;%d;%dm%s\x1b[0m", input_col + 4, ar, ag, ab, picker_error);
+    for (int r = 0; r < lr && list_scroll + r < item_n; r++) {
+        const item_t *it = &items[list_scroll + r];
+        bool on = list_scroll + r == sel;
+        PUT("\x1b[%d;%dH%s  ", LIST_ROW0 + r, LIST_COL - 2, on ? "\x1b[7m" : "");
+        int w;
+        if (it->kind == ITEM_NEW) {
+            w = (int)strlen(it->text) + 11;
+            PUT("%s\x1b[2m   new host\x1b[22m", it->text);
+        } else if (it->kind == ITEM_LOCAL) {
+            w = 27;
+            PUT("Local shell\x1b[2m   this computer\x1b[22m");
+        } else if (hosts_is_recent(it->host)) {
+            w = (int)strlen(it->text) + 9;
+            PUT("%s\x1b[2m   recent\x1b[22m", it->text);
+        } else {
+            w = (int)strlen(it->text);
+            PUT("%s", it->text);
+        }
+        for (; w < 60; w++)
+            PUT(" ");
+        PUT("\x1b[0m");
+    }
+    if (list_scroll > 0)
+        PUT("\x1b[%d;%dH\x1b[2m...\x1b[0m", LIST_ROW0 - 1, LIST_COL);
+    if (list_scroll + lr < item_n)
+        PUT("\x1b[%d;%dH\x1b[2m...\x1b[0m", LIST_ROW0 + lr, LIST_COL);
+    PUT("\x1b[%d;%dH\x1b[2mEnter connect    Up/Down choose    Tab copy to the field    "
+        "Del forget a recent host    Esc quit\x1b[0m", rows, LIST_COL);
+    PUT("\x1b[4;%dH\x1b[?25h", input_col);
+#undef PUT
+    vt_write(vt, buf, n);
+    refresh();
+}
+
+static void show_picker(void)
+{
+    picking = true;
+    input[0] = '\0';
+    sel = 0;
+    list_scroll = 0;
+    picker_error = NULL;
+    session_dest[0] = '\0';
+    vt_write(vt, "\x1b" "c", 2);   /* 前の接続が残した設定（全画面、キーの形など）を戻す */
+    set_view(0);
+    update_badge();
+    draw_picker();
+}
+
+/* dest：繋ぐ所。NULL ならこの機械のシェル */
+static void start_session(const char *dest)
+{
+    char cmd[HOSTS_LEN + 300];
+    snprintf(session_dest, sizeof session_dest, "%s", dest ? dest : "");
+    picking = false;
+    vt_write(vt, "\x1b" "c", 2);
+    set_view(0);
+    if (session_dest[0]) {
+        snprintf(cmd, sizeof cmd, "%s %s", opt.ssh && *opt.ssh ? opt.ssh : "ssh", session_dest);
+        hosts_used(session_dest);
+        char line[HOSTS_LEN + 64];
+        int n = snprintf(line, sizeof line, "\x1b[2mssh %s\x1b[0m\r\n", session_dest);
+        vt_write(vt, line, (size_t)n);
+        fprintf(stderr, "term: ssh %s\n", session_dest);
+    }
+    started = pty_start(session_dest[0] ? cmd : opt.shell, cols, rows);
+    ended = !started;
+    update_badge();
+    refresh();
+}
+
+static void activate(int i)
+{
+    if (i < 0 || i >= item_n)
+        return;
+    const item_t *it = &items[i];
+    if (it->kind == ITEM_LOCAL) {
+        start_session(NULL);
+    } else if (!hosts_valid(it->text)) {
+        picker_error = "Not a host name (no spaces, not starting with -)";
+        draw_picker();
+    } else {
+        char dest[HOSTS_LEN];
+        snprintf(dest, sizeof dest, "%s", it->text);
+        start_session(dest);
+    }
+}
+
+static void picker_key(uint32_t key, bool shift, bool ctrl)
+{
+    (void)shift;
+    size_t len = strlen(input);
+    picker_error = NULL;
+    switch (key) {
+    case KEYS_UP:    sel--; break;
+    case KEYS_DOWN:  sel++; break;
+    case KEYS_PGUP:  sel -= list_rows(); break;
+    case KEYS_PGDN:  sel += list_rows(); break;
+    case KEYS_HOME:  sel = 0; break;
+    case KEYS_END:   sel = item_n - 1; break;
+    case KEYS_ENTER:
+        activate(sel);
+        return;
+    case KEYS_BACKSPACE:
+        if (len)
+            input[len - 1] = '\0';
+        sel = 0;
+        break;
+    case KEYS_ESC:
+        if (len) {
+            input[0] = '\0';
+            sel = 0;
+            break;
+        }
+        if (opt.quit)
+            opt.quit();
+        return;
+    case KEYS_TAB:
+        if (sel < item_n && items[sel].kind == ITEM_HOST) {
+            snprintf(input, sizeof input, "%s", items[sel].text);
+            sel = 0;
+        }
+        break;
+    case KEYS_DELETE:
+        if (sel < item_n && items[sel].kind == ITEM_HOST && hosts_is_recent(items[sel].host)) {
+            char dest[HOSTS_LEN];
+            snprintf(dest, sizeof dest, "%s", items[sel].text);
+            hosts_forget(dest);
+        }
+        break;
+    default:
+        if (ctrl || key < 0x21 || key > 0x7E || len + 1 >= sizeof input)
+            return;
+        input[len] = (char)key;
+        input[len + 1] = '\0';
+        sel = 0;
+        break;
+    }
+    if (sel < 0)
+        sel = 0;
+    draw_picker();
 }
 
 static void on_key(uint32_t k)
 {
-    if (ended) {
+    uint32_t key = KEYS_KEY(k);
+    bool shift = (k & KEYS_SHIFT) != 0, ctrl = (k & KEYS_CTRL) != 0;
+    if (ctrl && shift && key == 'q') {
         if (opt.quit)
             opt.quit();
         return;
     }
-    uint32_t key = KEYS_KEY(k);
-    bool shift = (k & KEYS_SHIFT) != 0, ctrl = (k & KEYS_CTRL) != 0;
+    if (ended) {
+        if (opt.pick) {
+            /* 接続が終わった：選ぶ画面に戻る */
+            pty_stop();
+            started = ended = false;
+            show_picker();
+        } else if (opt.quit) {
+            opt.quit();
+        }
+        return;
+    }
+    if (picking) {
+        picker_key(key, shift, ctrl);
+        return;
+    }
 
     /* アプリの中で使うキー */
     if (shift && !ctrl && (key == KEYS_PGUP || key == KEYS_PGDN)) {
         set_view(view_off + (key == KEYS_PGUP ? 1 : -1) * (rows - 1));
-        return;
-    }
-    if (ctrl && shift && key == 'q') {
-        if (opt.quit)
-            opt.quit();
         return;
     }
 
@@ -567,8 +821,21 @@ static void touch_cb(lv_event_t *e)
     lv_indev_get_point(indev, &p);
     if (code == LV_EVENT_PRESSED) {
         dragging = true;
+        drag_start_x = p.x;
         drag_start_y = p.y;
         drag_start_off = view_off;
+    } else if (picking) {
+        /* 選ぶ画面：行に触れて離すと、そこに繋ぐ */
+        if (code == LV_EVENT_RELEASED && dragging && abs(p.y - drag_start_y) < cell_h && abs(p.x - drag_start_x) < 40) {
+            int i = list_scroll + (p.y - grid_y) / cell_h + 1 - LIST_ROW0;
+            if ((p.y - grid_y) / cell_h + 1 >= LIST_ROW0 && i >= 0 && i < item_n && i - list_scroll < list_rows()) {
+                sel = i;
+                draw_picker();
+                activate(i);
+            }
+        }
+        if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST)
+            dragging = false;
     } else if (code == LV_EVENT_PRESSING && dragging) {
         /* 指を下へ動かすと、上の（古い）行が出てくる */
         set_view(drag_start_off + (p.y - drag_start_y) / cell_h);
@@ -645,7 +912,14 @@ void term_view_create(lv_obj_t *screen, const term_options_t *o)
     keys_source_set_editor(true);
     keys_source_enable(true);
 
-    if (!opt.demo) {
+    if (opt.demo) {
+        /* 確認用：何も動かさない */
+    } else if (opt.pick) {
+        if (opt.connect && *opt.connect)
+            start_session(opt.connect);
+        else
+            show_picker();
+    } else {
         started = pty_start(opt.shell, cols, rows);
         if (!started) {
             ended = true;
@@ -662,6 +936,14 @@ void term_view_feed(const char *data, size_t len)
 
 void term_view_type(const char *data, size_t len)
 {
+    /* 選ぶ画面では、キーを打ったことにする（Enter で繋いだら、残りはシェルへ） */
+    while (len && picking) {
+        unsigned char c = (unsigned char)*data++;
+        len--;
+        uint32_t key = c == '\r' ? KEYS_ENTER : c == 0x1b ? KEYS_ESC : c == '\t' ? KEYS_TAB
+                     : c == 0x7f || c == 8 ? KEYS_BACKSPACE : c;
+        picker_key(key, false, false);
+    }
     send_to_shell(data, len);
 }
 
@@ -681,10 +963,14 @@ void term_view_poll(void)
             total += n;
         }
         if (n == 0 && pty_exited()) {
-            /* シェルが終わった（exit）：アプリも終える */
             ended = true;
-            if (opt.quit)
+            if (opt.pick) {
+                /* 接続が終わった：画面を残して、キーを待つ（ssh のエラーも読めるように） */
+                update_badge();
+            } else if (opt.quit) {
+                /* シェルが終わった（exit）：アプリも終える */
                 opt.quit();
+            }
         }
     }
     refresh();

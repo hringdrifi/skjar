@@ -10,6 +10,9 @@
 
 typedef struct {
     const char *shell;      /* 動かすコマンド。NULL ならユーザーのシェル */
+    bool pick;              /* SSH の接続先を選ぶ画面から始める（hosts.h の一覧）。false なら shell をすぐ動かす */
+    const char *ssh;        /* ssh のコマンド（NULL なら "ssh"） */
+    const char *connect;    /* pick のとき、初めに繋ぐ所（--ssh）。NULL なら選ぶ画面を出す */
     const char *font;       /* 字のフォント（TTF）。NULL なら決まった場所を探す */
     int font_px;            /* 字の大きさ（行の高さの目安） */
     int scrollback;         /* 遡って見られる行の数 */
