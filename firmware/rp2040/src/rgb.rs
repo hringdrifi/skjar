@@ -10,6 +10,7 @@
 //! - 明るさの上限：全点灯で約 1.5 A になるので、1 色あたりの上限を電流宣言ごとに決める（power.rs の
 //!   [`crate::power::rgb_max`]。docs/design-decisions.md の 2.4。値は仮で、実測後に決める）
 
+use embassy_futures::select::{Either3, select3};
 use embassy_rp::gpio::Output;
 use embassy_rp::peripherals::PIO0;
 use embassy_rp::pio_programs::ws2812::{Grb, PioWs2812};
@@ -18,7 +19,7 @@ use core::cell::RefCell;
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
-use embassy_time::{Duration, Timer, with_timeout};
+use embassy_time::{Duration, Instant, Timer};
 use log::info;
 use smart_leds::RGB8;
 
@@ -43,6 +44,12 @@ type Frame = [[u8; 3]; LEDS];
 static CURRENT: Mutex<CriticalSectionRawMutex, RefCell<Frame>> = Mutex::new(RefCell::new([[0; 3]; LEDS]));
 /// 光らせるコマ（届くたびに知らせる）
 static FRAME: Signal<CriticalSectionRawMutex, Frame> = Signal::new();
+static LIMIT_REDUCED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+
+/// 給電能力が下がったら、次のコマを待たずに点灯中の表示を暗くする
+pub fn limit_reduced() {
+    LIMIT_REDUCED.signal(());
+}
 
 /// 1 コマを白で光らせる（`LEDF`。cm0_link から呼ぶ）
 pub fn show_frame(levels: [u8; LEDS]) {
@@ -78,35 +85,37 @@ fn level_to_pwm(level: u8, max: u8) -> u8 {
 }
 
 pub async fn run(mut leds: PioWs2812<'static, PIO0, 0, LEDS, Grb>, mut power: Output<'static>) -> ! {
-    let mut on = false;
     let off = [RGB8::default(); LEDS];
     loop {
-        match with_timeout(IDLE_OFF, FRAME.wait()).await {
-            Ok(frame) => {
-                if !on {
-                    info!("rgb: on");
-                    power.set_high();
-                    Timer::after(POWER_UP).await;
-                    on = true;
-                }
-                let max = crate::power::rgb_max();
-                let mut colors = [RGB8::default(); LEDS];
-                for (chain, &key) in LED_ORDER.iter().enumerate() {
-                    let [r, g, b] = frame[key as usize];
-                    colors[chain] = RGB8::new(level_to_pwm(r, max), level_to_pwm(g, max), level_to_pwm(b, max));
-                }
-                leds.write(&colors).await;
+        let mut frame = FRAME.wait().await;
+        info!("rgb: on");
+        power.set_high();
+        Timer::after(POWER_UP).await;
+        let mut off_at = Instant::now() + IDLE_OFF;
+        loop {
+            // ここまでの上限変更は直後の読み取りに含まれる
+            LIMIT_REDUCED.reset();
+            let max = crate::power::rgb_max();
+            let mut colors = [RGB8::default(); LEDS];
+            for (chain, &key) in LED_ORDER.iter().enumerate() {
+                let [r, g, b] = frame[key as usize];
+                colors[chain] = RGB8::new(level_to_pwm(r, max), level_to_pwm(g, max), level_to_pwm(b, max));
             }
-            Err(_) => {
-                if on {
-                    leds.write(&off).await;
-                    power.set_low();
-                    on = false;
-                    // 次に一部のキーだけ届いても、前の色が残って光らないように
-                    CURRENT.lock(|c| *c.borrow_mut() = [[0; 3]; LEDS]);
-                    info!("rgb: off");
+            leds.write(&colors).await;
+            match select3(FRAME.wait(), Timer::at(off_at), LIMIT_REDUCED.wait()).await {
+                Either3::First(next) => {
+                    frame = next;
+                    off_at = Instant::now() + IDLE_OFF;
                 }
+                Either3::Second(()) => break,
+                // 上限変更による再送では、自動消灯の期限を延ばさない
+                Either3::Third(()) => {}
             }
         }
+        leds.write(&off).await;
+        power.set_low();
+        // 次に一部のキーだけ届いても、前の色が残って光らないように
+        CURRENT.lock(|c| *c.borrow_mut() = [[0; 3]; LEDS]);
+        info!("rgb: off");
     }
 }

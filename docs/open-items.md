@@ -75,7 +75,7 @@
   - 届いた ED-ANT-C が、試験報告書の Antenna 1（HD0110-WIFI-ANT V2.0、3.5 dBi）と同じものか（現物の印字）。延長ケーブルや変換をはさまずに CM0 の IPEX-1 につなぐ
   - 工事設計書は公開されていないので、3 種のアンテナが正式に工事設計に入っているかは、試験報告書の記載からしか分からない。気になるなら Raspberry Pi か TAC に問い合わせる
 - [ ] rpiboot で、CM0Lite の SD カードを USB ストレージとしてパソコンに見せられるか
-- [ ] 使う microSD カードの選定（A1 / A2、高耐久品）と、起動の確認
+- [ ] 使う microSD カードの選定（A1 / A2、高耐久品）と、起動の確認。RP2040 の電源管理開始から CM0 の初回起動まで 500 ms 以上待つ処理は実装済み。冷間起動と、C206 に電荷が残る短時間の抜き差しの両方で確認する
 - [ ] Port B のホスト（DRP）：CM0 が実行中に USB_OTG だけでホストとデバイスを切り替えられるか。駄目なら `usb-role-switch` か `dr_mode=host` で起動し直す
 - [ ] Port B のホスト：機器を挿したときに TPS2121 が Port A のまま動き続けるか、A を抜いたときにすぱっと切れるか、VBUS_B の電圧（D1 の後で 4.6 V 前後の見込み）
 
@@ -103,7 +103,7 @@
 - [x] RMK のレポートの行き先に、USB と並べて HID over I²C を足す仕組み（RMK の改造か、上流への提案） → RMK は変えず、RMK の USB 用のチャンネルを横取りして、USB と I²C に送り分ける形にした（[firmware/rp2040/README.md](../firmware/rp2040/README.md)、src/reports.rs）
 - [x] Vial を有効にする（RMK の `vial` と `storage`。PC への USB HID を作るときに合わせて。[design-decisions.md](design-decisions.md) の 3 章）。キーマップのフラッシュの領域と、Vial 用の JSON（`VIAL_JSON_PATH`）→ 実装した（2026-11-17、[firmware/rp2040/README.md](../firmware/rp2040/README.md) の「Vial」）。実機では未確認
 - [ ] キーボードモードのトラックパッド：UI の Pad タブ（指の判定、スクロールの帯、L / M / R）、UART の `PTR` / `WHEEL`、RP2040 のマウスのレポート（HID over I²C のレポート ID 3）は試作した。残り：実機のタッチパネルでのマルチタッチの確認と、速さ・加速・スクロールの量の調整、PC への USB HID、オートマウスレイヤーを使うか、トラックパッドを出力先が PC のときだけにするか。→ PC への USB HID（マウス）は実装した（firmware/rp2040/src/usb_hid.rs）
-- [ ] キーの RGB の明るさの上限（電流宣言ごと。全点灯で約 1.5 A）を実測で決める。仮の値は 1 色あたり 3 A で 48、1.5 A で 24、Default で 8（/255）。1.5 A のときのバックライトの上限（`BLMAX`）も仮に 160（firmware/rp2040/src/power.rs）
+- [ ] キーの RGB の明るさの上限（電流宣言ごと。全点灯で約 1.5 A）を実測で決める。給電能力が下がったときの再送は実装済み。次のコマが届かなくても減光し、再送で 300 ms の自動消灯が延びないことを実機で確認する。仮の値は 1 色あたり 3 A で 48、1.5 A で 24、Default で 8（/255）。1.5 A のときのバックライトの上限（`BLMAX`）も仮に 160（firmware/rp2040/src/power.rs）
 - [ ] CC の判定の時間の扱い（[design-decisions.md](design-decisions.md) の 2.3 には電圧の範囲しか決めていない）。数値は USB Type-C の規格のもの。2026-11-17、仮に 15 ms ごとに読み、同じ値が 3 回（約 45 ms）続いたら採るようにした。Port B に Rp が現れてから VBUS が来るまで（100 ms 以上）に間に合う見込み。基板で確かめる
   - **つないだとき：** 相手は Rp を出してから最大 275 ms で VBUS を出す（tVBUSON）。相手が DRP なら、役割が決まるまで Rp が点いたり消えたりする。CC が 100〜200 ms 安定してから判定する（tCCDebounce）。RP2040 には VBUS を直接見る線がない。B は `PWR_ST` で間接的にわかるが、B から給電しているときに A の VBUS があるかは見えない
   - **抜いたとき：** Rp はすぐ消えるが、VBUS はコンデンサのぶん遅れて下がる。CC が 10〜20 ms 消えたら抜けたとみなす（tPDDebounce）

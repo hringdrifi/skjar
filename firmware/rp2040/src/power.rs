@@ -46,6 +46,8 @@ use crate::{cm0_link, hid_i2c};
 const TICK: Duration = Duration::from_millis(15);
 /// 判定を採るまでに、同じ値が続く回数（約 45 ms。抜き差しの瞬間の揺れを無視する）
 const STABLE_TICKS: u8 = 3;
+/// microSD の電源が安定するまで、初回の CM0 起動を待つ（docs/schematic/cm0.md の 5b 節）
+const SD_POWER_WAIT: Duration = Duration::from_millis(500);
 /// CM0 の電源を入れてから RUN_PG が High になるまでの上限
 const START_TIMEOUT: Duration = Duration::from_secs(10);
 /// シャットダウンを頼んでから、`CM0_HALT` を待つ上限
@@ -243,6 +245,7 @@ impl Debounce {
 struct Power {
     board: Board,
     boot_mode: bool,
+    sd_ready_at: Instant,
     cm0: Cm0,
     lcd_on: bool,
     lcd_wanted: bool,
@@ -270,6 +273,10 @@ impl Power {
     }
 
     fn cm0_on(&mut self, now: Instant) {
+        // 給電判定は続け、起動可能になったら step で再判定する
+        if Board::CONTROLS_POWER && now < self.sd_ready_at {
+            return;
+        }
         info!("power: CM0 on");
         self.board.set_cm0(true);
         STATUS.lock(|s| s.borrow_mut().cm0_seen = None);
@@ -362,14 +369,18 @@ impl Power {
         if port == Port::A && !drp && b != Current::None && b < current {
             current = b;
         }
-        let changed = STATUS.lock(|s| {
+        let (changed, reduced) = STATUS.lock(|s| {
             let mut s = s.borrow_mut();
             let changed = s.port != port || s.current != current;
+            let reduced = current < s.current;
             s.port = port;
             s.current = current;
             s.port_a_attached = a != Current::None;
-            changed
+            (changed, reduced)
         });
+        if reduced {
+            crate::rgb::limit_reduced();
+        }
         if changed {
             info!("power: {:?} {}", port, current.name());
             cm0_link::power_changed();
@@ -449,6 +460,7 @@ pub async fn run(board: Board, boot_mode: bool) -> ! {
     let mut p = Power {
         board,
         boot_mode,
+        sd_ready_at: Instant::now() + SD_POWER_WAIT,
         // 外の抵抗で、CM0 は OFF から始まる（試作機の CM0 はいつも動いている）
         cm0: Cm0::Off(OffReason::LowPower),
         lcd_on: false,
