@@ -6,6 +6,7 @@
 //!   B の宣言に合わせて負荷を落とす（2.4 の「今より弱い電源を B につないだとき」）。ただし、CM0 が Port B を
 //!   DRP にしている間（UART の `DRP,1`。USB メモリなどをつなぐため）はしない：機器がつながると TUSB320
 //!   自身が Rp を出すので、充電器と見分けられない。そのときは `PWR_ST` の変化で、後から負荷を落とす。
+//!   CM0 は DRP の間 `DRP,1` を 1 秒ごとに送り直す。[`DRP_TIMEOUT`] 届かなければ DRP でないとみなす。
 //! - **電流宣言ごとの動作（2.4）：** 1.5 A 以上なら CM0 と LCD を入れる。Default なら CM0 を止める。
 //!   バックライトの上限（`BLMAX`）とキーの RGB の上限も、宣言で決める（値は仮。実測後に決める）。
 //! - **電源の順序（2.5）：** 入れるときは CM0 → RUN_PG が High → LCD。切るときは LCD → CM0。
@@ -104,8 +105,13 @@ enum Event {
 
 static EVENTS: Channel<CriticalSectionRawMutex, Event, 8> = Channel::new();
 
-/// CM0 が Port B を DRP（USB ホストにもなる）にしている（UART の `DRP`）
-static PORT_B_DRP: Mutex<CriticalSectionRawMutex, core::cell::Cell<bool>> = Mutex::new(core::cell::Cell::new(false));
+/// CM0 が Port B を DRP（USB ホストにもなる）にしていると最後に聞いた時刻（UART の `DRP,1`）。
+/// CM0 は DRP の間 1 秒ごとに送り直すので、[`DRP_TIMEOUT`] 届かなければ DRP でないとみなす
+/// （CM0 が `DRP,0` を送れずに落ちた・電源が切れたとき、TUSB320 は UFP で始まり直す）
+static PORT_B_DRP: Mutex<CriticalSectionRawMutex, core::cell::Cell<Option<Instant>>> = Mutex::new(core::cell::Cell::new(None));
+
+/// `DRP,1` がこれだけ届かなければ、Port B は DRP でないとみなす（CM0 は 1 秒ごとに送る）
+const DRP_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// cm0_link や rgb.rs が読む、今の状態
 #[derive(Clone, Copy)]
@@ -156,10 +162,18 @@ pub fn lcd_request(on: bool) {
     send(Event::Lcd(on));
 }
 
-/// CM0 が Port B を DRP にした・戻した（UART の `DRP`）
+/// CM0 が Port B を DRP にしている・戻した（UART の `DRP`。DRP の間は 1 秒ごとに `DRP,1` が届く）
 pub fn port_b_drp(on: bool) {
-    info!("power: Port B DRP {}", if on { "on" } else { "off" });
-    PORT_B_DRP.lock(|d| d.set(on));
+    let was = port_b_is_drp();
+    PORT_B_DRP.lock(|d| d.set(if on { Some(Instant::now()) } else { None }));
+    if was != on {
+        info!("power: Port B DRP {}", if on { "on" } else { "off" });
+    }
+}
+
+/// Port B が DRP か（`DRP,1` が [`DRP_TIMEOUT`] 以内に届いている）
+fn port_b_is_drp() -> bool {
+    PORT_B_DRP.lock(|d| d.get()).is_some_and(|t| t.elapsed() < DRP_TIMEOUT)
 }
 
 /// UI がいなくて、カーネルも I²C を読みに来ない（cm0_link の見直しから）
@@ -365,7 +379,7 @@ impl Power {
         }
         // A から給電中に、今より弱い電源が B に挿さった：B に切り替わる前に負荷を落とす
         // （Port B が DRP の間は、つないだ機器と見分けられないのでしない）
-        let drp = PORT_B_DRP.lock(|d| d.get());
+        let drp = port_b_is_drp();
         if port == Port::A && !drp && b != Current::None && b < current {
             current = b;
         }

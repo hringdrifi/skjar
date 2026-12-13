@@ -10,6 +10,7 @@ Raspberry Pi OS Lite をベースにした OS の設定。カーネルとドラ�
 - systemd のユニット（[systemd/skjar-ui@.service](systemd/skjar-ui@.service)：UI の起動。落ちたら 1 秒後に起動し直し、固まったらウォッチドッグ（`WatchdogSec=5`）で起動し直す。60 秒に 5 回落ちたら諦めてコンソールを残す。RP2040 との UART も UI が持つ。入れ方はファイルの先頭）と、コンソールから UI に戻るコマンド（[bin/skjar](bin/skjar)）
   - UI（キーボードモード）と tty1 のコンソール（サイバーデッキモード）を行き来する。UI の System タブの Open console で UI が終わり、systemd が `getty@tty1` を立ち上げる。コンソールで `skjar` と打つと `skjar-ui@manual` が立ち上がり、tty1 を UI に戻す
   - 電源を入れたときは `skjar-ui@boot`：PC がつながっていなければ、UI を出さずにコンソールへ
+  - コンソールの間（サイバーデッキモード）は、Port B を DRP にして USB 機器もつなげるようにする（[systemd/skjar-drp.service](systemd/skjar-drp.service) と [systemd/getty@tty1.service.d/skjar-drp.conf](systemd/getty@tty1.service.d/skjar-drp.conf)。`getty@tty1` に連動する。プログラムは [../system/drp/](../system/drp/)）
   - ニュースの見出しを 15 分ごとに取ってくるタイマー（[systemd/skjar-news.timer](systemd/skjar-news.timer)、[systemd/skjar-news.service](systemd/skjar-news.service)）。UI の Widget strip の News が読む `news.txt` を書く。ジャンルはウィジェットで選び、選んだら [systemd/skjar-news.path](systemd/skjar-news.path) がすぐに取り直す。入れ方は service の先頭
   - 天気を 30 分ごとに取ってくるタイマー（[systemd/skjar-weather.timer](systemd/skjar-weather.timer)、[systemd/skjar-weather.service](systemd/skjar-weather.service)）。Weather が読む `weather.txt` を書く。場所はウィジェットで選び、選んだら [systemd/skjar-weather.path](systemd/skjar-weather.path) がすぐに取り直す。入れ方は service の先頭
 - ルートを読み取り専用にする設定（Overlay File System）と、書き込みが要るデータのパーティション（ケーブルをいきなり抜かれても壊れないようにするため。[design-decisions.md](../../docs/design-decisions.md) の 1.5）

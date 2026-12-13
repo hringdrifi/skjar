@@ -27,7 +27,9 @@ camera_auto_detect=0
 # --- Keyboard: the RP2040 as a HID over I2C keyboard on GPIO23 / 24, interrupt on GPIO25
 dtoverlay=skjar-keyboard
 
-# --- I2C1 (GPIO2 / 3): RTC and the audio codec
+# --- I2C1 (GPIO2 / 3): RTC, the audio codec and the TUSB320 (Port B's CC, 0x47). Nothing binds the
+#     TUSB320 in the device tree: skjar-drp sets its mode from user space (/dev/i2c-1), because the kernel's
+#     extcon-usbc-tusb320 cannot set Try.SNK and resets the chip when it probes
 dtparam=i2c_arm=on
 dtoverlay=i2c-rtc,pcf8563
 
@@ -36,6 +38,14 @@ dtoverlay=i2c-rtc,pcf8563
 dtparam=i2s=on
 dtparam=audio=off
 dtoverlay=skjar-audio
+
+# --- Port B (the CM0's USB): device or host. The dwc2 controller in OTG mode follows the USB_OTG pin,
+#     which Q3 pulls low when the TUSB320 finds a device on Port B (its ID pin; docs/schematic/power.md,
+#     chapter 8). The TUSB320 only does that in DRP mode, which skjar-drp sets in cyberdeck mode
+#     (software/os/systemd/skjar-drp.service).
+# TODO (hardware): check that the CM0 switches roles on USB_OTG while running. If it does not, switch
+# with usb-role-switch, or boot again with dr_mode=host (docs/open-items.md).
+dtoverlay=dwc2,dr_mode=otg
 
 # --- UART to the RP2040 (GPIO14 TX / GPIO15 RX, docs/protocol.md, chapter 1)
 # The PL011 stays with Bluetooth, so this is the mini UART (/dev/serial0 -> ttyS0).
