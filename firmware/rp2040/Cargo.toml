@@ -10,7 +10,9 @@ publish = false
 # host_lock：Vial の一部の操作（マトリクスのテスト）を、決めたキーを押すまで鍵をかける
 rmk = { version = "0.9.0", default-features = false, features = ["rp2040", "log", "vial", "storage", "host_lock"] }
 embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread"] }
-embassy-rp = { version = "0.10", features = ["rp2040", "time-driver", "critical-section-impl"] }
+embassy-rp = { version = "0.10", features = ["rp2040", "time-driver", "critical-section-impl", "unstable-pac"] }
+# unstable-pac：USB のリモートウェイクアップで、SIE_CTRL の RESUME を直に立てる（embassy-rp 0.10 の USB は
+# remote_wakeup に対応していない。src/usb_hid.rs の wake_pc）
 embassy-time = "0.5"
 embassy-sync = "0.8"
 embassy-futures = "0.1"

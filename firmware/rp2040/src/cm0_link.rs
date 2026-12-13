@@ -41,7 +41,7 @@ use rmk::types::action::{Action, KeyAction};
 use rmk::types::keycode::{HidKeyCode, KeyCode};
 
 use crate::keymap::{COL, MATRIX_ROW, MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
-use crate::{hid_i2c, power, reports, rgb};
+use crate::{hid_i2c, power, reports, rgb, usb_hid};
 
 const LINE_MAX: usize = 64;
 /// RP2040 が `ALIVE` を送る間隔
@@ -128,6 +128,15 @@ static SHARED: Mutex<CriticalSectionRawMutex, Shared> = Mutex::new(Shared {
 /// キーとトラックパッドを PC（USB）に出すか（reports.rs）
 pub fn output_to_pc() -> bool {
     SHARED.lock(|s| s.to_pc.get())
+}
+
+/// 物理キーで PC を起こすか：PC が認識したままスリープしていて、PC がつながっていればキーボードモードに
+/// なる（UI が出ている、または CM0 のカーネルが止まっている）とき。コンソールでサイバーデッキモードに
+/// している間（UI がなくカーネルが生きている）は、打つたびに PC が起きないように起こさない
+fn pc_wakeup_wanted() -> bool {
+    let (configured, suspended, ui) =
+        SHARED.lock(|s| (s.usb_configured.get(), s.usb_suspended.get(), s.ui_active.get()));
+    configured && suspended && (ui || !kernel_alive())
 }
 
 /// CM0 のカーネルが生きているか：止まる途中ではなく、最近 I²C を読みに来た
@@ -821,6 +830,10 @@ async fn action_loop() {
         if let KeyboardEventPos::Key(pos) = ev.keyboard_event.pos {
             if pressed && (pos.row as usize) < MATRIX_ROW {
                 rgb::key_pressed(pos.row, pos.col);
+                // PC がスリープしていたら起こす（usb_hid.rs のリモートウェイクアップ）
+                if pc_wakeup_wanted() {
+                    usb_hid::wake_pc();
+                }
             }
         }
         match ev.action {
