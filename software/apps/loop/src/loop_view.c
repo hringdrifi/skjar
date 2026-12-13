@@ -56,6 +56,7 @@
 #define REC_MAX_FRAMES  (ENGINE_RATE * 4)   /* 録るのは 4 秒まで */
 #define FLASH_MS    90
 #define STATUS_MS   3500
+#define STATUS_HINT "Space to play. ? shows the keys"
 #define SAVE_DELAY_MS 2000
 #define SAMPLE_LIST_MAX 500
 
@@ -936,7 +937,10 @@ static void change_sound(int dir)
         loop_view_set_status("Stop recording first");
         return;
     }
-    int sound = (eng->tracks[sel].sound + dir + SOUND_COUNT) % SOUND_COUNT;
+    int pos = 0;
+    while (pos < SOUND_COUNT && engine_sound_order[pos] != eng->tracks[sel].sound)
+        pos++;
+    int sound = engine_sound_order[(pos + dir + SOUND_COUNT) % SOUND_COUNT];
     audio_lock();
     engine_set_sound(eng, sel, sound);
     audio_unlock();
@@ -2412,7 +2416,7 @@ static void build(lv_obj_t *scr)
     button(scr, 1534, 12, 50, 56, &lv_font_montserrat_20, LV_SYMBOL_PLUS, 'F', NULL);
     lv_obj_t *title = label(scr, &lv_font_montserrat_28, C_TEXT, 1592, 15, "SKJAR-LOOP");
     lv_obj_set_style_text_letter_space(title, -1, 0);
-    status_lbl = label(scr, &lv_font_montserrat_12, C_DIM, 1592, 50, "");
+    status_lbl = label(scr, &lv_font_montserrat_12, C_DIM, 1592, 50, STATUS_HINT);
     lv_obj_set_size(status_lbl, 186, 32);
     button(scr, SCREEN_W - 16 - 56 - 64, 12, 56, 56, &lv_font_montserrat_28, "?", KEY_HELP, NULL);
     button(scr, SCREEN_W - 16 - 56, 12, 56, 56, &lv_font_montserrat_28, LV_SYMBOL_CLOSE, KEYS_ESC, NULL);
@@ -2659,7 +2663,6 @@ void loop_view_create(lv_obj_t *screen, engine_t *e, const loop_options_t *o, vo
 
     build(screen);
     show_all();
-    loop_view_set_status("Space to play. ? shows the keys");
 
     keys_source_open(lv_obj_get_display(screen), loop_view_key);
     keys_source_set_extended(true);
@@ -2756,7 +2759,7 @@ void loop_view_step(uint32_t dt_ms)
     if (status_left && !recording) {
         status_left = status_left > dt_ms ? status_left - dt_ms : 0;
         if (!status_left)
-            lv_label_set_text(status_lbl, "");
+            lv_label_set_text(status_lbl, STATUS_HINT);
     }
     if (audio_failed()) {
         static bool told;

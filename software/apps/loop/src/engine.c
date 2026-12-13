@@ -23,6 +23,10 @@
 #define MASTER_GAIN 0.8f
 #define LIM_RELEASE_S 0.08f
 
+const int engine_sound_order[SOUND_COUNT] = {
+    DRUM_KICK, DRUM_SNARE, DRUM_CLAP, DRUM_HAT, BASS, LEAD, SAMPLER, MIDI_OUT,
+};
+
 static const char *const names[SOUND_COUNT] = {
     "KICK", "SNARE", "CLAP", "HAT", "SAMPLE", "BASS", "LEAD", "MIDI OUT",
 };
@@ -228,7 +232,7 @@ void engine_init(engine_t *e)
     e->noise_seed = 0x12345678u;
     for (int t = 0; t < ENGINE_TRACKS; t++) {
         e->tracks[t].volume = 80;
-        engine_set_sound(e, t, t < ENGINE_DRUMS ? t : SAMPLER);
+        engine_set_sound(e, t, engine_sound_order[t]);
     }
 }
 

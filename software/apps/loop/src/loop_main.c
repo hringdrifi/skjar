@@ -412,8 +412,7 @@ static const demo_line_t demo_script[] = {
     { 0,     'c', 0, 0, 0, "play" },
     { 600,   'k', ' ', 0, 0, NULL },            /* 初めのパターン（キック、スネア、クラップ、ハット）を鳴らす */
     { 3600,  'c', 0, 0, 0, "steps" },
-    { 3850,  'k', 'b', 0, 0, NULL },            /* トラック 5 を SAMPLE から BASS に */
-    { 4250,  'k', 'T', 0, 0, NULL },
+    { 3850,  'k', 'b', 0, 0, NULL },            /* トラック 5（BASS） */
     { 4750,  'k', 'q', 0, 0, NULL },            /* 1、4、7、9、11、14 番 */
     { 5090,  'k', 'r', 0, 0, NULL },
     { 5460,  'k', 'u', 0, 0, NULL },
@@ -443,9 +442,7 @@ static const demo_line_t demo_script[] = {
     { 15600, 'k', '/', 0, 0, NULL },
     { 16600, 'k', 'E', 0, 0, NULL },
     { 17000, 'c', 0, 0, 0, "live" },
-    { 17200, 'k', 'm', 0, 0, NULL },            /* トラック 7 を SAMPLE → BASS → LEAD */
-    { 17550, 'k', 'T', 0, 0, NULL },
-    { 17850, 'k', 'T', 0, 0, NULL },
+    { 17200, 'k', 'n', 0, 0, NULL },            /* トラック 6（LEAD） */
     { 18400, 'k', '<', 0, 0, NULL },            /* LIVE の KEYS */
     { 18900, 'k', 'r', 0, 0, NULL },            /* ノート録音 */
     { 19300, 'k', 'a', 0, 0, NULL },            /* C E G A G E C G */
@@ -467,7 +464,7 @@ static const demo_line_t demo_script[] = {
     { 27000, 'k', 'X', 0, 0, NULL },            /* EDIT：LEAD を B の中でランダム化 */
     { 27600, 'k', 'r', 0, 0, NULL },
     { 29000, 'c', 0, 0, 0, "sampler" },
-    { 29200, 'k', 'n', 0, 0, NULL },            /* トラック 6（SAMPLE） */
+    { 29200, 'k', 'm', 0, 0, NULL },            /* トラック 7（SAMPLE） */
     { 29600, 'k', '\t', 0, 0, NULL },           /* WAVE */
     { 30200, 'k', 'b', 0, 0, NULL },            /* MIX REC：鳴っているミックスを 1 小節ほど録る */
     { 32400, 'k', 'b', 0, 0, NULL },

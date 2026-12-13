@@ -165,6 +165,7 @@ static void add_file(const char *dir, const char *file, const char *bin_dir, app
         return;
     }
     e.installed = applist_find(e.exec, bin_dir, e.path, sizeof e.path);
+    snprintf(e.preview, sizeof e.preview, "A:%s.png", path);
     app_entry_t *same = find_name(out, *count, e.name);
     if (same) {
         if (!same->installed && e.installed)

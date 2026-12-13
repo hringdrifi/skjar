@@ -38,6 +38,9 @@ typedef enum {
     SAMPLER, BASS, LEAD, MIDI_OUT, SOUND_COUNT
 } sound_t;
 
+/* 保存済みの音源番号を変えずに、選択順と初期配置を揃える。 */
+extern const int engine_sound_order[SOUND_COUNT];
+
 typedef struct {
     float *data;                /* ENGINE_RATE・モノラル・−1〜1。NULL なら鳴らない。持ち主はエンジン */
     int frames;

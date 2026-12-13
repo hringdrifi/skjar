@@ -2,4 +2,4 @@
 name=Recorder
 about=Voice recorder: record from the microphone, play back and delete
 exec=skjar-recorder
-order=17
+order=25

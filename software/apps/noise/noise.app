@@ -2,4 +2,4 @@
 name=Sound level
 about=Sound level meter: dB(A) with the built-in microphone
 exec=skjar-noise
-order=60
+order=36

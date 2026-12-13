@@ -190,6 +190,8 @@ def main():
     os.makedirs(os.path.join(OUT, "apps"), exist_ok=True)
     for f in glob.glob(os.path.join(APPS, "*", "*.app")):
         shutil.copy(f, os.path.join(OUT, "apps"))
+        if os.path.isfile(f + ".png"):
+            shutil.copy(f + ".png", os.path.join(OUT, "apps"))
 
     for app in APP_LIST:
         d = os.path.join(app.get("root", APPS), app["name"])

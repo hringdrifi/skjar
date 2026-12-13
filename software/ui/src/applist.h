@@ -30,6 +30,7 @@ typedef struct {
     char about[120];
     char exec[200];         /* 登録ファイルに書いてあるとおり */
     char path[512];         /* 見つけた実行ファイル（applist_load が入れる） */
+    char preview[606];      /* 登録ファイルに添えた <名前>.app.png（300 × 75）の LVGL パス */
     int order;
     bool keys_to_pc;        /* keys=pc */
     bool as_root;           /* user=root */

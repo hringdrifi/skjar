@@ -119,6 +119,7 @@ static void test_load(void)
         CHECK(!list[3].installed);
         CHECK(strstr(list[2].path, "skjar-a") != NULL);
         CHECK(strstr(list[2].path, "--flag") == NULL);  /* 実行ファイルのパスに引数は入らない */
+        CHECK(strstr(list[2].preview, "a.app.png") != NULL);
     }
     CHECK(applist_load(tmp("/apps"), tmp("/bin"), list, 0, 2) == 2);
     CHECK(applist_load(tmp("/no-such-folder"), NULL, list, 0, APPLIST_MAX) == -1);
@@ -148,6 +149,7 @@ static void test_merge(void)
         CHECK(strcmp(list[4].name, "Missing") == 0);
         CHECK(list[4].installed);                       /* 入っていなかったものは、入っているもので置き換える */
         CHECK(strstr(list[4].path, "more-bin") != NULL);
+        CHECK(strstr(list[4].preview, "more") != NULL);
     }
     n = applist_load(tmp("/apps"), tmp("/bin"), list, 0, APPLIST_MAX);
     CHECK(applist_load(tmp("/more"), tmp("/more-bin"), list, n, n) == n);  /* いっぱいなら足さない */

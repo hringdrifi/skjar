@@ -2,4 +2,4 @@
 name=Loop
 about=8 tracks / 16-128 steps / sampler, synth and MIDI out
 exec=skjar-loop
-order=38
+order=30

@@ -77,6 +77,7 @@ static void test_limiter_and_mute(void)
 {
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 4, SAMPLER);
     for (int t = 0; t < ENGINE_DRUMS; t++) {
         e.tracks[t].volume = ENGINE_VOLUME_MAX;
         for (int s = 0; s < ENGINE_STEPS; s++)
@@ -122,6 +123,7 @@ static void test_empty_sample_track(void)
 {
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 5, SAMPLER);
     e.patterns[0].cells[5][0].on = true;
     engine_play(&e);
     int16_t buf[2 * 256];
@@ -279,6 +281,9 @@ static void test_params(void)
 {
     engine_t e;
     engine_init(&e);
+    const int expected[] = { DRUM_KICK, DRUM_SNARE, DRUM_CLAP, DRUM_HAT, BASS, LEAD, SAMPLER, MIDI_OUT };
+    for (int i = 0; i < ENGINE_TRACKS; i++)
+        CHECK(e.tracks[i].sound == expected[i]);
     /* 初めの値と、範囲 */
     CHECK(engine_param_count(DRUM_KICK) == 3);
     CHECK(engine_param_count(DRUM_HAT) == 2);
@@ -287,6 +292,7 @@ static void test_params(void)
     CHECK(strcmp(engine_param_def(DRUM_SNARE, 2)->name, "SNAPPY") == 0);
     CHECK(e.tracks[DRUM_KICK].param[0] == 50);
     CHECK(e.tracks[6].param[2] == 100);         /* サンプルの DECAY は切らない */
+    engine_set_sound(&e, 4, SAMPLER);
     engine_set_param(&e, 4, 0, 99);
     CHECK(e.tracks[4].param[0] == 12);
     engine_set_param(&e, 4, 0, -99);
@@ -337,6 +343,7 @@ static void test_sample_params(void)
     /* 0〜1 へ上がる 1000 フレームの傾き */
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 4, SAMPLER);
     float *ramp = malloc(sizeof(float) * 1000);
     for (int i = 0; i < 1000; i++)
         ramp[i] = i / 1000.0f;
@@ -626,6 +633,7 @@ static void test_locks(void)
 {
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 4, SAMPLER);
     step_t v = STEP_DEFAULT;
     v.lock_mask = 3;
     v.lock_sound = SAMPLER;
@@ -755,6 +763,7 @@ static void test_fx(void)
 {
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 4, SAMPLER);
     e.rack = fx_create();
     CHECK(e.rack != NULL);
     if (!e.rack)
@@ -814,6 +823,7 @@ static void test_hold_fx(void)
 {
     engine_t e;
     engine_init(&e);
+    engine_set_sound(&e, 4, SAMPLER);
     e.rack = fx_create();
     CHECK(e.rack != NULL);
     float *wave = malloc(sizeof(float) * 30000);

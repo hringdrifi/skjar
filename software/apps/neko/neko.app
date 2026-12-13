@@ -2,5 +2,5 @@
 name=Neko
 about=A pixel kitten that meows when you type
 exec=skjar-neko
-order=40
+order=41
 keys=pc

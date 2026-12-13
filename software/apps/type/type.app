@@ -2,4 +2,4 @@
 name=Type
 about=Typing practice: timed English words, WPM and accuracy
 exec=skjar-type
-order=10
+order=40

@@ -1670,10 +1670,28 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
         if (app_tile_count < (int)COUNT(app_tiles))
             app_tiles[app_tile_count++] = b;
 
-        lv_obj_t *name = lv_label_create(b);
+        lv_obj_t *info = b;
+        lv_image_header_t header;
+        if (lv_image_decoder_get_info(app->preview, &header) == LV_RESULT_OK) {
+            lv_obj_set_style_pad_all(b, 0, 0);
+            lv_obj_set_style_clip_corner(b, true, 0);
+            lv_obj_t *preview = lv_image_create(b);
+            lv_obj_set_size(preview, LV_PCT(100), APP_TILE_W / 4);
+            lv_image_set_inner_align(preview, LV_IMAGE_ALIGN_CONTAIN);
+            lv_image_set_src(preview, app->preview);
+            info = plain_box(b);
+            lv_obj_set_clickable(info, false);
+            lv_obj_set_width(info, LV_PCT(100));
+            lv_obj_set_flex_grow(info, 1);
+            lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_style_pad_hor(info, 20, 0);
+            lv_obj_set_style_pad_bottom(info, 20, 0);
+            lv_obj_set_style_pad_row(info, 12, 0);
+        }
+        lv_obj_t *name = lv_label_create(info);
         lv_label_set_text(name, app->name);
         lv_obj_set_style_text_font(name, &ui_font_40, 0);
-        lv_obj_t *about = lv_label_create(b);
+        lv_obj_t *about = lv_label_create(info);
         lv_label_set_text(about, app->about);
         lv_label_set_long_mode(about, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_width(about, LV_PCT(100));
@@ -1688,12 +1706,12 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
             char cmd[sizeof app->exec];
             snprintf(cmd, sizeof cmd, "%s", app->exec);
             cmd[strcspn(cmd, " \t")] = '\0';
-            note = lv_label_create(b);
+            note = lv_label_create(info);
             lv_label_set_text_fmt(note, LV_SYMBOL_WARNING "  Not installed (%s)", cmd);
             lv_obj_add_state(b, LV_STATE_DISABLED);
             lv_obj_set_style_opa(b, LV_OPA_50, 0);
         } else if (app->keys_to_pc) {
-            note = lv_label_create(b);
+            note = lv_label_create(info);
             lv_label_set_text(note, LV_SYMBOL_KEYBOARD "  Keys stay on the PC");
         }
         if (note) {
