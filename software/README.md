@@ -44,6 +44,7 @@ OS の設定を変えるものなど、アプリというより UI の機能に�
 | アプリ | 内容 |
 |---|---|
 | [system/wifi/](system/wifi/) | `skjar-wifi`：Wi-Fi の接続先を変える（一覧から選んでつなぐ、パスワードを打つ、保存した接続を消す。NetworkManager の `nmcli`。root で動かす） |
+| [system/drp/](system/drp/) | `skjar-drp`：サイバーデッキモードの間、Port B を DRP（USB ホストにもなる）にする。**ボタンはなく**、tty1 がコンソールの間 systemd が動かす（os/systemd/skjar-drp.service）。Linux だけなので Windows の `APP_LIST` には入れない（テストは CMake の ctest で走る） |
 
 ### キーボードモードで動くアプリ
 

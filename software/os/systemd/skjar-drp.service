@@ -1,0 +1,35 @@
+# SKJÁR: Port B dual role (DRP) while tty1 shows the login console (cyberdeck mode).
+#
+# In keyboard mode (the touch UI, skjar-ui@.service) Port B stays a USB device only (UFP): the RP2040 then
+# reads Port B's CC to drop the load before a weaker supply plugged into B takes over
+# (docs/design-decisions.md, 2.4). In cyberdeck mode Port B also takes USB devices (memory sticks, LAN
+# adapters, keyboards; docs/design-decisions.md, 1.1). skjar-drp sets the TUSB320 to DRP (Try.SNK, so a PC
+# or a phone that is DRP too still ends up as the host), tells the RP2040 with DRP,1 every second, and on
+# stop sets it back to UFP and sends DRP,0 (docs/protocol.md, 1.3).
+#
+# getty@tty1 runs exactly when the UI is not on tty1 (skjar-ui@.service conflicts with it), so this unit is
+# bound to it: the drop-in getty@tty1.service.d/skjar-drp.conf starts it with the console, and BindsTo=
+# stops it when the UI takes tty1 back (`skjar`) or the system shuts down. A logout only restarts getty,
+# which does not stop this unit.
+#
+# Install:
+#   sudo cp skjar-drp.service /etc/systemd/system/
+#   sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
+#   sudo cp getty@tty1.service.d/skjar-drp.conf /etc/systemd/system/getty@tty1.service.d/
+#   sudo systemctl daemon-reload
+# skjar-drp itself comes with the software build (software/system/drp, installed to /usr/local/bin).
+# Without a TUSB320 (the test boards) it logs that Port B stays a device and exits.
+#
+# It runs as root for now, like the UI: it opens /dev/i2c-1 (group i2c) and /dev/serial0 (group dialout).
+
+[Unit]
+Description=SKJAR Port B dual role (cyberdeck mode)
+BindsTo=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+# The TUSB320 sits on I2C1 (0x47) next to the RTC and the audio codec; i2c-dev gives /dev/i2c-1
+ExecStartPre=-/sbin/modprobe i2c-dev
+ExecStart=/usr/local/bin/skjar-drp run
+# Stopping sets the TUSB320 back to UFP and waits 0.3 s for the CC lines to settle before DRP,0
+TimeoutStopSec=5
