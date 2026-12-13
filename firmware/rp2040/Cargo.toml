@@ -23,8 +23,14 @@ panic-halt = "1"
 portable-atomic = { version = "1", features = ["critical-section"] }
 static_cell = "2"
 smart-leds = "0.4"
+# キーの RGB の光り方（Pascal Getreuer さんの QMK PaletteFx の移植。Apache-2.0）。計算だけを使い、RMK の
+# processor は使わない（CM0 のコマ・明るさの上限・表示を重ねるため。src/rgb.rs）
+rmk-palettefx = { version = "0.2.0", default-features = false }
 # PC への USB HID のディスクリプタ（RMK の KeyboardReport / CompositeReport のものを使う）。RMK と同じ版
 usbd-hid = "0.10"
+# フラッシュを RMK の Storage と VialRGB の設定で分け合う（Partition）。RMK と同じ版
+embassy-embedded-hal = "0.6"
+embedded-storage-async = "0.4"
 
 [build-dependencies]
 # vial.json を xz で圧縮して埋め込む（Vial のアプリが読む形）。C コンパイラの要らない純 Rust のもの

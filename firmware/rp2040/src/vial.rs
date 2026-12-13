@@ -6,6 +6,12 @@
 //!
 //! Vial に見せるキーの並びは vial.json（build.rs が圧縮して埋め込む）。物理キーとタッチキーを載せ、
 //! モードを切り替える 11 行目（keymap.rs）は載せない（Vial で消されると、モードが切り替わらなくなる）。
+//!
+//! キーの RGB の照明の命令（VialRGB）は、RMK 0.9.0 が受けないので、RMK に渡す前に見分けて vialrgb.rs に回し、
+//! RMK の答えを差し替える（[`Rx`] と [`Tx`]）。RMK の次の版（rmk-rs/rmk#1550）が出たら、標準の口
+//! （`with_custom_handler`）に切り替えて、この横取りは消す。
+
+use core::cell::Cell;
 
 use embassy_usb::class::hid::ReadError;
 use embassy_usb::driver::EndpointError;
@@ -16,12 +22,17 @@ use rmk::host::HostService;
 use rmk::keymap::KeyMap;
 
 use crate::cm0_link;
+use crate::vialrgb;
 use crate::keymap::{COL, TOUCH_KEYS, TOUCH_ROW0};
 use crate::usb_hid::{VIAL_IO, VialReader, VialWriter};
 
 /// VIA の命令：キーを 1 つ変える（層、行、列、キー）と、まとめて変える（位置、大きさ、キー…）
 const VIA_SET_KEYCODE: u8 = 0x05;
 const VIA_SET_BUFFER: u8 = 0x13;
+/// VIA の命令：プロトコルの版を尋ねる（横取りした要求の代わりに RMK に渡す。何も変えない）
+const VIA_GET_PROTOCOL_VERSION: u8 = 0x01;
+/// Vial の報告の大きさ
+const REPORT_LEN: usize = 32;
 
 /// Vial のアプリがキーボードを見分ける番号（8 バイト。2026-11-17 に乱数で決めた。変えると、
 /// アプリが別のキーボードとして扱う）
@@ -43,11 +54,14 @@ pub fn rmk_config() -> RmkConfig<'static> {
 pub async fn run<'a>(keymap: &'a KeyMap<'a>, config: &RmkConfig<'static>) -> ! {
     let service = HostService::new(keymap, config);
     let (reader, writer) = VIAL_IO.wait().await;
-    let mut rx = Rx(reader);
-    let mut tx = Tx(writer);
+    // 横取りした要求への答え（Rx が入れ、次に RMK が答えるときに Tx が差し替える）
+    let reply = Cell::new(None);
+    let mut rx = Rx(reader, &reply);
+    let mut tx = Tx(writer, &reply);
     loop {
         // PC が抜かれるなどで読み書きに失敗すると戻ってくるので、また待つ
         service.run_session(&mut rx, &mut tx).await;
+        reply.set(None);
         info!("vial: session ended");
     }
 }
@@ -80,23 +94,41 @@ impl embedded_io_async::Error for IoError {
     }
 }
 
-struct Rx(VialReader);
-struct Tx(VialWriter);
+/// 照明の命令なら vialrgb.rs に答えを作らせて `reply` に入れ、RMK には害のない要求を渡す。
+/// RMK の `run_session` は、1 つ読んで 1 つ答えるのを順に繰り返すので、次の答えがこの要求へのものになる
+fn take_lighting(req: &mut [u8], reply: &Cell<Option<[u8; REPORT_LEN]>>) {
+    if req.len() != REPORT_LEN {
+        return;
+    }
+    let Some(cmd) = vialrgb::Command::from_via(req[0]) else {
+        return;
+    };
+    let mut out = [0u8; REPORT_LEN];
+    out.copy_from_slice(req);
+    if vialrgb::handle(cmd, &req[1..], &mut out[1..]) {
+        reply.set(Some(out));
+        req[0] = VIA_GET_PROTOCOL_VERSION;
+    }
+}
 
-impl ErrorType for Rx {
+struct Rx<'a>(VialReader, &'a Cell<Option<[u8; REPORT_LEN]>>);
+struct Tx<'a>(VialWriter, &'a Cell<Option<[u8; REPORT_LEN]>>);
+
+impl ErrorType for Rx<'_> {
     type Error = IoError;
 }
-impl ErrorType for Tx {
+impl ErrorType for Tx<'_> {
     type Error = IoError;
 }
 
-impl Read for Rx {
+impl Read for Rx<'_> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, IoError> {
         // 32 バイトの報告を 1 つ受ける。USB がつながっていない間は、つながるまで待つ
         loop {
             match self.0.read(buf).await {
                 Ok(n) => {
                     watch_touch_keys(&buf[..n]);
+                    take_lighting(&mut buf[..n], self.1);
                     return Ok(n);
                 }
                 Err(ReadError::Disabled) => self.0.ready().await,
@@ -106,9 +138,15 @@ impl Read for Rx {
     }
 }
 
-impl Write for Tx {
+impl Write for Tx<'_> {
     async fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
-        match self.0.write(buf).await {
+        // 横取りした要求への答えがあれば、RMK の答えの代わりに送る
+        let reply = self.1.take();
+        let out = match &reply {
+            Some(r) if buf.len() == REPORT_LEN => &r[..],
+            _ => buf,
+        };
+        match self.0.write(out).await {
             Ok(()) => Ok(buf.len()),
             Err(EndpointError::Disabled) | Err(EndpointError::BufferOverflow) => Err(IoError),
         }

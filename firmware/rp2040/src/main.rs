@@ -24,6 +24,7 @@ mod reports;
 mod rgb;
 mod usb_hid;
 mod vial;
+mod vialrgb;
 
 use embassy_executor::Spawner;
 use embassy_futures::join::join3;
@@ -36,6 +37,9 @@ use embassy_rp::pio_programs::ws2812::{Grb, PioWs2812, PioWs2812Program};
 use embassy_rp::uart::{self, BufferedUart};
 use embassy_rp::usb::{self, Driver};
 use embassy_rp::bind_interrupts;
+use embassy_embedded_hal::flash::partition::Partition;
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::mutex::Mutex;
 use log::{info, warn};
 use panic_halt as _;
 use rmk::channel::USB_REPORT_CHANNEL;
@@ -101,6 +105,12 @@ async fn usb_task(driver: Driver<'static, USB>) {
 #[embassy_executor::task]
 async fn rgb_task(leds: PioWs2812<'static, PIO0, 0, { rgb::LEDS }, Grb>, power: Output<'static>) {
     rgb::run(leds, power).await
+}
+
+/// VialRGB の設定をフラッシュから読み、Save で書く（vialrgb.rs）
+#[embassy_executor::task]
+async fn rgb_settings_task(flash: vialrgb::SettingsFlash) {
+    vialrgb::run_storage(flash).await
 }
 
 #[embassy_executor::task]
@@ -297,12 +307,18 @@ async fn main(spawner: Spawner) {
     let keymap_data = KEYMAP_DATA.init(KeymapData::new(keymap::get_default_keymap()));
     let behavior = BEHAVIOR.init(BehaviorConfig::default());
     let positional = POSITIONAL.init(PositionalConfig::default());
-    // Vial で変えたキーマップは、フラッシュの最後の 2 セクタに残す（RMK の Storage）。
-    // フラッシュは 2 MB（Pico、XIAO RP2040、SKJÁR とも。memory.x）。DMA_CH0 はキーの RGB が使う
+    // Vial で変えたキーマップは、フラッシュの最後の 2 セクタに残す（RMK の Storage）。その手前の 1 セクタには
+    // VialRGB の設定を残す（vialrgb.rs）。フラッシュを 2 つに分けて渡す（RMK には全体を渡すので、RMK が使う
+    // ところは前と変わらない）。フラッシュは 2 MB（Pico、XIAO RP2040、SKJÁR とも。memory.x）。DMA_CH0 はキーの RGB が使う
     let rmk_config = vial::rmk_config();
-    let flash = Flash::<FLASH, Async, FLASH_SIZE>::new(p.FLASH, p.DMA_CH1, Irqs);
+    static FLASH_SHARED: StaticCell<Mutex<CriticalSectionRawMutex, Flash<'static, FLASH, Async, FLASH_SIZE>>> =
+        StaticCell::new();
+    let flash = FLASH_SHARED.init(Mutex::new(Flash::new(p.FLASH, p.DMA_CH1, Irqs)));
+    let rgb_flash = Partition::new(flash, vialrgb::SETTINGS_ADDR, embassy_rp::flash::ERASE_SIZE as u32);
+    spawner.spawn(rgb_settings_task(rgb_flash).unwrap());
+    let rmk_flash = Partition::new(flash, 0, FLASH_SIZE as u32);
     let (keymap, mut storage) =
-        initialize_keymap_and_storage(keymap_data, flash, &rmk_config.storage_config, behavior, positional).await;
+        initialize_keymap_and_storage(keymap_data, rmk_flash, &rmk_config.storage_config, behavior, positional).await;
     let mut keyboard = Keyboard::new(&keymap);
 
     info!("SKJÁR RP2040 started");

@@ -34,13 +34,13 @@ use embassy_sync::channel::Channel;
 use embassy_time::{Duration, Instant, Ticker};
 use embedded_io_async::{Read, Write};
 use log::{debug, info, warn};
-use rmk::event::{ActionEvent, EventSubscriber, KeyboardEvent, LayerChangeEvent, SubscribableEvent, publish_event};
+use rmk::event::{ActionEvent, EventSubscriber, KeyboardEvent, KeyboardEventPos, LayerChangeEvent, SubscribableEvent, publish_event};
 use rmk::heapless::String;
 use rmk::keymap::KeyMap;
 use rmk::types::action::{Action, KeyAction};
 use rmk::types::keycode::{HidKeyCode, KeyCode};
 
-use crate::keymap::{MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
+use crate::keymap::{COL, MATRIX_ROW, MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
 use crate::{hid_i2c, power, reports, rgb};
 
 const LINE_MAX: usize = 64;
@@ -276,7 +276,7 @@ fn send(msg: Msg) {
 }
 
 /// PC につながっているか：USB に認識されていて、スリープしていない
-fn pc_connected() -> bool {
+pub fn pc_connected() -> bool {
     SHARED.lock(|s| s.usb_configured.get() && !s.usb_suspended.get())
 }
 
@@ -614,6 +614,7 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
             return;
         }
         Msg::Layer => {
+            update_rgb_indicators(keymap);
             write_msg_layer(tx).await;
             return;
         }
@@ -706,6 +707,39 @@ fn push_action<const N: usize>(s: &mut String<N>, a: Action) {
     };
 }
 
+/// キーの RGB の表示（rgb.rs）を、今のレイヤーとキーマップに合わせる：上のレイヤーで割り当てのあるキーと、
+/// Caps Lock のキー。物理キー（マトリクスの 7 行）だけを見る
+fn update_rgb_indicators(keymap: &KeyMap<'_>) {
+    let (layer, base) = SHARED.lock(|s| (s.layer.get(), s.base_layer.get()));
+    let upper = layer != base;
+    let mut layer_keys = 0u64;
+    let mut caps_keys = 0u64;
+    for row in 0..MATRIX_ROW as u8 {
+        for col in 0..COL as u8 {
+            let bit = 1u64 << (row as usize * COL + col as usize);
+            let top = keymap.action_at_pos(layer as usize, row, col);
+            if upper && !matches!(top, KeyAction::No | KeyAction::Transparent) {
+                layer_keys |= bit;
+            }
+            let action = if matches!(top, KeyAction::Transparent) { keymap.action_at_pos(base as usize, row, col) } else { top };
+            if is_caps_lock(action) {
+                caps_keys |= bit;
+            }
+        }
+    }
+    rgb::set_indicators(upper, layer_keys, caps_keys);
+}
+
+/// Caps Lock のキーか（タップで Caps Lock も）
+fn is_caps_lock(a: KeyAction) -> bool {
+    let caps = |a: Action| matches!(a, Action::Key(KeyCode::Hid(HidKeyCode::CapsLock)));
+    match a {
+        KeyAction::Single(a) | KeyAction::Tap(a) => caps(a),
+        KeyAction::TapHold(tap, _, _) => caps(tap),
+        _ => false,
+    }
+}
+
 async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
     let mut ticker = Ticker::every(SUPERVISE_PERIOD);
     let ticks_per_alive = (ALIVE_PERIOD.as_millis() / SUPERVISE_PERIOD.as_millis()) as u32;
@@ -713,6 +747,7 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
     let mut seq: u8 = 0;
     // 起動したら、まず今の状態（PC のあるなし、CM0 のカーネル）に送り先を合わせる
     update_output();
+    update_rgb_indicators(keymap);
     loop {
         match select(ticker.next(), TX_QUEUE.receive()).await {
             Either::First(()) => {
@@ -725,6 +760,7 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
                     _ => false,
                 });
                 if resend {
+                    update_rgb_indicators(keymap);
                     write_touch_map(&mut tx, keymap).await;
                 }
                 tick += 1;
@@ -781,6 +817,12 @@ async fn action_loop() {
     loop {
         let ev = sub.next_event().await;
         let pressed = ev.keyboard_event.pressed;
+        // キーの RGB（押したキーのまわりが光る）。物理キーだけで、タッチキー（7 行目から）は渡さない
+        if let KeyboardEventPos::Key(pos) = ev.keyboard_event.pos {
+            if pressed && (pos.row as usize) < MATRIX_ROW {
+                rgb::key_pressed(pos.row, pos.col);
+            }
+        }
         match ev.action {
             // USER5 は電源キー（power.rs）。UI には送らない
             Action::User(power::POWER_USER_KEY) => power::power_key(pressed),

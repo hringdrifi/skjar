@@ -83,7 +83,7 @@
 - [ ] Port B の DRP：DRP にしたら UART で `DRP,1`、戻したら `DRP,0` を RP2040 に送る（[protocol.md](protocol.md) の 1 章。送らないと、USB メモリなどを B につないだときに、RP2040 が Default の充電器と見誤って CM0 を止める）。TUSB320 のデバイスツリー（I2C1 の 0x47、割り込みは GPIO6。カーネルの `extcon-usbc-tusb320`）、サイバーデッキモードで DRP（Try.SNK）にする仕組み、`dwc2` を `dr_mode=otg` にする設定。→ RP2040 の側（`DRP` を受け、DRP の間は B の弱い電源で先回りして負荷を落とさない）は実装した（firmware/rp2040/src/power.rs）。→ 2026-12-14、CM0 の側も実装した：`skjar-drp`（[software/system/drp/](../software/system/drp/)）が、tty1 がコンソールの間（`getty@tty1` に連動。[software/os/systemd/skjar-drp.service](../software/os/systemd/skjar-drp.service)）TUSB320 を DRP（Try.SNK）にし、`DRP,1` を 1 秒ごとに送る。RP2040 は 3 秒届かなければ DRP をやめる。TUSB320 はデバイスツリーに書かず、`/dev/i2c-1` から設定する（カーネルの `extcon-usbc-tusb320` は Try.SNK を設定できず、probe でチップをリセットするため）。INT（GPIO6）は使わない。`dwc2` は [config.txt](../software/os/config.txt) で `dr_mode=otg`。PC でのテストと、TUSB320 のない状態での動きは確かめた。基板で確かめること：TUSB320 の読み書き、USB メモリを挿してホストになるか（上の「Port B のホスト」）、RP2040 が負荷を落とさないか、PC（DRP の USB-C）を B に挿してもデバイスのまま（Try.SNK）か、`skjar` で UI に戻ると UFP と `DRP,0` に戻るか。キーボードモードのアプリをコンソールから起動している間も DRP のまま
 - [x] RP2040 のファーム：Port B の CC の電流の判定の境目を、USB-C の規格の値（0.2 / 0.66 / 1.23 V）にする（TUSB320 の Rd は ±10〜20%）。2026-11-17、両ポートともこの境目で書いた（firmware/rp2040/src/board.rs）。基板で確かめる
 - [ ] TLV320DAC3100 とマイクのデバイスツリーのオーバーレイとマシンドライバ。下書きは [software/os/overlays/](../software/os/overlays/) と [software/os/drivers/skjar-sound/](../software/os/drivers/skjar-sound/)。MCLK（12 MHz の発振器）を使い、コーデックをクロックを出す側にする。実機で確かめる
-- [ ] キーボードモードとサイバーデッキモード（[protocol.md](protocol.md) の 2.6）の残り：今のモードと配列をキーの RGB でも示すか。物理キーの並びは、両モードで同じにすると決めた（2026-12-11）。タッチキーにしかなかった Caps Lock・Home / End / PgUp / PgDn / Insert・PrtSc / ScrLk / Pause は、スペースの長押しの物理キーにも置いた（[hardware/layout/README.md](../hardware/layout/README.md) の「レイヤー」）
+- [ ] キーボードモードとサイバーデッキモード（[protocol.md](protocol.md) の 2.6）の残り：今のモードと配列をキーの RGB でも示すか（2026-12-14、上のレイヤーにいる間に割り当てのあるキーだけを光らせる表示と、Caps Lock の表示は入れた。[firmware/rp2040/README.md](../firmware/rp2040/README.md) の「普段の RGB」。モードの表示はまだ）。物理キーの並びは、両モードで同じにすると決めた（2026-12-11）。タッチキーにしかなかった Caps Lock・Home / End / PgUp / PgDn / Insert・PrtSc / ScrLk / Pause は、スペースの長押しの物理キーにも置いた（[hardware/layout/README.md](../hardware/layout/README.md) の「レイヤー」）
 - [ ] USB のリモートウェイクアップ：PC がスリープしているとき（`USB,0`）にキーを押したら PC を起こす。いまはスリープで「PC につないで」の表示になる。RMK と embassy-usb の対応を調べる
 - [ ] コンソールの自動ログイン（`raspi-config` の Boot / Auto Login）にするか。UI を閉じるたびにログインするのは手間。ルートを読み取り専用にするときの扱いと合わせて決める
 - [ ] 起動の速さ（OS のイメージを作るときに直す）。試作機（Pi 4B、Raspberry Pi OS Lite 64-bit、2026-11-11）で `systemd-analyze` は 41 秒（カーネル 4 秒＋ユーザー空間 37 秒）。分かったこと：
@@ -104,6 +104,11 @@
 - [x] Vial を有効にする（RMK の `vial` と `storage`。PC への USB HID を作るときに合わせて。[design-decisions.md](design-decisions.md) の 3 章）。キーマップのフラッシュの領域と、Vial 用の JSON（`VIAL_JSON_PATH`）→ 実装した（2026-11-17、[firmware/rp2040/README.md](../firmware/rp2040/README.md) の「Vial」）。実機では未確認
 - [ ] キーボードモードのトラックパッド：UI の Pad タブ（指の判定、スクロールの帯、L / M / R）、UART の `PTR` / `WHEEL`、RP2040 のマウスのレポート（HID over I²C のレポート ID 3）は試作した。残り：実機のタッチパネルでのマルチタッチの確認と、速さ・加速・スクロールの量の調整、PC への USB HID、オートマウスレイヤーを使うか、トラックパッドを出力先が PC のときだけにするか。→ PC への USB HID（マウス）は実装した（firmware/rp2040/src/usb_hid.rs）
 - [ ] キーの RGB の明るさの上限（電流宣言ごと。全点灯で約 1.5 A）を実測で決める。給電能力が下がったときの再送は実装済み。次のコマが届かなくても減光し、再送で 300 ms の自動消灯が延びないことを実機で確認する。仮の値は 1 色あたり 3 A で 48、1.5 A で 24、Default で 8（/255）。1.5 A のときのバックライトの上限（`BLMAX`）も仮に 160（firmware/rp2040/src/power.rs）
+- [ ] キーの RGB の普段の光り方（2026-12-14 にファームに入れた。ビルドまで。[firmware/rp2040/README.md](../firmware/rp2040/README.md) の「普段の RGB」）：
+  - 試作機（Pico / XIAO ＋ テープ LED）と基板で：押したキーのまわりが光るか、上のレイヤーと Caps Lock の表示、CM0 のコマ（隠し機能の動画など）が勝つか、10 分で消えてキーで戻るか、PC のスリープで消えるか
+  - 光り方とパレットと明るさの初期値（いまは Reactive、Amber）を、スイッチ（Deep Sea Silent Mini Whale）越しの見え方で決める
+  - VialRGB（2026-12-14 に入れた。ビルドまで）：Vial のアプリの Lighting タブで、光り方の一覧が出るか、変えるとすぐ光り方が変わるか、Save のあと電源を入れ直しても残るか、キーマップ（RMK の Storage）が消えないかを確かめる。UI の Look に合わせて色を変えるか
+  - **RMK の次の版が出たら：** VialRGB を標準の口（rmk-rs/rmk#1550 の `VialService::with_custom_handler`）に切り替え、firmware/rp2040/src/vial.rs の照明の命令の横取りを消す。RMK を上げたら USB の作り（`USB_REPORT_CHANNEL` を横取りしている）も確かめ直す
 - [ ] CC の判定の時間の扱い（[design-decisions.md](design-decisions.md) の 2.3 には電圧の範囲しか決めていない）。数値は USB Type-C の規格のもの。2026-11-17、仮に 15 ms ごとに読み、同じ値が 3 回（約 45 ms）続いたら採るようにした。Port B に Rp が現れてから VBUS が来るまで（100 ms 以上）に間に合う見込み。基板で確かめる
   - **つないだとき：** 相手は Rp を出してから最大 275 ms で VBUS を出す（tVBUSON）。相手が DRP なら、役割が決まるまで Rp が点いたり消えたりする。CC が 100〜200 ms 安定してから判定する（tCCDebounce）。RP2040 には VBUS を直接見る線がない。B は `PWR_ST` で間接的にわかるが、B から給電しているときに A の VBUS があるかは見えない
   - **抜いたとき：** Rp はすぐ消えるが、VBUS はコンデンサのぶん遅れて下がる。CC が 10〜20 ms 消えたら抜けたとみなす（tPDDebounce）
@@ -175,5 +180,5 @@
   - ニュースの出典：BBC の見出しを出すときは、見出しのそばに「BBC News」と出す決まり（BBC の利用規約の 15 章）。電光掲示板にまだ出していない。NHK の RSS は個人の利用に限られ、出典の決まりは見つからなかった → 2026-12-11、`fetch_news.py` が BBC の見出しの頭に「BBC News: 」を付けるようにした（[software/ui/README.md](../software/ui/README.md) の「Widget strip」）
   - 人に渡す・売る SKJAR を作るなら：NHK の RSS を外すか許諾を取る。Open-Meteo の無料の API は非商用に限られるので、有料のプランにするか外す。BBC の RSS も業務の利用は許可が要る
   - OS のイメージを人に配るなら：Linux など GPL のソフトウェアのソースの添付か、3 年有効の書面の申し出（GPL-2.0 の第 3 条）。`/usr/share/doc` を消してイメージを小さくしない（パッケージの copyright がライセンスの写しを兼ねるため）。実機の Wi-Fi のファームウェアが 43439 用（Cypress）と 43436 用（Synaptics）のどちらか
-  - LVGL の版を上げたら `software/ui/tools/make_licenses.py` を走らせ直す
+  - LVGL の版を上げたとき、RP2040 のファームの依存（firmware/rp2040/Cargo.lock）が変わったときは `software/ui/tools/make_licenses.py` を走らせ直す
 - [ ] いきなりの電源断への備えの細部（方針は [design-decisions.md](design-decisions.md) の 1.5）：パーティションの分け方と容量、Overlay File System の設定、データの領域を書き込みにする・戻す仕組み、書き込み中の表示、OS の更新を Port B の給電があるときだけにする仕組み
