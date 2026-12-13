@@ -29,6 +29,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 | [apps/recorder/](apps/recorder/) | `skjar-recorder`：録音（マイクで録って `.wav` に保存し、一覧から鳴らす・消す） |
 | [apps/rogue/](apps/rogue/) | `skjar-rogue`：ドット絵のローグライク（溶岩洞を 10 階まで降り、残り火の石を持ち帰る。松明や火鉢の明かりで照らす） |
 | [apps/run/](apps/run/) | `skjar-run`：横スクロールのランナー（パフィンが岩を跳び越え、カモメの下をくぐる） |
+| [apps/term/](apps/term/) | `skjar-term`：ターミナル（CM0 のシェルを、日本語・256 色・遡って見られる画面で使う。tty1 のコンソールは日本語を出せないため） |
 | [apps/tune/](apps/tune/) | `skjar-tune`：楽器のチューナー（マイクで聴き、音名とずれを、オーディオ機器のパネルふうの画面に針のメーターで見せる） |
 | [apps/type/](apps/type/) | `skjar-type`：打鍵練習（決まった時間、英単語を打って WPM と正確さを見る） |
 | [apps/write/](apps/write/) | `skjar-write`：ワープロ（ローマ字からのかな漢字変換で日本語を書き、Markdown のファイルに保存する。見出しや太字は画面でそれらしく見える） |
