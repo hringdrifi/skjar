@@ -4,7 +4,11 @@
 
 ![SKJÁR のレンダリング：上部に横長のディスプレイ、下に 42 キーの 40% キーボードを収めたケース](docs/images/render.png)
 
-[SKJÁR のデモ動画を見る（1分24秒・MP4・約25 MB）](docs/videos/skjar-demo.mp4)
+**デモ動画（1分24秒）**
+
+https://github.com/user-attachments/assets/183b2933-97ce-4151-9fc0-e230b67082ce
+
+[高画質版をダウンロード（1080p・MP4・約25 MB）](docs/videos/skjar-demo.mp4?raw=true)
 
 キーボードモードと Cyberdeck モードの操作や背面の端子を、3D レンダリングと UI の録画で紹介します。
 
