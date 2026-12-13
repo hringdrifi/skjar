@@ -57,6 +57,10 @@ APP_LIST = [
     {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_ime.c", "agent_link.c", "agent_proc.c", "json.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
+    # ターミナル。Windows では ConPTY で cmd.exe を動かす（src/pty.c）。色は Look に合わせる（skin.c・fonts.c）
+    {"name": "term", "sources": ["term_main.c", "term_view.c", "vt.c", "pty.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c", "skin.c", "fonts.c"],
+     "tests": [("vt_test.c", ["vt.c"])]},
     # キーボードモードで動く（RP2040 と UART で話す）ので、link.c と serial_port.c も使う
     # 耳（マイク）があるので、mic.c も使う
     {"name": "neko", "sources": ["neko_main.c", "room.c", "kitten.c", "cat_sound.c", "ears.c"],
