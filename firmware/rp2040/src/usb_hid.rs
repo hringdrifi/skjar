@@ -10,8 +10,12 @@
 //! - インターフェース 1：マウス（レポート ID 2）、Consumer（3）、System Control（4）
 //! - インターフェース 2：Vial（raw HID。使用ページ 0xFF60、32 バイト）。処理は main.rs が RMK の `VialService` で行う
 //! - インターフェース 3・4：ログ用の仮想シリアル（CDC-ACM）
+//!
+//! リモートウェイクアップ：PC がスリープしている間に物理キーを押すと、PC を起こす（[`wake_pc`]。呼ぶのは
+//! cm0_link.rs）。PC が許したとき（SET_FEATURE の DEVICE_REMOTE_WAKEUP）だけ。起こすのに使ったキーは PC に
+//! 送らない（スリープ中は、キーは CM0 に出ている。cm0_link.rs の送り先の決まり）。
 
-use core::sync::atomic::{AtomicU8, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use embassy_futures::join::join4;
 use embassy_futures::select::select;
@@ -20,7 +24,7 @@ use embassy_rp::usb::Driver;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
-use embassy_time::{Duration, with_timeout};
+use embassy_time::{Duration, Instant, with_timeout};
 use embassy_usb::class::cdc_acm::{CdcAcmClass, State as CdcAcmState};
 use embassy_usb::class::hid::{
     Config as HidConfig, HidBootProtocol, HidReader, HidReaderWriter, HidSubclass, HidWriter, ReportId,
@@ -60,6 +64,42 @@ pub type VialReader = HidReader<'static, Driver<'static, USB>, 32>;
 pub type VialWriter = HidWriter<'static, Driver<'static, USB>, 32>;
 pub static VIAL_IO: Signal<CriticalSectionRawMutex, (VialReader, VialWriter)> = Signal::new();
 
+/// PC がリモートウェイクアップを許している（スリープの前に PC が SET_FEATURE で許す。リセットで消える）
+static WAKEUP_ALLOWED: AtomicBool = AtomicBool::new(false);
+/// USB がスリープしている
+static SUSPENDED: AtomicBool = AtomicBool::new(false);
+/// 最後に起こしに行った時刻（続けて押されても、[`WAKEUP_INTERVAL`] に 1 回だけ）
+static LAST_WAKEUP: embassy_sync::blocking_mutex::Mutex<CriticalSectionRawMutex, core::cell::Cell<Option<Instant>>> =
+    embassy_sync::blocking_mutex::Mutex::new(core::cell::Cell::new(None));
+/// 起こしに行ってから、次に行けるまで（PC が起きるのには 1 秒ほどかかる）
+const WAKEUP_INTERVAL: Duration = Duration::from_millis(1000);
+
+/// スリープしている PC を起こす（USB のリジューム信号を出す）。スリープしていない、PC が許していない、
+/// 少し前に起こしに行ったばかりなら何もしない。起こしに行ったら true
+pub fn wake_pc() -> bool {
+    if !SUSPENDED.load(Ordering::Relaxed) || !WAKEUP_ALLOWED.load(Ordering::Relaxed) {
+        return false;
+    }
+    let now = Instant::now();
+    // RP2040 の SIE_CTRL の RESUME（書き込みだけのビット）を立てると、ハードがリジューム信号（K）を出す。
+    // embassy-rp 0.10 の `remote_wakeup` は Unsupported を返すので、直に書く（TinyUSB の dcd_remote_wakeup と同じ）。
+    // PC が答えてバスが戻ると、embassy-usb が Resume を受けて suspended(false) を呼ぶ。
+    // 書き換えは割り込みを止めた中で（LAST_WAKEUP の lock の中）
+    let go = LAST_WAKEUP.lock(|t| {
+        let go = t.get().is_none_or(|last| now - last >= WAKEUP_INTERVAL);
+        if go {
+            t.set(Some(now));
+            embassy_rp::pac::USB.sie_ctrl().modify(|w| w.set_resume(true));
+        }
+        go
+    });
+    if !go {
+        return false;
+    }
+    info!("usb_hid: remote wakeup");
+    true
+}
+
 /// CompositeReport のレポート ID（RMK の `CompositeReportType` と同じ）
 const ID_MOUSE: u8 = 0x02;
 const ID_MEDIA: u8 = 0x03;
@@ -84,6 +124,8 @@ pub async fn run(driver: Driver<'static, USB>) {
     // Vial のアプリは、シリアル番号に「vial:f64c2b3c」を含む機器だけを探す（RMK と同じ）
     config.serial_number = Some("vial:f64c2b3c:skjar");
     config.max_power = 100;
+    // キーで PC を起こせると知らせる（構成ディスクリプタの bmAttributes の Remote Wakeup）
+    config.supports_remote_wakeup = true;
     config.max_packet_size_0 = 64;
     // HID と CDC を 1 つの機器にまとめる（Windows で必要）
     config.device_class = 0xEF;
@@ -227,6 +269,9 @@ struct UsbStateHandler;
 impl embassy_usb::Handler for UsbStateHandler {
     fn enabled(&mut self, enabled: bool) {
         if !enabled {
+            // USB を止めた（Port A から抜いた）。embassy-usb は remote_wakeup_enabled(false) を呼ばない
+            SUSPENDED.store(false, Ordering::Relaxed);
+            WAKEUP_ALLOWED.store(false, Ordering::Relaxed);
             cm0_link::set_usb_configured(false);
         }
     }
@@ -234,14 +279,22 @@ impl embassy_usb::Handler for UsbStateHandler {
     // 呼ばないので、つなぐ前（USB の信号がない間）に来た suspended(true) が残り、PC につながって
     // いても「スリープ中」のままになっていた（XIAO RP2040 で、2026-11-12）
     fn reset(&mut self) {
+        SUSPENDED.store(false, Ordering::Relaxed);
+        WAKEUP_ALLOWED.store(false, Ordering::Relaxed);
         cm0_link::set_usb_suspended(false);
         cm0_link::set_usb_configured(false);
     }
     fn configured(&mut self, configured: bool) {
+        SUSPENDED.store(false, Ordering::Relaxed);
         cm0_link::set_usb_suspended(false);
         cm0_link::set_usb_configured(configured);
     }
     fn suspended(&mut self, suspended: bool) {
+        SUSPENDED.store(suspended, Ordering::Relaxed);
         cm0_link::set_usb_suspended(suspended);
+    }
+    fn remote_wakeup_enabled(&mut self, enabled: bool) {
+        info!("usb_hid: remote wakeup {}", if enabled { "allowed" } else { "not allowed" });
+        WAKEUP_ALLOWED.store(enabled, Ordering::Relaxed);
     }
 }
