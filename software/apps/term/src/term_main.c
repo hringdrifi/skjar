@@ -1,5 +1,6 @@
 /*
- * skjar-term：ターミナル（software/apps/term/）。CM0 のシェルを、日本語も出る画面で使う。
+ * skjar-term：ターミナル（software/apps/term/）。SSH でほかの機械に入るか、CM0 のシェルを、日本語も出る画面で使う。
+ * 起動すると接続先を選ぶ画面を出す（前に繋いだ所、~/.ssh/config の Host、term.conf の host=、Local shell）。
  * tty1 のコンソールは日本語を出せないので、LVGL で字を描く端末を別に用意する（docs/design-decisions.md の 5.5 と
  * 同じ理由）。skjar-type などと同じく、タッチ UI（skjar-ui）とは別の実行ファイルで、コンソールか Apps タブから
  * 起動し、画面いっぱいに出す。シェルが終わると（exit、Ctrl+D）、アプリも終わる。
@@ -10,16 +11,21 @@
  *   （フレームバッファのロックを取り合う）。
  * PC（sdl、windows）：1920 × 480 の窓。Windows では ConPTY で cmd.exe を動かす（試すため）。
  *
- * 使い方：skjar-term [--shell <command>] [--font <ttf>] [--size <px>] [--scrollback <lines>] [--config <path>]
+ * 使い方：skjar-term [--ssh <user@host> | --local | --shell <command>] [--font <ttf>] [--size <px>] [--scrollback <lines>] [--config <path>]
  *                    [--look <name>] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]
  *                    [--zoom <percent>] [--snapshot <bmp> [--demo] [--scroll <lines>]] [--after <ms>] [--type <text>]
  *
  * 設定のファイル（skjar-ui の設定と同じフォルダの term.conf。1 行に 1 つ `名前=値`）：
- *   shell=<command>      動かすシェル（初めはユーザーのログインシェル）
+ *   host=<user@host>     選ぶ画面に出す接続先（何行でも）。~/.ssh/config の Host も出る
+ *   ssh=<command>        ssh のコマンド（初めは ssh。Linux では空白で区切って引数にする。例：ssh -o ServerAliveInterval=30）
+ *   shell=<command>      Local shell で動かすシェル（初めはユーザーのログインシェル）
  *   font=<ttf>           字のフォント（初めは IPA ゴシック）
  *   size=<px>            字の大きさ（初めは 20。1920 × 480 に 192 × 24 字）
  *   scrollback=<lines>   遡って見られる行の数（初めは 2000）
  *
+ * --ssh：選ぶ画面を出さず、すぐその接続先に繋ぐ（終わると選ぶ画面に戻る）。
+ * --local：選ぶ画面を出さず、この機械のシェルを動かす（終わるとアプリも終わる）。--shell も同じで、動かすものを決める。
+ * 前に繋いだ所は、term.conf と同じフォルダの term.hosts に書く（新しい順、20 まで）。
  * --look：確認用。ui.conf の look の代わりに、この見た目の色にする（plain glass steam sport cyber term）。
  * --snapshot：確認用。画面を BMP に書いて終わる。--demo を付けると、シェルを動かさずに、色や日本語、罫線を
  *   出した画面を書く。付けなければ、シェルを動かして --after の時間（ms。初めは 3000）たってから書く。
@@ -49,6 +55,7 @@
 #include "lvgl.h"
 
 #include "platform.h"
+#include "hosts.h"
 #include "settings.h"
 #include "term_view.h"
 
@@ -62,6 +69,8 @@ typedef struct {
     const char *vt_path;
     int zoom;
     const char *shell;
+    const char *ssh;
+    bool local;
     const char *font;
     int size;
     int scrollback;
@@ -91,7 +100,7 @@ static void request_quit(void)
 static void usage(const char *argv0)
 {
     fprintf(stderr,
-            "usage: %s [--shell <command>] [--font <ttf>] [--size <px>] [--scrollback <lines>] [--config <path>]\n"
+            "usage: %s [--ssh <user@host> | --local | --shell <command>] [--font <ttf>] [--size <px>] [--scrollback <lines>] [--config <path>]\n"
             "          [--look <name>] [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>]\n"
             "          [--zoom <percent>] [--snapshot <bmp> [--demo] [--scroll <lines>]] [--after <ms>] [--type <text>]\n", argv0);
 }
@@ -117,6 +126,8 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
         else if (strcmp(a, "--shell") == 0 && v) { opt.shell = v; i++; }
+        else if (strcmp(a, "--ssh") == 0 && v) { opt.ssh = v; i++; }
+        else if (strcmp(a, "--local") == 0) { opt.local = true; }
         else if (strcmp(a, "--font") == 0 && v) { opt.font = v; i++; }
         else if (strcmp(a, "--size") == 0 && v) { opt.size = atoi(v); i++; }
         else if (strcmp(a, "--scrollback") == 0 && v) { opt.scrollback = atoi(v); i++; }
@@ -274,6 +285,7 @@ static int create_display(void)
 /* ---- 設定のファイル ---- */
 
 static char conf_shell[512];
+static char conf_ssh[512];
 static char conf_font[600];
 static int conf_size, conf_scrollback = -1;
 
@@ -290,7 +302,11 @@ static void load_config(void)
     char line[800];
     while (fgets(line, sizeof line, f)) {
         line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "shell=", 6) == 0)
+        if (strncmp(line, "host=", 5) == 0)
+            hosts_add(line + 5);
+        else if (strncmp(line, "ssh=", 4) == 0)
+            snprintf(conf_ssh, sizeof conf_ssh, "%s", line + 4);
+        else if (strncmp(line, "shell=", 6) == 0)
             snprintf(conf_shell, sizeof conf_shell, "%s", line + 6);
         else if (strncmp(line, "font=", 5) == 0)
             snprintf(conf_font, sizeof conf_font, "%s", line + 5);
@@ -420,6 +436,20 @@ int main(int argc, char **argv)
 #endif
 
     settings_load(NULL);
+    {
+        /* term.conf と同じフォルダ（--config のときは、そのファイルのあるフォルダ） */
+        char recent[700];
+        snprintf(recent, sizeof recent, "%s" SEP "term.hosts", settings_dir());
+        if (opt.config_path) {
+            snprintf(recent, sizeof recent, "%s", opt.config_path);
+            char *cut = strrchr(recent, SEP[0]);
+            char *slash = strrchr(recent, '/');
+            if (slash && (!cut || slash > cut))
+                cut = slash;
+            snprintf(cut ? cut + 1 : recent, sizeof recent - (size_t)(cut ? cut + 1 - recent : 0), "term.hosts");
+        }
+        hosts_load(recent, NULL);
+    }
     load_config();
 
     term_options_t to;
@@ -429,6 +459,9 @@ int main(int argc, char **argv)
     to.font_px = opt.size ? opt.size : conf_size >= 10 && conf_size <= 80 ? conf_size : 20;
     to.scrollback = opt.scrollback > 0 ? opt.scrollback : conf_scrollback >= 0 ? conf_scrollback : 2000;
     to.look = opt.look >= 0 ? (look_t)opt.look : settings()->look;
+    to.pick = !opt.local && !opt.shell;
+    to.connect = opt.ssh;
+    to.ssh = conf_ssh[0] ? conf_ssh : NULL;
     to.demo = opt.demo;
     to.quit = request_quit;
 

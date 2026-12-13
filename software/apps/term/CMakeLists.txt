@@ -10,6 +10,7 @@ add_executable(skjar-term
     src/term_view.c
     src/vt.c
     src/pty.c
+    src/hosts.c
     ${SKJAR_COMMON_DIR}/src/keys_source.c
     ${SKJAR_COMMON_DIR}/src/platform.c
     ${SKJAR_COMMON_DIR}/src/settings.c
