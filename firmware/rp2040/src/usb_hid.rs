@@ -11,6 +11,8 @@
 //! - インターフェース 2：Vial（raw HID。使用ページ 0xFF60、32 バイト）。処理は main.rs が RMK の `VialService` で行う
 //! - インターフェース 3・4：ログ用の仮想シリアル（CDC-ACM）
 
+use core::sync::atomic::{AtomicU8, Ordering};
+
 use embassy_futures::join::join4;
 use embassy_futures::select::select;
 use embassy_rp::peripherals::USB;
@@ -144,7 +146,7 @@ pub async fn run(driver: Driver<'static, USB>) {
 
     let log = embassy_usb_logger::with_class!(1024, log::LevelFilter::Debug, log_class);
     let (reader, mut keyboard_writer) = keyboard.split();
-    // PC からの LED の状態（Caps Lock など）。いまはログに出すだけ
+    // PC からの LED の状態（Caps Lock など）。キーの RGB の表示に使う（rgb.rs）
     let leds = reader.run(false, LED_HANDLER.init(LedHandler));
 
     let writer = async {
@@ -201,10 +203,19 @@ pub async fn run(driver: Driver<'static, USB>) {
 /// PC が送ってくる LED の状態（出力レポート）
 struct LedHandler;
 
+/// PC から最後に受け取ったキーボードの LED（bit0 Num、bit1 Caps、bit2 Scroll …）
+static PC_LEDS: AtomicU8 = AtomicU8::new(0);
+
+/// PC から最後に受け取ったキーボードの LED（キーの RGB の Caps Lock の表示。rgb.rs）
+pub fn leds() -> u8 {
+    PC_LEDS.load(Ordering::Relaxed)
+}
+
 impl RequestHandler for LedHandler {
     fn set_report(&mut self, _id: ReportId, data: &[u8]) -> OutResponse {
-        if let Some(leds) = data.first() {
+        if let Some(&leds) = data.first() {
             info!("usb_hid: LEDs = 0b{:05b}", leds);
+            PC_LEDS.store(leds, Ordering::Relaxed);
         }
         OutResponse::Accepted
     }

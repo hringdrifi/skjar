@@ -74,7 +74,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | [tools/make_demo.py](tools/make_demo.py) と [tools/demo/](tools/demo/) | デモ動画を撮る（台本、見本の設定・ニュース・天気） |
 | [tools/aurora.py](tools/aurora.py) | 隠し機能の動画の見本「オーロラの海」を描く（numpy、Pillow、ffmpeg が要る。下の「隠し機能の動画」） |
 | [tools/fetch_weather.py](tools/fetch_weather.py) | 天気を Open-Meteo から取ってきて `weather.txt` にする（Python の標準ライブラリだけ） |
-| [tools/make_licenses.py](tools/make_licenses.py) | LVGL・フォントなどのライセンスの原文を `src/licenses.inc` にする（LVGL の版を上げたら走らせ直す） |
+| [tools/make_licenses.py](tools/make_licenses.py) | LVGL・フォント・RP2040 のファームのクレートなどのライセンスの原文を `src/licenses.inc` にする（LVGL の版を上げたとき、firmware/rp2040/Cargo.lock が変わったときに走らせ直す。cargo が要る） |
 
 ## ビルド
 

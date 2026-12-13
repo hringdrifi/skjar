@@ -352,8 +352,7 @@ pub fn press_power_key() {
     push_input(InputReport::consumer(0));
 }
 
-/// CM0 から最後に受け取ったキーボードの LED（bit0 Num、bit1 Caps、bit2 Scroll …）。
-#[allow(dead_code)]
+/// CM0 から最後に受け取ったキーボードの LED（bit0 Num、bit1 Caps、bit2 Scroll …）。キーの RGB の表示に使う（rgb.rs）
 pub fn leds() -> u8 {
     with_state(|s| s.leds)
 }
