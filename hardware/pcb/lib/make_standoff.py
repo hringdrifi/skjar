@@ -5,9 +5,8 @@
 #   "C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe" hardware/pcb/lib/make_standoff.py
 #
 # Writes skjar.pretty/Standoff_SMT_M2.5_L2_CaseScrew.kicad_mod and
-# 3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step. The footprint is placed on the front
-# like a mounting hole (the case script finds it by its reference H<n>); its pad is on B.Cu and the
-# model hangs under the board.
+# 3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step. Define the footprint on F.Cu and
+# place it on B.Cu so the placement file reports the solder side.
 #
 # Sizes from the Sinhoo drawing (SMTWE2520CTJ, M2.5*5*2+1.4, 2018-06-08): body 5.00 across and
 # 2.00 high, pilot 3.50 across and 1.40 long, thread M2.5 x 0.45, brass C3604, tin plated. The
@@ -26,7 +25,7 @@ BODY_D, BODY_L = 5.0, 2.0           # under the board
 PILOT_D, PILOT_L = 3.5, 1.4         # up through the board
 THREAD_MINOR = 2.05                 # M2.5 x 0.45, drawn as a plain hole
 HOLE = 3.7                          # NPTH in the board (Wurth)
-PAD = 6.0                           # copper ring on B.Cu round the hole (Wurth)
+PAD = 6.0                           # copper ring on F.Cu round the hole (Wurth)
 PASTE_R = (1.9, 2.95)               # paste: a ring cut in four (Wurth's stencil 3.8 / 5.9, 0.65 webs)
 PASTE_WEB = 0.65
 BOARD = 1.2                         # board thickness, for the model offset
@@ -49,8 +48,8 @@ def footprint():
              "soldered to the back of the board; the board is screwed down from the bottom of the case "
              "into it (M2.5 x 5). Its pilot (%.1f across, %.1f long) goes up through a %.1f hole and stands "
              "%.1f mm above the top of a %.1f mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad "
-             "from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like "
-             "the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts "
+             "from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. "
+             "The case script hardware/case/make_case.py puts "
              "a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py"
              % (BODY_D, BODY_L, PILOT_D, PILOT_L, HOLE, PILOT_L - BOARD, BOARD))
     out = ['(footprint "%s"' % NAME, '\t(version 20260206)', '\t(generator "pcbnew")',
@@ -62,18 +61,19 @@ def footprint():
            prop % ("Description", "SMT standoff M2.5 x 2 mm, on the back", "0 0 0", "F.Fab", u()),
            '\t(attr smd)',
            '\t(duplicate_pad_numbers_are_jumpers no)']
-    out += [circle(PILOT_D / 2, "F.Fab", 0.1), circle(PILOT_D / 2 + CRT_OFF, "F.CrtYd", 0.05),
-            circle(BODY_D / 2, "B.Fab", 0.1), circle(max(BODY_D, PAD) / 2 + CRT_OFF, "B.CrtYd", 0.05)]
-    out.append('\t(fp_text user "${REFERENCE}" (at 0 0 0) (layer "B.Fab") (uuid "%s") '
-               '(effects (font (size 0.8 0.8) (thickness 0.12)) (justify mirror)))' % u())
-    # One NPTH pad with copper on B.Cu: an SMD pad over a separate NPTH fails the hole clearance and the
+    out += [circle(PILOT_D / 2, "B.Fab", 0.1), circle(PILOT_D / 2 + CRT_OFF, "B.CrtYd", 0.05),
+            circle(BODY_D / 2, "F.Fab", 0.1), circle(max(BODY_D, PAD) / 2 + CRT_OFF, "F.CrtYd", 0.05)]
+    out.append('\t(fp_text user "${REFERENCE}" (at 0 0 0) (layer "F.Fab") (uuid "%s") '
+               '(effects (font (size 0.8 0.8) (thickness 0.12))))' % u())
+    # One NPTH pad with copper on F.Cu: an SMD pad over a separate NPTH fails the hole clearance and the
     # solder mask bridge checks (KiCad's own Wurth footprint fails the first too)
     out.append('\t(pad "1" np_thru_hole circle (at 0 0) (size %.2f %.2f) (drill %.2f) '
-               '(layers "B.Cu" "B.Mask") (uuid "%s"))' % (PAD, PAD, HOLE, u()))
+               '(layers "F.Cu" "F.Mask") (uuid "%s"))' % (PAD, PAD, HOLE, u()))
     out += paste()
     out.append('\t(embedded_fonts no)')
-    out.append('\t(model "${KIPRJMOD}/lib/3dmodels/%s" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) '
-               '(rotate (xyz 0 0 0)))' % MODEL)
+    # Convert the existing STEP frame to the component side before KiCad flips the footprint.
+    out.append('\t(model "${KIPRJMOD}/lib/3dmodels/%s" (offset (xyz 0 0 %.1f)) (scale (xyz 1 1 1)) '
+               '(rotate (xyz 180 0 0)))' % (MODEL, -BOARD))
     out.append(')')
     return "\n".join(out) + "\n"
 
@@ -91,14 +91,14 @@ def paste():
         angles = [a0 + (a1 - a0) * i / 12 for i in range(13)]
         pts = [(r1 * math.cos(math.radians(a)), r1 * math.sin(math.radians(a))) for a in angles]
         pts += [(r0 * math.cos(math.radians(a)), r0 * math.sin(math.radians(a))) for a in reversed(angles)]
-        xy = " ".join("(xy %.4f %.4f)" % (x - ax, y - ay) for x, y in pts)
-        out.append('\t(pad "" smd custom (at %.4f %.4f) (size 0.5 0.5) (layers "B.Paste") '
+        xy = " ".join("(xy %.4f %.4f)" % (x - ax, ay - y) for x, y in pts)
+        out.append('\t(pad "" smd custom (at %.4f %.4f) (size 0.5 0.5) (layers "F.Paste") '
                    '(options (clearance outline) (anchor circle)) '
-                   '(primitives (gr_poly (pts %s) (width 0) (fill yes))) (uuid "%s"))' % (ax, ay, xy, u()))
+                   '(primitives (gr_poly (pts %s) (width 0) (fill yes))) (uuid "%s"))' % (ax, -ay, xy, u()))
     return out
 
 
-# Model frame: z = 0 on the top of the board (the footprint is on the front), the body under a
+# Model frame: z = 0 on the top of the board, the body under a
 # 1.2 mm board.
 def model(path):
     import FreeCAD as App
