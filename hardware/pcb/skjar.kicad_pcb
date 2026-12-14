@@ -127,14 +127,14 @@
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "22158b0c-0545-4576-b496-91832516c7f5")
 		(at 44.846875 22.775)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H1"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "0c00b04c-9801-4463-b54c-39249ed6a8b9")
 			(effects
@@ -142,11 +142,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "8aaba77e-8ced-454e-871b-64a214c392a0")
 			(effects
@@ -154,11 +155,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "5c02f791-bb33-4f7a-b173-4bca12b0e6ad")
 			(effects
@@ -166,11 +168,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "f1aabf45-182b-4f72-92be-434db7afc425")
 			(effects
@@ -178,12 +181,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "e800a083-5aee-41d0-8dba-316fedb731b0")
 			(effects
@@ -191,12 +195,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "fbb40e58-d849-49d1-85ac-8e8c841dd6a7")
 			(effects
@@ -204,6 +209,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -422,25 +428,25 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "229e69b0-99e0-4fbd-ba60-2715cdfd0bed")
 		(at 148.43125 152.4)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H7"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "60aabb95-97ed-4dfe-86a8-72a8dbc425f1")
 			(effects
@@ -448,11 +454,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "5cc2420d-1165-4334-94f8-e2bf7c90bc4d")
 			(effects
@@ -460,11 +467,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "b1efa78d-12a2-4c36-b074-934307bed68c")
 			(effects
@@ -472,11 +480,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "cc4857e8-99cb-4d83-bc4b-f1f699519c4f")
 			(effects
@@ -484,12 +493,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "135ad180-0136-465a-acbb-716c83a87830")
 			(effects
@@ -497,12 +507,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "09086ee0-32fd-4bac-8b4e-fb8aa4e6b232")
 			(effects
@@ -510,6 +521,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -728,25 +740,25 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "2f6bf90e-3296-4017-be5e-9373d4ae41fe")
 		(at 44.846875 79.775)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H3"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "b7bfd38c-ee10-478d-900e-842b66cb04e4")
 			(effects
@@ -754,11 +766,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "3da9ce75-358c-49e1-9927-75a6fc54bcf7")
 			(effects
@@ -766,11 +779,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "bcaa5ebe-2251-4299-9a4a-94022f273903")
 			(effects
@@ -778,11 +792,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "b5a59f8e-580a-4b53-880d-4cff4cd8c5cb")
 			(effects
@@ -790,12 +805,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "8a792daf-b668-458b-b5ae-6c8c761c95b0")
 			(effects
@@ -803,12 +819,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "2aaff8c4-3cb4-413a-9d53-f1eb1d675bfd")
 			(effects
@@ -816,6 +833,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -1034,13 +1052,13 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
@@ -1856,14 +1874,14 @@
 		(embedded_fonts no)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "569a4ee4-8d66-4855-881e-85de4a8ef07a")
 		(at 55.5625 152.4)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H6"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "6d97542d-d289-4ff6-835d-81f3f38f3ea9")
 			(effects
@@ -1871,11 +1889,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "2e8fbf54-e42f-4f24-8921-f010d0dc06e5")
 			(effects
@@ -1883,11 +1902,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "5318c18f-3c20-4cb3-a56b-62bba6638a0b")
 			(effects
@@ -1895,11 +1915,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "43ab47bc-e340-40da-b627-7ad91654d58d")
 			(effects
@@ -1907,12 +1928,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "f9565314-7ac8-4d77-90f8-efd52e2b684f")
 			(effects
@@ -1920,12 +1942,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "002f1430-d78f-4f66-b57b-c90c4f75b70e")
 			(effects
@@ -1933,6 +1956,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -2151,13 +2175,13 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
@@ -2780,14 +2804,14 @@
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "62a31a82-de89-4dac-90d4-66bca48bcd53")
 		(at 247.65 79.771875)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H5"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "2a78e936-a96d-4eac-86e7-908fc1472ed4")
 			(effects
@@ -2795,11 +2819,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "8d3d416e-a8d8-4e52-b0db-f7502cff8699")
 			(effects
@@ -2807,11 +2832,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "73afe6d7-d35c-4597-9f68-243f41b0e781")
 			(effects
@@ -2819,11 +2845,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "c8792572-dffc-4d0d-8647-caedc69900f3")
 			(effects
@@ -2831,12 +2858,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "0b04a491-807d-4b14-aeb8-fbf864aaca0e")
 			(effects
@@ -2844,12 +2872,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "3b58cc49-a1f5-4524-8197-f058ec9c0e2e")
 			(effects
@@ -2857,6 +2886,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -3075,13 +3105,13 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
@@ -3442,14 +3472,14 @@
 		(embedded_fonts no)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "e0b4b04a-564a-4f1e-9e9b-133fa991dc9d")
 		(at 148.43125 79.775)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H4"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "3e48a83d-3d3b-4880-8fa6-0421e12c3864")
 			(effects
@@ -3457,11 +3487,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "7a452d31-7a4e-4bf1-96f7-1c8c55ba88c8")
 			(effects
@@ -3469,11 +3500,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "f65d03ed-b6d8-47de-96db-8818447b9ff1")
 			(effects
@@ -3481,11 +3513,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "c8fc663f-c505-4197-b55a-00b8cc8a5bff")
 			(effects
@@ -3493,12 +3526,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "fd9372bf-f809-4841-bc5d-905106feb5ee")
 			(effects
@@ -3506,12 +3540,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "75bc80e4-7b39-4d20-976a-dbbf8a756ee9")
 			(effects
@@ -3519,6 +3554,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -3737,25 +3773,25 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "ef5b956f-6ff8-4b32-a1f8-94f3e5b1e482")
 		(at 238.9188 152.4)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H8"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "74e8bd95-236b-4c17-bcbe-7a3d17af4a99")
 			(effects
@@ -3763,11 +3799,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "92d77507-3986-4eb3-9571-155bd91e32a4")
 			(effects
@@ -3775,11 +3812,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "294d655f-60b0-4004-9221-53d865ec2f13")
 			(effects
@@ -3787,11 +3825,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "4dc0ceb5-e97c-4a83-99a4-ab27098b4278")
 			(effects
@@ -3799,12 +3838,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "4010b6be-7fae-4da4-99b1-be87c3d5b46f")
 			(effects
@@ -3812,12 +3852,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "ea0419a7-5e60-4088-821b-a8d8a4eec0d1")
 			(effects
@@ -3825,6 +3866,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -4043,25 +4085,25 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
 	(footprint "Skjar:Standoff_SMT_M2.5_L2_CaseScrew"
-		(layer "F.Cu")
+		(layer "B.Cu")
 		(uuid "f6d36358-b104-4f9e-8863-e0588836509c")
 		(at 167.48125 22.774519)
-		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on the front like the other mounting holes: the pad is on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
+		(descr "SMT standoff M2.5, 5.00 across, 2 mm high (Sinhoo SMTWE2520CTJ, LCSC C36498731), soldered to the back of the board; the board is screwed down from the bottom of the case into it (M2.5 x 5). Its pilot (3.5 across, 1.4 long) goes up through a 3.7 hole and stands 0.2 mm above the top of a 1.2 mm board. Same size as Wurth WA-SMSI 9774020151R; hole and pad from Wurth (max. torque 0.35 N m for Wurth, not given by Sinhoo). Place it on B.Cu. The case script hardware/case/make_case.py puts a pedestal under every footprint whose reference is H<n>. Made by lib/make_standoff.py")
 		(tags "standoff SMT M2.5 mounting case")
 		(property "Reference" "H2"
-			(at 0 -3.6 0)
-			(layer "F.Fab")
+			(at 0 3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "3c4b16e9-9bb3-4429-8106-26e38d7633d8")
 			(effects
@@ -4069,11 +4111,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Value" "SMTWE2520CTJ"
-			(at 0 3.6 0)
-			(layer "F.Fab")
+			(at 0 -3.6 0)
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "cbf3a3cb-560a-41d9-8261-1185cdcd5570")
 			(effects
@@ -4081,11 +4124,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Datasheet" "https://www.lcsc.com/datasheet/C36498731.pdf"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "7d6a247e-cfbf-467e-b169-0a1a59f67d85")
 			(effects
@@ -4093,11 +4137,12 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "Description" "SMT standoff M2.5 x 2 mm on the back of the board; the case screws into it from below"
 			(at 0 0 0)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "18f671ae-e87a-4cb9-a16e-7e48b375d110")
 			(effects
@@ -4105,12 +4150,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "LCSC" "C36498731"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "4d440340-96e5-47ee-ac57-6de344fcab5d")
 			(effects
@@ -4118,12 +4164,13 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property "MPN" "SMTWE2520CTJ"
 			(at 0 0 0)
 			(unlocked yes)
-			(layer "F.Fab")
+			(layer "B.Fab")
 			(hide yes)
 			(uuid "5cef2331-ffdb-42fd-91ad-0a88b7f65aa4")
 			(effects
@@ -4131,6 +4178,7 @@
 					(size 1 1)
 					(thickness 0.15)
 				)
+				(justify mirror)
 			)
 		)
 		(property ki_fp_filters "MountingHole*")
@@ -4349,13 +4397,13 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 0)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 0)
+				(xyz 180 0 0)
 			)
 		)
 	)
