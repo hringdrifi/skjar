@@ -39,8 +39,11 @@ BOARD = (34.131, 15.725, 262.731, 161.925)      # Edge.Cuts, x0 y0 x1 y1 (replac
 BOARD_TOP = 1.2
 DISPLAY_FRAME = (-120.325, -34.075, 120.325, 34.075)   # glass pocket (the User.Drawings frame), relative to the display
 DISPLAY_RAISE = 0.04            # the display sits this much higher than before (2026-11-10: +0.035, then -0.2; 2026-11-29: +0.205, glass top 11.0 above the board top), before it leans back
-GLASS_TOP = 12.16 + DISPLAY_RAISE   # top of the cover glass (DISP1 model, Z set by hand), with the display flat
-GLASS_BOTTOM = 11.46 + DISPLAY_RAISE
+GLASS_THICKER = 1.0             # the real panel is this much thicker, glass to back cover, than Waveshare's drawing
+                                # (2026-12-14, measured: glass top to stud tip 14.5, to back cover about 9; drawing 13.45
+                                # and 8.05). The studs sit where they did, so only the glass, and the case top, go up
+GLASS_TOP = 12.16 + DISPLAY_RAISE + GLASS_THICKER   # top of the cover glass (DISP1 model, Z set by hand, + the above)
+GLASS_BOTTOM = 11.46 + DISPLAY_RAISE + GLASS_THICKER
 GLASS_HALF_DEPTH = 34.0         # glass, front edge to the centre (both display models)
 DISPLAY_CENTRE = (148.43125, 51.725)   # DISP1 (replaced by the board file's)
 COVER = (-114.35, -33.05, 118.15, 33.05)       # back cover of the TOUCH-A, relative to the glass centre (DISP1 at 0 deg)
@@ -52,7 +55,7 @@ LOWEST_PART = -1.9              # bottom of the key sockets (the parts at the fr
 # ---- Case ------------------------------------------------------------------------------------------
 ANGLE = 3.5                     # typing angle, degrees (3.0 from 2026-11-09 to 11-29)
 DISPLAY_TILT = 0.0              # the display leans back this much more than the keys (front edge of the glass stays; 5.0 from 2026-11-09 to 11-29)
-DECK_DROP = 4.0                 # the key area is this much lower than the glass
+DECK_DROP = 4.0 + GLASS_THICKER   # the key area is this much lower than the glass (it stays where it was in 2026-11-29)
 DECK_START = 1.25               # the step starts this far in front of the glass pocket (1.2 until 2026-11-29; 1.25 from the user's touched-up model)
 RAMP_ANGLE = 15.0               # slope of the step, degrees
 ROUNDS = False                  # rounds and fillets (top and bottom edges, the slope, the inside corners); off for now
