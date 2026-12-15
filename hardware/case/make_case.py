@@ -91,6 +91,7 @@ SCREW_D = 2.7                   # clearance hole
 HEAD_D = 5.0
 HEAD_H = 1.0
 CBORE_D = HEAD_D + 0.4          # hole for the head and the screwdriver, from the bottom of the case
+CBORE_CHAMFER = 0.1             # 45 deg chamfer round its mouth (2026-12-15, from the user's model)
 STUD_SCREW_D = SCREW_D
 STUD_HEAD_D = CBORE_D
 STUD_HEAD_RECESS = 2.0          # the screw head sits at least this far up from the bottom of the case
@@ -178,10 +179,10 @@ RIB_SLIDE = {"C413": 4.0, "LS401": 3.0}
 BOARD_SUPPORTS = [(55.0, "right")]
 SUPPORT_L = 3.5                 # from the wall of the well: GAP of it beside the board, the rest (3.05) under its edge
 # Display parts that come through the board (relative to the glass centre, display at 0 deg like COVER): what hangs
-# through the notch at the back edge, and the standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across)
-RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)] + \
-    [(x - 2.75, y - 2.75, x + 2.75, y + 2.75) for x, y in ((21.70, 20.495), (21.70, -28.505),
-                                                           (-36.30, 20.495), (-36.30, -28.505))]
+# through the notch at the back edge. The case is for the TOUCH-A only, so the ribs no longer leave room for the
+# standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across, at (21.70, 20.495), (21.70, -28.505), (-36.30, 20.495) and
+# (-36.30, -28.505)); 2026-12-15, as in the user's model
+RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)]
 
 
 
@@ -602,6 +603,12 @@ for sx, sy in STUDS:
 for x, y in PCB_SCREWS:
     case = case.cut(cyl(x, y, SCREW_D, DEEP, 1.0))
     case = case.cut(cyl(x, y, CBORE_D, DEEP, HEAD_SEAT))
+# 45 deg chamfer round the mouth of every counterbore in the bottom (square to the sloping bottom, like the SKUF slots)
+for x, y, d in [(cx + sx, cy + sy, STUD_HEAD_D) for sx, sy in STUDS] + [(x, y, CBORE_D) for x, y in PCB_SCREWS]:
+    c = CBORE_CHAMFER
+    cone = Part.makeCone(d / 2 + c + 0.5, d / 2, c + 0.5, V(0, 0, -0.5))   # carried on 0.5 below the bottom
+    cone.rotate(V(0, 0, 0), V(1, 0, 0), -ANGLE)
+    case = case.cut(cone.translated(V(x, -y, bottom(y))))
 for ref, dx, z, w, h, r in BACK_PORTS:
     case = case.cut(slot_y(PARTS[ref][0] + dx, z, w, h, r, Y0 - 1, board_well[1] + 1))
 for ref, m, depth, ch in PORT_RECESSES:
