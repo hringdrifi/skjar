@@ -11,7 +11,8 @@ case on a desk, rotate it -ANGLE degrees about X (front edge down).
 
 One piece: the connectors on the back edge of the board stick out into the holes of the back wall, so the board
 goes in tilted (back edge first) and is then laid down; the top of the key area is lowered (DECK_DROP) to leave room
-for that. Modelled after the user's Fusion model skjar-case.step (2026-11-03).
+for that. Modelled after the user's Fusion model (2026-11-03; with their edits of 2026-12-01 and 12-02 brought in on
+2026-12-15, archive/skjar-case-handmade-20261202.step). Its output is the case (KiCad's CASE1 shows it).
 
 Read from the board file (save the board first):
 - the case outline (plan view): the lines, arcs, rectangles and circles on the user layer CASE_LAYER;
@@ -39,8 +40,10 @@ BOARD = (34.131, 15.725, 262.731, 161.925)      # Edge.Cuts, x0 y0 x1 y1 (replac
 BOARD_TOP = 1.2
 DISPLAY_FRAME = (-120.325, -34.075, 120.325, 34.075)   # glass pocket (the User.Drawings frame), relative to the display
 DISPLAY_RAISE = 0.04            # the display sits this much higher than before (2026-11-10: +0.035, then -0.2; 2026-11-29: +0.205, glass top 11.0 above the board top), before it leans back
-GLASS_TOP = 12.16 + DISPLAY_RAISE   # top of the cover glass (DISP1 model, Z set by hand), with the display flat
-GLASS_BOTTOM = 11.46 + DISPLAY_RAISE
+DISPLAY_SPONGE = 1.0            # the real panel is this much thicker than Waveshare's drawing (the sponge between the LCD and the
+                                # metal case, 2026-12-15): the glass and the top round it go up, the back and the studs stay
+GLASS_TOP = 12.16 + DISPLAY_RAISE + DISPLAY_SPONGE   # top of the cover glass (DISP1 model, Z set by hand), with the display flat
+GLASS_BOTTOM = 11.46 + DISPLAY_RAISE + DISPLAY_SPONGE
 GLASS_HALF_DEPTH = 34.0         # glass, front edge to the centre (both display models)
 DISPLAY_CENTRE = (148.43125, 51.725)   # DISP1 (replaced by the board file's)
 COVER = (-114.35, -33.05, 118.15, 33.05)       # back cover of the TOUCH-A, relative to the glass centre (DISP1 at 0 deg)
@@ -52,18 +55,20 @@ LOWEST_PART = -1.9              # bottom of the key sockets (the parts at the fr
 # ---- Case ------------------------------------------------------------------------------------------
 ANGLE = 3.5                     # typing angle, degrees (3.0 from 2026-11-09 to 11-29)
 DISPLAY_TILT = 0.0              # the display leans back this much more than the keys (front edge of the glass stays; 5.0 from 2026-11-09 to 11-29)
-DECK_DROP = 4.0                 # the key area is this much lower than the glass
+DECK_DROP = 4.0 + DISPLAY_SPONGE   # the key area is this much lower than the glass (it stays where it was)
 DECK_START = 1.25               # the step starts this far in front of the glass pocket (1.2 until 2026-11-29; 1.25 from the user's touched-up model)
 RAMP_ANGLE = 15.0               # slope of the step, degrees
 ROUNDS = False                  # rounds and fillets (top and bottom edges, the slope, the inside corners); off for now
                                 # (2026-11-28: a plain case first)
-RAMP_R = 9.0 if ROUNDS else 0.0   # radius of the rounds at both ends of the slope
+RAMP_R = 8.0                    # radius of the rounds at both ends of the slope (2026-12-15, from the user's model)
 GLASS_GAP = 0.175               # glass pocket around the glass, each side (0.22 until 2026-11-29)
 BEZEL = 3.75                    # top bezel around the glass (back, left, right)
 FRONT_BEZEL = 3.75              # from the key well to the front edge
 CORNER_R = 6.0                  # outer corner radius (plan view)
-EDGE_FILLET = 1.0 if ROUNDS else 0.0   # round-over of the top outer edge (made smaller if it does not fit)
-BOTTOM_FILLET = 0.3 if ROUNDS else 0.0   # round-over of the bottom outer edge
+EDGE_FILLET = 1.0               # round-over of the top outer edge (made smaller if it does not fit; 2026-12-15, from the
+                                # user's model)
+BOTTOM_FILLET = 1.0             # round-over of the bottom outer edge (2026-12-15, from the user's model)
+WELL_TOP_FILLET = 0.3           # round-over of the top edge of the key well, in front of the glass pocket (the same)
 GAP = 0.45                      # board to wall (the walls left, right and front are 7.0 mm)
 FLOOR = 2.0                     # floor thickness, at least (1.6 until 2026-11-29)
 FLOOR_GAP = 0.6                 # lowest part to the inside of the floor (at the front)
@@ -86,6 +91,7 @@ SCREW_D = 2.7                   # clearance hole
 HEAD_D = 5.0
 HEAD_H = 1.0
 CBORE_D = HEAD_D + 0.4          # hole for the head and the screwdriver, from the bottom of the case
+CBORE_CHAMFER = 0.1             # 45 deg chamfer round its mouth (2026-12-15, from the user's model)
 STUD_SCREW_D = SCREW_D
 STUD_HEAD_D = CBORE_D
 STUD_HEAD_RECESS = 2.0          # the screw head sits at least this far up from the bottom of the case
@@ -116,8 +122,11 @@ BACK_PORTS = [("J2", 0.0, -1.68, 9.54, 3.76, 1.5),           # USB-C (shell 8.94
               ("J1", 0.0, -1.68, 9.54, 3.76, 1.5),           # USB-C (shell 8.94 x 3.26; was 10.0 x 4.4 at z -1.63)
               ("J402", 0.0, -2.5, 5.6, 5.6, 2.8),            # audio, round (was 7.0)
               ("J201", 0.0, -1.4, 13.0, 2.0, 0.5)]           # microSD: card 0.75-1.75 below the board, its grip 0.3 more away from it (was 14.5 x 4.0 at z -2.0)
-# Recesses in the outside of the back wall round an opening: (part, margin round the opening, depth from the outside)
-PORT_RECESSES = [("J201", 2.0, 1.0)]                         # microSD: the locked card comes out past the recess (2026-11-29)
+# Recesses in the outside of the back wall round an opening: (part, margin round the opening at the bottom of the
+# recess, depth from the outside, 45 deg chamfer at its rim)
+PORT_RECESSES = [("J201", 2.0, 1.0, 1.0),                    # microSD: the locked card comes out past the recess (2026-11-29;
+                                                              # the chamfer 2026-12-15, from the user's model)
+                 ("J402", 1.2, 1.0, 1.0)]                    # audio: 8.0 at the bottom, 10.0 at the outside (the same)
 # Holes in the floor, under a part: (part, diameter)
 FLOOR_HOLES = [("SW101", 3.0)]                                # BOOTSEL
 # Slots for SKUF feet in the bottom (https://github.com/Zambumon/SKUF, 2026-11-30): "42x6x0.5mm, 6mm endcaps and a
@@ -141,6 +150,8 @@ VENT_PITCH = 4.0                # centre to centre
 VENT_MARGIN = 2.0               # inside the courtyard by this much
 VENT_CLEAR = 1.5                # from a rib, a SKUF slot or a hole in the floor
 VENT_MIN_L = 6.0                # shorter pieces are left out
+VENT_Y_MAX = 55.0               # only rows behind this KiCad y (the rib at y 55): the user closed the two rows in front
+                                # of it in their model (2026-12-01)
 
 # Ribs on the inside of the floor (2026-11-29). Flat tops RIB_TOP under the board, so they grow towards the back and
 # fade out where the floor comes closer than that (about y 153.7). They do not touch the board.
@@ -149,9 +160,11 @@ RIB_TOP = -3.0                  # top of the ribs (the bottom of the board is 0)
 RIBS_X = [76.43, 112.43, 148.43, 184.43, 220.43]   # ribs running front to back, at these KiCad x
 RIBS_Y = [55.0, 79.78]                             # ribs running left to right, at these KiCad y
 RIB_CLEAR = 0.5                 # ribs stay this far from the courtyards below and from the floor holes
-WALL_WEB_GAP = 1.0              # a column closer than this to the inside of the back wall gets a web (RIB_T thick) to
-                                # it, from the floor to the top of the column (2026-12-01: H1, H2 and the back right
-                                # display stud stood 0.27 mm off the wall, a thin slot down to the floor)
+WALL_WEB_GAP = 1.0              # a column closer than this to the inside of the back, left or right wall (or into it) is
+                                # tied to the wall by a block as wide as the column, from the wall to its centre, from
+                                # the floor to the top of the column (2026-12-15, as in the user's model; a web RIB_T
+                                # thick to the back wall from 2026-12-01: H1, H2 and the back right display stud stood
+                                # 0.27 mm off the wall, a thin slot down to the floor)
 # Parts under the board that come below about -2.5 (from the board's 3D models, 2026-11-29); the ribs leave out
 # their courtyards (LS401, the speaker glued to the back of the board, 6.35 deep, since 2026-11-29)
 RIB_PARTS = ["J1", "J2", "J401", "J402", "C4", "C412", "C413", "C206", "BT401", "J302", "LS401"]
@@ -166,10 +179,10 @@ RIB_SLIDE = {"C413": 4.0, "LS401": 3.0}
 BOARD_SUPPORTS = [(55.0, "right")]
 SUPPORT_L = 3.5                 # from the wall of the well: GAP of it beside the board, the rest (3.05) under its edge
 # Display parts that come through the board (relative to the glass centre, display at 0 deg like COVER): what hangs
-# through the notch at the back edge, and the standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across)
-RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)] + \
-    [(x - 2.75, y - 2.75, x + 2.75, y + 2.75) for x, y in ((21.70, 20.495), (21.70, -28.505),
-                                                           (-36.30, 20.495), (-36.30, -28.505))]
+# through the notch at the back edge. The case is for the TOUCH-A only, so the ribs no longer leave room for the
+# standoffs of the 8.8inch DSI LCD (DISP2, 5.5 across, at (21.70, 20.495), (21.70, -28.505), (-36.30, 20.495) and
+# (-36.30, -28.505)); 2026-12-15, as in the user's model
+RIB_DISPLAY_KEEPOUT = [(-44.17, 12.775, -23.37, 32.575)]
 
 
 
@@ -380,6 +393,21 @@ def slot_y(x, z, w, h, r, y0, y1):
     return box.makeFillet(r, edges)
 
 
+def rounded_wire_y(x, z, w, h, r, y):
+    """Outline of slot_y's opening, in the plane at KiCad y."""
+    if abs(w - h) < 1e-9 and r >= w / 2 - 1e-9:
+        return Part.Wire(Part.makeCircle(w / 2, V(x, -y, z), V(0, 1, 0)))
+    r = min(r, w / 2 - 0.01, h / 2 - 0.01)
+    u, v = w / 2, h / 2
+    p = lambda a, b: V(x + a, -y, z + b)
+    s = r * (1 - math.sqrt(0.5))
+    edges = [Part.LineSegment(p(-u + r, -v), p(u - r, -v)), Part.Arc(p(u - r, -v), p(u - s, -v + s), p(u, -v + r)),
+             Part.LineSegment(p(u, -v + r), p(u, v - r)), Part.Arc(p(u, v - r), p(u - s, v - s), p(u - r, v)),
+             Part.LineSegment(p(u - r, v), p(-u + r, v)), Part.Arc(p(-u + r, v), p(-u + s, v - s), p(-u, v - r)),
+             Part.LineSegment(p(-u, v - r), p(-u, -v + r)), Part.Arc(p(-u, -v + r), p(-u + s, -v + s), p(-u + r, -v))]
+    return Part.Wire([e.toShape() for e in edges])
+
+
 cx, cy = DISPLAY_CENTRE
 if OUTLINE_EDGES:
     _wire = Part.Wire(Part.__sortEdges__(OUTLINE_EDGES))
@@ -403,7 +431,7 @@ def deck():
     """Solid under the top surface: in the plane of the (leaning) glass over the display, then a rounded slope down
     to the key area (DECK_DROP lower), seen from the side (KiCad y, z) and extruded across the case."""
     a, r, d = math.radians(RAMP_ANGLE), RAMP_R, DECK_DROP
-    y1 = DISPLAY_FRAME[3] + DECK_START
+    y1 = DISPLAY_FRAME[3] + DECK_START - r * math.tan(a / 2)    # DECK_START: where the slope starts without the round
     run = (d - 2 * r * (1 - math.cos(a))) / math.sin(a)          # straight part of the slope
     y2, z2 = y1 + r * math.sin(a), TOP - r * (1 - math.cos(a))
     y3, z3 = y2 + run * math.cos(a), z2 - run * math.sin(a)
@@ -432,8 +460,18 @@ def on_rim(e, rim, top=True):
     p = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
     ends = [v.Point for v in e.Vertexes]
     vertical = len(ends) == 2 and abs(ends[0].x - ends[1].x) < 1e-6 and abs(ends[0].y - ends[1].y) < 1e-6
-    level = p.z > TOP - DECK_DROP - 0.5 if top else p.z < bottom(Y1) + 0.5
+    # the bottom: on the bottom face itself (an opening low in the back wall, like the USB-C, is not part of the rim)
+    level = p.z > TOP - DECK_DROP - 0.5 if top else abs(p.z - bottom(-p.y)) < 0.01
     return not vertical and level and rim.distToShape(Part.Vertex(V(p.x, p.y, 0)))[0] < 1e-4
+
+
+def on_well_top(e):
+    """An edge along the top of the key well (the key area, the slope and the strip in front of the glass pocket)."""
+    p = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
+    ends = [v.Point for v in e.Vertexes]
+    vertical = len(ends) == 2 and abs(ends[0].x - ends[1].x) < 1e-6 and abs(ends[0].y - ends[1].y) < 1e-6
+    return (not vertical and p.z > TOP - DECK_DROP - 0.01 and -p.y > DISPLAY_FRAME[3] + 0.01
+            and key_well_wire.distToShape(Part.Vertex(V(p.x, p.y, 0.5)))[0] < 1e-4)
 
 
 def round_over(shape, edges, radius, name):
@@ -459,7 +497,11 @@ cut = rrect(*board_well, WELL_R, DEEP, ledge, WELL_FRONT_R).common(wedge(floor_i
 cover_space = rrect(*cover_well, COVER_R, BOARD_TOP - 0.2, ledge)
 cut = cut.fuse(cover_space).fuse(tilted(cover_space))
 cut = cut.fuse(tilted(rrect(*DISPLAY_FRAME, GLASS_R, ledge, TOP_MAX + 10)))   # glass pocket
-cut = cut.fuse(rrect(board_well[0], DISPLAY_FRAME[3] - 1.0, board_well[2], board_well[3], WELL_R, ledge, TOP + 1, WELL_FRONT_R))   # key well
+key_well = rrect(board_well[0], DISPLAY_FRAME[3] - 1.0, board_well[2], board_well[3], WELL_R, ledge, TOP + 1, WELL_FRONT_R)
+cut = cut.fuse(key_well)
+key_well_wire = Part.Wire(Part.__sortEdges__([e for e in key_well.Edges if all(abs(v.Point.z - ledge) < 1e-6
+                                                                               for v in e.Vertexes)]))
+key_well_wire.translate(V(0, 0, 0.5 - ledge))    # its outline, at z 0.5 like the points on_well_top tests
 case = case.cut(cut)
 solid_outline = outer.common(wedge(bottom, TOP_MAX))
 
@@ -532,12 +574,16 @@ for sx, sy in STUDS:
                     min(tip.z, STUD_BOSS_STEP - STUD_BOSS_D / 2 * math.sin(math.radians(DISPLAY_TILT))), "display stud"))
 webs = []
 for x, y, d, top, what in columns:
-    gap = y - d / 2 - board_well[1]
-    if gap < WALL_WEB_GAP:
-        web = Part.makeBox(RIB_T, y - board_well[1] + 0.5, top - DEEP, V(x - RIB_T / 2, -y, DEEP))
-        case = case.fuse(web.common(solid_outline))
-        webs.append("%s %.2f %.2f (%.2f off the wall, up to z %.2f)" % (what, x, y, gap, top))
-print("webs from the columns to the back wall (%.1f thick): %s" % (RIB_T, "; ".join(webs) or "none"))
+    r = d / 2
+    for wall, gap, (x0, y0, x1, y1) in (
+            ("back", y - r - board_well[1], (x - r, board_well[1] - 0.5, x + r, y)),
+            ("left", x - r - board_well[0], (board_well[0] - 0.5, y - r, x, y + r)),
+            ("right", board_well[2] - x - r, (x, y - r, board_well[2] + 0.5, y + r))):
+        if gap < WALL_WEB_GAP:
+            block = Part.makeBox(x1 - x0, y1 - y0, top - DEEP, V(x0, -y1, DEEP))
+            case = case.fuse(block.common(solid_outline))
+            webs.append("%s %.2f %.2f to the %s wall (%.2f off it, up to z %.2f)" % (what, x, y, wall, gap, top))
+print("columns tied to the walls: %s" % ("; ".join(webs) or "none"))
 print("display studs (leaning %g deg): tip height; boss centre at the board (z 0.6) vs the hole" % DISPLAY_TILT)
 for sx, sy in STUDS:
     tip = stud_tip(sx, sy)
@@ -557,11 +603,22 @@ for sx, sy in STUDS:
 for x, y in PCB_SCREWS:
     case = case.cut(cyl(x, y, SCREW_D, DEEP, 1.0))
     case = case.cut(cyl(x, y, CBORE_D, DEEP, HEAD_SEAT))
+# 45 deg chamfer round the mouth of every counterbore in the bottom (square to the sloping bottom, like the SKUF slots)
+for x, y, d in [(cx + sx, cy + sy, STUD_HEAD_D) for sx, sy in STUDS] + [(x, y, CBORE_D) for x, y in PCB_SCREWS]:
+    c = CBORE_CHAMFER
+    cone = Part.makeCone(d / 2 + c + 0.5, d / 2, c + 0.5, V(0, 0, -0.5))   # carried on 0.5 below the bottom
+    cone.rotate(V(0, 0, 0), V(1, 0, 0), -ANGLE)
+    case = case.cut(cone.translated(V(x, -y, bottom(y))))
 for ref, dx, z, w, h, r in BACK_PORTS:
     case = case.cut(slot_y(PARTS[ref][0] + dx, z, w, h, r, Y0 - 1, board_well[1] + 1))
-for ref, m, depth in PORT_RECESSES:
+for ref, m, depth, ch in PORT_RECESSES:
     dx, z, w, h, r = [p[1:] for p in BACK_PORTS if p[0] == ref][0]
-    case = case.cut(slot_y(PARTS[ref][0] + dx, z, w + 2 * m, h + 2 * m, r + m, Y0 - 1, Y0 + depth))
+    x = PARTS[ref][0] + dx
+    w, h, r = w + 2 * m, h + 2 * m, r + m
+    case = case.cut(slot_y(x, z, w, h, r, Y0 + ch - 0.01, Y0 + depth))
+    e = ch + 0.5                            # the chamfer, carried on 0.5 past the outside
+    case = case.cut(Part.makeLoft([rounded_wire_y(x, z, w + 2 * e, h + 2 * e, r + e, Y0 - 0.5),
+                                   rounded_wire_y(x, z, w, h, r, Y0 + ch)], True))
 for ref, d in FLOOR_HOLES:
     case = case.cut(cyl(PARTS[ref][0], PARTS[ref][1], d, DEEP, 0.0))
 case = case.removeSplitter()
@@ -570,6 +627,8 @@ if EDGE_FILLET > 0:
     case = round_over(case, [e for e in case.Edges if on_rim(e, rim)], EDGE_FILLET, "top edge")
 if BOTTOM_FILLET > 0:
     case = round_over(case, [e for e in case.Edges if on_rim(e, rim, top=False)], BOTTOM_FILLET, "bottom edge")
+if WELL_TOP_FILLET > 0:
+    case = round_over(case, [e for e in case.Edges if on_well_top(e)], WELL_TOP_FILLET, "key well edge")
 
 
 def stadium(length, width, z):
@@ -627,6 +686,8 @@ n_rows = int((vy1 - vy0 - VENT_W) // VENT_PITCH) + 1
 first = (vy0 + vy1) / 2 - (n_rows - 1) * VENT_PITCH / 2        # rows centred in the area
 for i in range(n_rows):
     y = first + i * VENT_PITCH
+    if y > VENT_Y_MAX:
+        continue
     a, b = y - VENT_W / 2 - VENT_CLEAR, y + VENT_W / 2 + VENT_CLEAR
     pieces = [(vx0, vx1)]
     for k in blocks:
@@ -667,4 +728,5 @@ for shape, name in ((case, "skjar-case-onepiece.step"),):
     bb = shape.BoundBox
     print("%s: valid=%s, %.1f x %.1f x %.1f mm, z %.2f..%.2f" % (name, shape.isValid(), bb.XLength, bb.YLength,
                                                                 bb.ZLength, bb.ZMin, bb.ZMax))
-print("thickness: front %.2f mm, back %.2f mm" % (TOP - bottom(Y1), TOP + (PIVOT_Y - Y0) * TILT_TAN - bottom(Y0)))
+print("thickness: front %.2f mm (key area), back %.2f mm" % (TOP - DECK_DROP - bottom(Y1),
+                                                             TOP + (PIVOT_Y - Y0) * TILT_TAN - bottom(Y0)))
