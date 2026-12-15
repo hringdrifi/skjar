@@ -12,6 +12,7 @@ hardware/pcb/lib/3dmodels/*
 !hardware/pcb/lib/3dmodels/koktoh/
 # 自作モデル（寸法図から起こしたもの。lib/3dmodels/README.md 参照）
 !hardware/pcb/lib/3dmodels/8.8-DSI-TOUCH-A.step
+!hardware/pcb/lib/3dmodels/8.8-DSI-TOUCH-A_drawing.step
 !hardware/pcb/lib/3dmodels/Low Profile Keycap *.step
 !hardware/pcb/lib/3dmodels/RaspberryPi_CM0.step
 !hardware/pcb/lib/3dmodels/SW_Push_1P1T_XKB_TS-1187A.step

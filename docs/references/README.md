@@ -103,7 +103,7 @@ IPEX-1 のアンテナ端子は、右の辺の上寄り（下の辺から 17.225
 | `waveshare-11.9inch-dsi-lcd-2d.pdf` | 11.9″ の 2D 図面 |
 | `waveshare-11.9inch-dsi-lcd-3d-20221112.zip` | 11.9″ の 3D モデル（zip。未展開） |
 
-| `waveshare-8.8-dsi-touch-a-2d-20251215.pdf` | 8.8-DSI-TOUCH-A の 2D 図面。出典: [Wiki](https://www.waveshare.com/wiki/8.8-DSI-TOUCH-A) |
+| `waveshare-8.8-dsi-touch-a-2d-20251215.pdf` | 8.8-DSI-TOUCH-A の 2D 図面。出典: [Wiki](https://www.waveshare.com/wiki/8.8-DSI-TOUCH-A)。側面図の厚みは実物より 1 mm 小さい（2026-12-15 に実物で確認。ガラスの上面から背面まで 8.05 → 9.05、背面の出っ張りまで 10.55 → 11.55、スタッドの先まで 13.45 → 14.45 mm。ガラスの 0.7 mm は合っている。パネルと金属の筐体の間のスポンジが厚いと思われる） |
 | `waveshare-8.8-dsi-touch-a-dwg.zip` | 8.8-DSI-TOUCH-A の DWG 図面（zip。未展開） |
 
 ### 8.8inch DSI LCD と 8.8-DSI-TOUCH-A の比較
