@@ -20198,7 +20198,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -20510,7 +20510,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -25945,7 +25945,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -39052,7 +39052,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -41631,7 +41631,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -99410,7 +99410,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -106644,7 +106644,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -110280,7 +110280,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.285)
 			)
 			(scale
 				(xyz 1 1 1)
