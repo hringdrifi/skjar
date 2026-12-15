@@ -184,7 +184,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/../case/generated/skjar-case-onepiece.step"
 			(offset
-				(xyz 0 0 -1.2)
+				(xyz 0 0 -1.3)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -571,7 +571,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/8.8-DSI-TOUCH-A.step"
 			(offset
-				(xyz 0 0 -2.46)
+				(xyz 0 0 -2.56)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -1545,7 +1545,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/../../docs/references/lcd/waveshare-8.8inch-dsi-lcd-3d-20241025.stp"
 			(offset
-				(xyz 0 0 4.54)
+				(xyz 0 0 4.44)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -20198,7 +20198,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -20510,7 +20510,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -25945,7 +25945,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -39052,7 +39052,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -41631,7 +41631,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -99410,7 +99410,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -106644,7 +106644,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -110280,7 +110280,7 @@
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/lib/3dmodels/Standoff_SMT_M2.5_L2_Sinhoo_SMTWE2520CTJ.step"
 			(offset
-				(xyz 0 0 -1.285)
+				(xyz 0 0 -1.2)
 			)
 			(scale
 				(xyz 1 1 1)

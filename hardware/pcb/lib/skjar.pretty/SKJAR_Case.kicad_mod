@@ -57,7 +57,7 @@
 	(embedded_fonts no)
 	(model "${KIPRJMOD}/../case/generated/skjar-case-onepiece.step"
 		(offset
-			(xyz 0 0 -1.2)
+			(xyz 0 0 -1.3)
 		)
 		(scale
 			(xyz 1 1 1)

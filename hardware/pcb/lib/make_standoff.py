@@ -29,10 +29,6 @@ PAD = 6.0                           # copper ring on F.Cu round the hole (Wurth)
 PASTE_R = (1.9, 2.95)               # paste: a ring cut in four (Wurth's stencil 3.8 / 5.9, 0.65 webs)
 PASTE_WEB = 0.65
 BOARD = 1.2                         # board thickness, for the model offset
-EXPORT_DROP = 0.085                 # KiCad (stackup 1.22: core 1.13, copper and mask on each side) puts the
-                                    # models on the back this much below the bottom of the board body that its STEP
-                                    # export draws (z 0..1.13); offset by it so the body ends at z -2.0, on the seat of
-                                    # the case (measured 2026-12-15: -2.085 without it)
 CRT_OFF = 0.25
 
 
@@ -76,8 +72,8 @@ def footprint():
     out += paste()
     out.append('\t(embedded_fonts no)')
     # Convert the existing STEP frame to the component side before KiCad flips the footprint.
-    out.append('\t(model "${KIPRJMOD}/lib/3dmodels/%s" (offset (xyz 0 0 %.3f)) (scale (xyz 1 1 1)) '
-               '(rotate (xyz 180 0 0)))' % (MODEL, -BOARD - EXPORT_DROP))
+    out.append('\t(model "${KIPRJMOD}/lib/3dmodels/%s" (offset (xyz 0 0 %.1f)) (scale (xyz 1 1 1)) '
+               '(rotate (xyz 180 0 0)))' % (MODEL, -BOARD))
     out.append(')')
     return "\n".join(out) + "\n"
 
