@@ -22,6 +22,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 | アプリ | 内容 |
 |---|---|
 | [apps/agent/](apps/agent/) | `skjar-agent`：PC で動く Claude Code と Codex を使う（PC 側のブリッジとプロトコルも、このフォルダ） |
+| [apps/cave/](apps/cave/) | `skjar-cave`：1 ボタンの洞窟のゲーム（押している間は上がり、離すと落ちる） |
 | [apps/doom/](apps/doom/) | `skjar-doom`：Doom（Crispy Doom にパッチを当ててパネルで動かす。GPL-2.0-or-later） |
 | [apps/morse/](apps/morse/) | `skjar-morse`：モールス信号の音響送受信、電鍵、送受信練習、USB 入力 |
 | [apps/neko/](apps/neko/) | `skjar-neko`：部屋でくつろぐドット絵の子猫。キーを押すと鳴く（キーボードモードで動く。PC で打ちながら鳴く） |
