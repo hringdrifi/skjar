@@ -24,6 +24,13 @@ camera_auto_detect=0
 # (rotate:1 is upside down; checked on a Pi 4B, 2026-11-12). The console font should be Terminus 16x32
 # (FONTFACE / FONTSIZE in /etc/default/console-setup): the default 8x16 is too small on this panel.
 
+# --- Boot screen: no rainbow square; the SKJÁR splash (Plymouth, software/os/splash/) shows until the UI
+#     takes over. In cmdline.txt (not here), with the two above:
+#       quiet splash plymouth.ignore-serial-consoles logo.nologo vt.global_cursor_default=0
+#     (no kernel text, Raspberry Pi logos or blinking cursor; checked on a Pi 4B with the panel,
+#     2026-12-02, software/os/devboard.md, chapter 7)
+disable_splash=1
+
 # --- Keyboard: the RP2040 as a HID over I2C keyboard on GPIO23 / 24, interrupt on GPIO25
 dtoverlay=skjar-keyboard
 
