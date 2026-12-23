@@ -6,7 +6,7 @@ CM0 用の Device Tree オーバーレイ。
 
 [skjar-audio-overlay.dts](skjar-audio-overlay.dts)：TLV320DAC3100 と ICS-43434（マイク）を、自作のマシンドライバ `snd-soc-skjar`（[../drivers/skjar-sound/](../drivers/skjar-sound/)）でサウンドカード「skjar」にする。標準の `simple-audio-card` では録音ができないため（理由はドライバの README）。
 
-- コーデック：I2C1（GPIO2 / 3）の 0x18。ドライバは本家の `tlv320aic31xx`（`ti,tlv320dac3100`）
+- コーデック：I2C1（GPIO2 / 3）の 0x18。ドライバは本家の `tlv320aic31xx`（`ti,tlv320dac3100`。標準のカーネルに入っていないので [../drivers/tlv320aic31xx/](../drivers/tlv320aic31xx/) を入れる）
 - マイク：ICS-43434。ドライバは本家の `ics43432`（`invensense,ics43432`）。バスも設定もなく、ルートにノードを置くだけ。SELECT が GND なので左のスロットに出す
 - I2S：GPIO18 ← BCLK、GPIO19 ← WCLK、GPIO20 ← マイクの SD、GPIO21 → DAC の DIN。**コーデックが BCLK と WCLK のマスター**（Pi とマイクは受けるだけ。Pi は `i2s_clk_consumer`）
 - MCLK：12 MHz の発振器（Y402）。`system-clock-frequency = <12000000>` でドライバに伝える

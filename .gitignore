@@ -69,3 +69,9 @@ software/apps/doom/build/
 movie.wav
 *.mp4
 !/docs/videos/skjar-demo.mp4
+
+# OS のイメージ：取ってきた公式のイメージ、できたイメージ（パスワードのハッシュと Wi-Fi のパスワードが
+# 入る）、個人の設定
+software/os/image/cache/
+software/os/image/out/
+software/os/image/image.conf

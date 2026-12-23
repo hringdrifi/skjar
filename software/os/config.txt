@@ -5,6 +5,11 @@
 
 [all]
 arm_64bit=1
+# This file replaces the OS's own config.txt, so keep its lines that still matter: load the initramfs
+# (it grows the root partition on the first boot and shows the splash), and let the kernel, not the
+# firmware, choose the video mode.
+auto_initramfs=1
+disable_fw_kms_setup=1
 
 # --- Display: Waveshare 8.8-DSI-TOUCH-A / 8.8inch DSI LCD (480 x 1920, docs/design-decisions.md, chapter 4)
 # The panel and its touch controller hang off the DSI connector J301; the touch I2C is SDA0 / SCL0

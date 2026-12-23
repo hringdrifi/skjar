@@ -160,7 +160,7 @@ CM0 の電源が切れているときは、どのピンにも外部から電圧�
 | キー入力（HID over I²C） | RP2040 → CM0 | プルアップはすべて `+3V3_CM0` 側。RP2040 はオープンドレインで Low に引くだけで、内部プルアップを使わない |
 
 - **方針：なるべく素の Raspberry Pi OS で、大体の機能が動くようにする。** カーネルとドライバは標準のまま、オーバーレイと `config.txt` の設定だけで済ませる。
-  - **例外（2026-12-04）：** サウンドカードのマシンドライバ（`snd-soc-skjar`、[software/os/drivers/skjar-sound/](../software/os/drivers/skjar-sound/)）だけは自作し、DKMS で入れる。DAC とマイクを 1 本の I²S にまとめて録音するには、標準のドライバでは足りなかった（5.2）。コーデックとマイクのドライバは本家のまま。
+  - **例外（2026-12-04）：** サウンドカードのマシンドライバ（`snd-soc-skjar`、[software/os/drivers/skjar-sound/](../software/os/drivers/skjar-sound/)）だけは自作し、DKMS で入れる。DAC とマイクを 1 本の I²S にまとめて録音するには、標準のドライバでは足りなかった（5.2）。コーデックとマイクのドライバは本家のまま。もう 1 つ、DAC のチップの本家のドライバ（`snd-soc-tlv320aic31xx`、[software/os/drivers/tlv320aic31xx/](../software/os/drivers/tlv320aic31xx/)）も DKMS で入れる。標準のカーネルがビルドしていないと分かったため（2026-12-23）。
 - **CM0 へのキー入力は HID over I²C にする。** RP2040 が I²C の HID デバイスとして振る舞い、Linux 標準の `i2c-hid` ドライバで普通のキーボードとして使う（Raspberry Pi のカーネルは `CONFIG_I2C_HID_OF=m`）。起動の早い段階（緊急モードなど）から使え、Caps Lock の LED なども OS から標準で返ってくる。
   - **バス：** CM0 の GPIO23（SDA）/ GPIO24（SCL）を **`i2c-gpio`**（ソフトウェアの I²C）で使う。標準の `i2c-gpio` オーバーレイの初期値と同じピン。バスとキーボードは自作のオーバーレイ（[skjar-keyboard](../software/os/overlays/skjar-keyboard-overlay.dts)）でまとめて定義する。Raspberry Pi の I²C ハードウェアはクロックストレッチに正しく対応しておらず、I²C のターゲットになった RP2040 は読み出しのたびに SCL を引き延ばすため。速度は約 100 kHz で、キー入力（1 回 約 15 バイト）には十分。
   - **割り込み `KB_INT`：** RP2040 の GPIO10 が Low に引き、CM0 の GPIO25 で受ける。
@@ -337,7 +337,7 @@ CM0 の電源が切れているときは、どのピンにも外部から電圧�
   - **イヤホン出力：** 220 µF の電解コンデンサ（C970695）で直流を切る（16 Ω で約 45 Hz まで）。ジャック側に 10 kΩ の放電抵抗を付けて、抜き差しのポップ音を抑える。
   - **イヤホンジャック：** 3.5 mm の 4 極（PJ-320D-4A、C95562）。2 本目のリング（R2）を GND、スリーブ（S）を検出用にする。3 極のプラグを挿すとスリーブが R2 と S をつなぎ、`HP_DET` が Low になる（100 kΩ で `+3V3_CM0` にプルアップ）。CTIA 配列のマイク付きイヤホンでも音は出る。
   - **制御：** CM0 の GPIO22 が `CODEC_RST`（100 kΩ でプルダウンし、ドライバが離すまでリセットしておく）、GPIO17 が `HP_DET`。
-  - **Linux：** カーネルの `tlv320aic31xx` ドライバが TLV320DAC3100 に対応している。デバイスツリーのオーバーレイ（[skjar-audio](../software/os/overlays/skjar-audio-overlay.dts)）は自分で書く。イヤホンの検出は GPIO でのジャック検出を使い、挿したらスピーカーを止める（マシンドライバがする）。
+  - **Linux：** カーネルの `tlv320aic31xx` ドライバが TLV320DAC3100 に対応している。ただし Raspberry Pi OS の標準のカーネルではビルドされていない（6.18.65 で確認、2026-12-23）ので、本家のソースを DKMS で足す（[software/os/drivers/tlv320aic31xx/](../software/os/drivers/tlv320aic31xx/)）。デバイスツリーのオーバーレイ（[skjar-audio](../software/os/overlays/skjar-audio-overlay.dts)）は自分で書く。イヤホンの検出は GPIO でのジャック検出を使い、挿したらスピーカーを止める（マシンドライバがする）。
 - **マイク（2026-11-18）：** I²S の MEMS マイク **ICS-43434**（TDK InvenSense、C5656610）を 1 個足し、CM0 の GPIO20（PCM_DIN）に入れる。クラウドの AI と声で会話するため。CM0 の中で音声認識や言語モデルを動かすのはメモリ（512 MB）が足りないので、声を Wi-Fi で送って返事を再生する端末として使う。
   - **理由：** TLV320DAC3100 は録音できない（ADC がない）。ADC 付きの TLV320AIC3100 に変えるより、I²S のマイクを足すほうが変更が小さい。BCLK / LRCLK はコーデックが出すものを共有する。
   - **置き場所：** 音の穴が下面のボトムポートを裏面に付け、基板の穴から表側の音を拾う。スピーカー（ケースの床の側）とは基板をはさんで反対を向く。位置はスピーカーから遠いディスプレイの南東の角あたり（[schematic/peripherals.md](schematic/peripherals.md) の 3 章）。
