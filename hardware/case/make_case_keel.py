@@ -30,12 +30,16 @@ V = App.Vector
 # ---- Outside ---------------------------------------------------------------------------------------
 BACK_EXT = 6.0                  # the crease at the back is this far behind the old back wall
 CREASE_BACK, CREASE_FRONT = 5.0, 1.8    # height (z) of the crease at the back and front edges
-R_BACK, R_FRONT = 8.0, 9.0      # corners of the crease (plan view)
+R_BACK, R_FRONT = 8.0, 9.05     # corners of the crease (plan view); the front a hair over the old outline (9.0), so
+                                # that the two do not coincide and leave slivers
 TOP_R_BACK = 4.0                # back corners of the top (3.5 on the old outline)
 TOP_BACK_IN = 0.05              # the top starts this far inside the old back wall: coinciding corners left slivers that no
                                 # fillet could follow
 TOP_FRONT_IN = 4.2              # how far the front face has raked in by the height of the glass (the key deck is lower)
-BOTTOM_IN = 4.5                 # how far the bottom draws in from the crease: sides and front
+SIDE_IN = 5.8                   # how far the bottom draws in from the crease at the back end of the sides. The sides lean
+                                # at one angle all along, so they are flat; the body is lower at the front, so there the
+                                # bottom draws in less (a constant width would twist them)
+BOTTOM_IN = 4.5                 # how far it draws in at the front
 BOTTOM_IN_BACK = 5.0            # and at the back
 BOTTOM_R = 6.0
 TOP_FILLET = 0.6                # round-over of the top outer edge
@@ -50,13 +54,18 @@ MID_BAY_HALF = 9.0              # half width of the middle bay (audio)
 MID_FINS = 15                   # fins between the middle bay and an outer bay
 SIDE_BAY_W = 44.0               # USB-C + microSD on one side, USB-C + logo on the other (mirrored)
 END_FINS = 5                    # grooves outside the outer bays
-VENT_Z = (-9.5, -3.6)           # grooves opened through the back wall (warm air out)
-VENT_X = [(105.0, 138.5), (173.5, 191.0)]   # where: clear of the battery holder, H7's column and C206
+VENT_Z = (-9.5, -3.6)           # grooves can be opened through the back wall between these heights...
+VENT_X = []                     # ...within these x ranges. None (2026-12-23): little use for the heat, the speaker fires up
+                                # through the board, and holes let in dust. Clear of the battery holder, H7's column and
+                                # C206: [(105.0, 138.5), (173.5, 191.0)]
 
 # ---- Logo ------------------------------------------------------------------------------------------
+SKUF_SIDE = 9.0                 # feet: further in than on the one-piece case (7.0), clear of the leaning sides
 LOGO_FILE = os.path.join(HERE, "..", "pcb", "lib", "skjar.pretty", "SKJAR_Logo.kicad_mod")
 LOGO_W = 21.0                   # strokes about 0.33 wide
-LOGO_DEPTH = 0.5
+LOGO_DEPTH = 0.4
+ACCENT_LIFT = 0.2               # the accent of the A sits this much higher than in the logo: the ridge left between them was
+                                # only 0.40 wide, now 0.60
 LOGO_Z = -1.7                   # level with the USB-C
 LOGO_X = -64.9                  # centre, from the middle of the case
 
@@ -68,7 +77,8 @@ def run_base():
         src = fh.read()
     tmp = tempfile.gettempdir()
     for name, value in (("HERE", repr(HERE)), ("OUT_DIR", repr(os.path.join(tmp, "skjar-keel-base"))),
-                        ("EDGE_FILLET", "0.0"), ("BOTTOM_FILLET", "0.0")):
+                        ("EDGE_FILLET", "0.0"), ("BOTTOM_FILLET", "0.0"),
+                        ("SKUF_SIDE", repr(SKUF_SIDE))):
         src, n = re.subn(r"^%s = .*$" % name, lambda m: "%s = %s" % (name, value), src, flags=re.M)
         if n != 1:
             raise SystemExit("make_case.py: %s not found once" % name)
@@ -98,41 +108,75 @@ def crease(y):
     return CREASE_BACK + (CREASE_FRONT - CREASE_BACK) * (y - YB) / (Y1 - YB)
 
 
-def ring(x0, y0, x1, y1, r_back, r_front, z_of_y):
-    """Rounded rectangle lying in the plane z = z_of_y(y) (KiCad y): lines and arcs in plan view."""
+def ring(corners, radii, z_of_y):
+    """Edges of a rounded quadrilateral lying in the plane z = z_of_y(y): line, corner, line, corner... The corners are
+    plan-view points (KiCad x, y), clockwise from the back left; each corner is an arc in plan view."""
     s = z_of_y(1.0) - z_of_y(0.0)
     shear = App.Matrix(1, 0, 0, 0, 0, 1, 0, 0, 0, -s, 1, z_of_y(0.0), 0, 0, 0, 1)
-    p = lambda x, y: V(x, -y, 0)
-    k = 1 - math.sqrt(0.5)
-    b, f = r_back, r_front
-    pts = [((x0 + b, y0), (x1 - b, y0)), ((x1 - b, y0), (x1 - b * k, y0 + b * k), (x1, y0 + b)),
-           ((x1, y0 + b), (x1, y1 - f)), ((x1, y1 - f), (x1 - f * k, y1 - f * k), (x1 - f, y1)),
-           ((x1 - f, y1), (x0 + f, y1)), ((x0 + f, y1), (x0 + f * k, y1 - f * k), (x0, y1 - f)),
-           ((x0, y1 - f), (x0, y0 + b)), ((x0, y0 + b), (x0 + b * k, y0 + b * k), (x0 + b, y0))]
+    pts = [V(x, -y, 0) for x, y in corners]
+    arcs = []
+    for i, (p, r) in enumerate(zip(pts, radii)):
+        a, b = (pts[i - 1] - p).normalize(), (pts[(i + 1) % 4] - p).normalize()
+        half = a.getAngle(b) / 2
+        t = r / math.tan(half)
+        mid = p + (a + b).normalize() * (r / math.sin(half) - r)
+        arcs.append((p + a * t, mid, p + b * t))
     edges = []
-    for q in pts:
-        if len(q) == 2:
-            a, c = (shear.multVec(p(*t)) for t in q)
-            edges.append(Part.LineSegment(a, c).toShape())
-        elif abs(s) < 1e-12:
-            edges.append(Part.Arc(*[shear.multVec(p(*t)) for t in q]).toShape())
+    for i in range(4):
+        edges.append(Part.LineSegment(shear.multVec(arcs[i][2]), shear.multVec(arcs[(i + 1) % 4][0])).toShape())
+        arc = Part.Arc(*arcs[(i + 1) % 4]).toShape()
+        edges.append(arc.translated(V(0, 0, z_of_y(0.0))) if abs(s) < 1e-12 else arc.transformGeometry(shear).Edges[0])
+    return edges
+
+
+def flat(points):
+    """A plane face through four points; stops if they are not in one plane."""
+    n = (points[1] - points[0]).cross(points[2] - points[0]).normalize()
+    off = abs((points[3] - points[0]).dot(n))
+    if off > 1e-6:
+        print("an outside face is twisted by %.4f mm" % off)
+        raise SystemExit(1)
+    return Part.Face(Part.makePolygon(points + [points[0]]))
+
+
+def ends(e):
+    return e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter)
+
+
+def wall(low, high):
+    """Faces between two rings: planes between the lines, ruled surfaces round the corners."""
+    faces = []
+    for i, (a, b) in enumerate(zip(low, high)):
+        if i % 2 == 0:
+            (p, q), (u, v) = ends(a), ends(b)
+            faces.append(flat([p, q, v, u]))
         else:
-            edges.append(Part.Arc(*[p(*t) for t in q]).toShape().transformGeometry(shear).Edges[0])
-    return Part.Wire(edges)
+            faces.append(Part.makeRuledSurface(a, b))
+    return faces
 
 
-def loft(a, b):
-    s = Part.makeLoft([a, b], True, True)
-    if s.Volume < 0:
-        s.reverse()
-    return s
+def side_in(y):
+    """How far the bottom edge is in from the side at y: the same angle everywhere."""
+    return SIDE_IN * (crease(y) - bottom(y)) / (crease(YB) - bottom(YB))
 
 
 # The envelope: blade above the crease, hull below it
-ring_c = ring(X0, YB, X1, Y1, R_BACK, R_FRONT, crease)
-ring_t = ring(X0, Y0 + TOP_BACK_IN, X1, Y1 - TOP_FRONT_IN, TOP_R_BACK, R_FRONT, lambda y: TOP)
-ring_b = ring(X0 + BOTTOM_IN, YB + BOTTOM_IN_BACK, X1 - BOTTOM_IN, Y1 - BOTTOM_IN, BOTTOM_R, BOTTOM_R, bottom)
-envelope = loft(ring_c, ring_t).fuse(loft(ring_b, ring_c))
+yb, yf = YB + BOTTOM_IN_BACK, Y1 - BOTTOM_IN
+ring_c = ring([(X0, YB), (X1, YB), (X1, Y1), (X0, Y1)], [R_BACK, R_BACK, R_FRONT, R_FRONT], crease)
+ring_t = ring([(X0, Y0 + TOP_BACK_IN), (X1, Y0 + TOP_BACK_IN), (X1, Y1 - TOP_FRONT_IN), (X0, Y1 - TOP_FRONT_IN)],
+              [TOP_R_BACK, TOP_R_BACK, R_FRONT, R_FRONT], lambda y: TOP)
+ring_b = ring([(X0 + side_in(yb), yb), (X1 - side_in(yb), yb), (X1 - side_in(yf), yf), (X0 + side_in(yf), yf)],
+              [BOTTOM_R] * 4, bottom)
+shell = Part.makeShell(wall(ring_b, ring_c) + wall(ring_c, ring_t)
+                       + [Part.Face(Part.Wire(ring_b)), Part.Face(Part.Wire(ring_t))])
+shell.sewShape()
+envelope = Part.Solid(shell.Shells[0])
+if envelope.Volume < 0:
+    envelope.reverse()
+print("envelope: valid=%s, closed=%s; sides lean %.2f deg, bottom drawn in %.2f at the back, %.2f at the front"
+      % (envelope.isValid(), envelope.isClosed(),
+         math.degrees(math.atan(SIDE_IN / (crease(YB) - bottom(YB)))), side_in(yb), side_in(yf)))
+ring_b = Part.Wire(ring_b)
 
 # The old case, with a block behind it (over the old corners too), trimmed to the envelope
 old = B["outer"].copy()
@@ -233,6 +277,8 @@ def logo():
     mx, my = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
     at = XC + LOGO_X
     solids = []
+    cap = min(min(y for x, y in p) for p in polys if max(y for x, y in p) > 0)     # top of the letters
+    polys = [[(x, y - ACCENT_LIFT / k) for x, y in p] if max(y for x, y in p) < cap else p for p in polys]
     for p in polys:             # read from behind: the letters run towards -x
         prisms = []
         for c in loops(p):
