@@ -7,3 +7,10 @@
 
 # Fabrication data as sent to the fab; keep it byte-identical
 hardware/pcb/production/rev*/** -text
+
+# Kernel driver as published by raspberrypi/linux; keep it byte-identical
+software/os/drivers/tlv320aic31xx/tlv320aic31xx.* -text
+
+# Run inside a Linux container straight from the Windows working copy
+software/os/image/*.sh text eol=lf
+software/os/image/*.py text eol=lf

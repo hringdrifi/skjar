@@ -40,7 +40,8 @@ cd "$src"
 [ -f configure ] || autoreconf -fi
 # 使わないものは外す：ネット対戦（SDL2_net）、文書、フォント、アイコン、MIDI 用の FluidSynth など。
 # BGM は内蔵の OPL エミュレーションで鳴るので、サウンドフォントは要らない。
-[ -f Makefile ] || ./configure --disable-sdl2net --without-libsamplerate --without-libpng --without-fluidsynth \
+# SKJAR_DOOM_HOST：PC でクロスコンパイルするとき（software/os/image/）だけ、相手の機械を渡す
+[ -f Makefile ] || ./configure ${SKJAR_DOOM_HOST:+--host=$SKJAR_DOOM_HOST} --disable-sdl2net --without-libsamplerate --without-libpng --without-fluidsynth \
     --disable-doc --disable-fonts --disable-icons --disable-bash-completion
 make -j4
 echo "built $engine"

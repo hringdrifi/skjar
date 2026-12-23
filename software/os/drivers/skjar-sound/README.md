@@ -2,7 +2,7 @@
 
 SKJÁR のサウンドカード「skjar」のマシンドライバ（`snd-soc-skjar`）。TLV320DAC3100（再生）と ICS-43434（マイク）を、CM0 の 1 本の I²S にまとめて 1 枚のカードにする。デバイスツリーは [../../overlays/skjar-audio-overlay.dts](../../overlays/skjar-audio-overlay.dts)（`compatible = "skjar,sound"`）。
 
-「カーネルとドライバは標準のまま」の方針（[design-decisions.md](../../../../docs/design-decisions.md) の 3 章）の、ただ 1 つの例外。DKMS で入れるので、カーネルを更新すると自動でビルドし直される。
+「カーネルとドライバは標準のまま」の方針（[design-decisions.md](../../../../docs/design-decisions.md) の 3 章）の例外（もう 1 つは、標準のカーネルがビルドしていない DAC のドライバ [../tlv320aic31xx/](../tlv320aic31xx/)）。DKMS で入れるので、カーネルを更新すると自動でビルドし直される。
 
 ## なぜ自作するか
 
@@ -13,7 +13,7 @@ rpi-6.12.y と rpi-6.18.y（試作の Pi 4B は 6.18.60）のソースで確か�
 
 ## このドライバがすること
 
-- 1 つのリンクに DAC3100（`tlv320dac31xx-hifi`）と ICS-43434（`ics43432-hifi`）を並べる。どちらも本家のドライバ（`snd-soc-tlv320aic31xx`、`snd-soc-ics43432`。Raspberry Pi のカーネルにモジュールで入っている）
+- 1 つのリンクに DAC3100（`tlv320dac31xx-hifi`）と ICS-43434（`ics43432-hifi`）を並べる。どちらも本家のドライバ（`snd-soc-ics43432` は Raspberry Pi のカーネルにモジュールで入っている。`snd-soc-tlv320aic31xx` は入っていないので、[../tlv320aic31xx/](../tlv320aic31xx/) を DKMS で足す）
 - フォーマットは I²S、DAC3100 がクロックを出す側（`CBP_CFP`）。MCLK は 12 MHz（`system-clock-frequency`）で、起動時に DAC の `set_sysclk()` を clk_id 0（MCLK）で呼ぶ
 - 録音を始めるとき、DAC が再生していなければ、DAC の `hw_params` をこのドライバが呼んで PLL と BCLK の分周比を設定する
 - DAPM に「マイク」→ `Mic Capture` と、`Activate I2S clocks` → `Mic Capture` のルートを足す。録音中は DAC のクロックの供給に電源が入り、バス上に BCLK / WCLK が出る

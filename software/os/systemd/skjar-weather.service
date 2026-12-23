@@ -19,4 +19,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+# Low priority: it can run while the UI is still starting (seen right after boot on the test boards,
+# docs/open-items.md), and the UI's first frames matter more than a fetch a few seconds sooner
+Nice=10
+IOSchedulingClass=idle
 ExecStart=/usr/bin/python3 /usr/local/lib/skjar/fetch_weather.py

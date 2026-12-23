@@ -1,0 +1,24 @@
+# SKJÁR の OS イメージに入れる、自分用の設定。
+# image.conf という名前で写して書き換える（image.conf は Git に入らない）。
+# 書き方は「名前=値」。引用符は付けない（付けると値の一部になる）。
+
+# 最初のユーザー（英小文字で始まる、英小文字・数字・ハイフン）
+USER_NAME=skjar
+# 機械の名前（SSH では <HOSTNAME>.local）
+HOSTNAME=skjar
+
+# Wi-Fi。使わなければ WIFI_SSID を空にする（あとで System タブの Wi-Fi からもつなげる）
+WIFI_SSID=
+WIFI_COUNTRY=JP
+
+# パスワードはここに書かなくてよい。build.py が実行のときに聞く（画面には出ない）
+
+# SSH。公開鍵のファイル（例：C:/Users/<名前>/.ssh/id_ed25519.pub）を書くと、鍵で入れる
+SSH=yes
+SSH_PUBLIC_KEY=
+# 鍵を書いたうえで no にすると、パスワードでは入れなくなる
+SSH_PASSWORD_LOGIN=yes
+
+TIMEZONE=Asia/Tokyo
+LOCALE=ja_JP.UTF-8
+KEYBOARD=us

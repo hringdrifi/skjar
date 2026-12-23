@@ -5,6 +5,11 @@
 
 [all]
 arm_64bit=1
+# This file replaces the OS's own config.txt, so keep its lines that still matter: load the initramfs
+# (it grows the root partition on the first boot and shows the splash), and let the kernel, not the
+# firmware, choose the video mode.
+auto_initramfs=1
+disable_fw_kms_setup=1
 
 # --- Display: Waveshare 8.8-DSI-TOUCH-A / 8.8inch DSI LCD (480 x 1920, docs/design-decisions.md, chapter 4)
 # The panel and its touch controller hang off the DSI connector J301; the touch I2C is SDA0 / SCL0
@@ -23,6 +28,13 @@ camera_auto_detect=0
 # The console (cyberdeck mode) also needs turning to match the UI. In cmdline.txt: fbcon=rotate:3
 # (rotate:1 is upside down; checked on a Pi 4B, 2026-11-12). The console font should be Terminus 16x32
 # (FONTFACE / FONTSIZE in /etc/default/console-setup): the default 8x16 is too small on this panel.
+
+# --- Boot screen: no rainbow square; the SKJÁR splash (Plymouth, software/os/splash/) shows until the UI
+#     takes over. In cmdline.txt (not here), with the two above:
+#       quiet splash plymouth.ignore-serial-consoles logo.nologo vt.global_cursor_default=0
+#     (no kernel text, Raspberry Pi logos or blinking cursor; checked on a Pi 4B with the panel,
+#     2026-12-02, software/os/devboard.md, chapter 7)
+disable_splash=1
 
 # --- Keyboard: the RP2040 as a HID over I2C keyboard on GPIO23 / 24, interrupt on GPIO25
 dtoverlay=skjar-keyboard

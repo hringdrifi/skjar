@@ -23,7 +23,12 @@
 
 [Unit]
 Description=SKJAR touch UI (%i)
-After=systemd-user-sessions.service
+# No network ordering: the UI uses none, and waiting for it cost most of the boot on the test boards
+# (systemd-user-sessions.service comes after network.target, which waited ~18 s for NetworkManager;
+# docs/open-items.md). It needs only the panel (DRM), the touch screen and /dev/serial0, which the
+# ExecStartPre below waits for. The touch screen is picked up when it appears (LVGL's evdev discovery),
+# but the Pad tab's multi-touch looks only once at start: if the touch driver comes up later, the Pad
+# works with one finger until the UI restarts (software/ui/src/touch_source.c).
 # The UI takes tty1 from the login console while it runs
 Conflicts=getty@tty1.service
 Before=getty@tty1.service
@@ -38,6 +43,12 @@ StartLimitBurst=5
 OnFailure=getty@tty1.service
 
 [Service]
+# Without the network ordering the UI can start before udev has brought up the panel or the UART. The UI
+# opens both only once at start (no display: it exits and counts against the start limit; no UART: it runs
+# without the RP2040), so wait here, at most 10 s, for /dev/serial0 and a DRM connector that reports a
+# display. After 10 s the UI starts anyway and says what it misses. Instant when started by `skjar`.
+# The splash (splash/plymouth/skjar-ui-splash.conf, a drop-in, so it runs after this) stays up meanwhile.
+ExecStartPre=/bin/sh -c 'i=0; while [ $$i -lt 100 ]; do [ -e /dev/serial0 ] && grep -qsx connected /sys/class/drm/card*-*/status && exit 0; i=$$((i + 1)); sleep 0.1; done; echo "skjar-ui: no display or /dev/serial0 after 10 s, starting anyway" >&2'
 # --app-user: the user that apps started from the Apps tab run as (name or uid), so that their settings
 # and records are the same ~/.config/skjar/ as when started from the console. 1000 is the first user
 # of Raspberry Pi OS; change it if yours differs. Apps marked user=root (skjar-doom) stay root.
