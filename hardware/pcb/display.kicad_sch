@@ -1517,7 +1517,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "LCD の電源（ライトアングル 1x3、5V / 5V / GND）"
+	(text "LCD の電源（ライトアングル 1x3、GND / 5V / 5V）"
 		(exclude_from_sim no)
 		(at 139.7 177.8 0)
 		(effects
@@ -1722,7 +1722,17 @@
 	)
 	(wire
 		(pts
-			(xy 167.64 190.5) (xy 170.18 190.5)
+			(xy 172.72 187.96) (xy 170.18 187.96)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8701d67c-4510-420c-b1b1-7949ef4fcd33")
+	)
+	(wire
+		(pts
+			(xy 172.72 190.5) (xy 170.18 190.5)
 		)
 		(stroke
 			(width 0)
@@ -1749,16 +1759,6 @@
 			(type default)
 		)
 		(uuid "ad221a2a-ee21-4832-a463-ee120a2ea1e1")
-	)
-	(wire
-		(pts
-			(xy 167.64 187.96) (xy 170.18 187.96)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b27891ff-c285-462d-9b38-14debd82a5ea")
 	)
 	(wire
 		(pts
@@ -1822,7 +1822,7 @@
 	)
 	(wire
 		(pts
-			(xy 167.64 193.04) (xy 170.18 193.04)
+			(xy 172.72 193.04) (xy 170.18 193.04)
 		)
 		(stroke
 			(width 0)
@@ -2602,7 +2602,7 @@
 	)
 	(symbol
 		(lib_id "Connector:Conn_01x03_Pin")
-		(at 162.56 190.5 0)
+		(at 177.8 190.5 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2612,7 +2612,7 @@
 		(dnp no)
 		(uuid "d1b464c2-7bb8-4e5c-a851-6ab64fe746dd")
 		(property "Reference" "J302"
-			(at 162.56 185.42 0)
+			(at 177.8 195.58 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2621,8 +2621,8 @@
 				)
 			)
 		)
-		(property "Value" "LCD 5V (5V/5V/GND)"
-			(at 162.56 195.58 0)
+		(property "Value" "LCD 5V (GND/5V/5V)"
+			(at 177.8 185.42 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2632,7 +2632,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal"
-			(at 162.56 190.5 0)
+			(at 177.8 190.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2643,7 +2643,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 162.56 190.5 0)
+			(at 177.8 190.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2654,7 +2654,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x03, script generated"
-			(at 162.56 190.5 0)
+			(at 177.8 190.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

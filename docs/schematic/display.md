@@ -35,7 +35,7 @@ Raspberry Pi 5 / CM4 とは逆順のピン配置（2026-11-10。ディスプレ�
 
 ## 2. LCD の電源（J302）
 
-ライトアングルの 2.54 mm 1×3 ピンヘッダ（`Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal`）。1 番 `+5V_LCD`、2 番 `+5V_LCD`、3 番 GND（Raspberry Pi の 2・4・6 番と同じ並び）。挿し込み口を基板の穴の方に向けて配置する。
+ライトアングルの 2.54 mm 1×3 ピンヘッダ（`Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Horizontal`）。1 番 GND、2 番 `+5V_LCD`、3 番 `+5V_LCD`。ケーブルのコネクタは裏返して挿す（表向きではピンヘッダとのはめあいが悪いので、2026-12-24 に並びを逆にした。それまでは 5V / 5V / GND）。挿し込み口を基板の穴の方に向けて配置する。
 
 ## 3. シートをまたぐネット
 
