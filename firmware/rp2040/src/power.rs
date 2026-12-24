@@ -24,7 +24,7 @@
 //!   CM0 の電源が切れる。そのため、先に CM0 にシャットダウンを頼み、止まってから（`CM0_HALT`、または
 //!   [`STOP_TIMEOUT`]）UF2 の書き込みモードに入る。試作機は CM0 の電源を握っていないので、すぐ入る。
 //!   同じ理由で、ウォッチドッグは使わない（使うなら、リセットで CM0 が切れない回路にする）。
-//! - **USB ブート（2.4 の例外）：** 左上のキー（Tab）を押しながら USB を挿すと、`BOOT_EN` で nRPI_BOOT を引いて
+//! - **USB ブート（2.4 の例外）：** 左上のキー（`）を押しながら USB を挿すと、`BOOT_EN` で nRPI_BOOT を引いて
 //!   から CM0 だけを入れる（電流宣言が Default でも。LCD は入れない）。RP2040 を起動し直すまで続く。
 //!
 //! 試作機（Pico、XIAO RP2040）には電源まわりの信号がないので、board.rs が「Port A の 3 A、CM0 は
@@ -469,7 +469,7 @@ impl Power {
     }
 }
 
-/// 左上のキー（Tab）を押しながら挿したら `boot_mode`（USB ブート）。main.rs が起動時に調べて渡す
+/// 左上のキー（`）を押しながら挿したら `boot_mode`（USB ブート）。main.rs が起動時に調べて渡す
 pub async fn run(board: Board, boot_mode: bool) -> ! {
     let mut p = Power {
         board,
