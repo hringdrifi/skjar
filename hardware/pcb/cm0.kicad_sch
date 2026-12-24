@@ -6463,30 +6463,6 @@
 		)
 		(uuid "fe1c8463-5b25-4b38-818b-30ce994c4889")
 	)
-	(global_label "RP_TXD"
-		(shape input)
-		(at 215.9 251.46 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "0bd9ad7f-a4de-4467-9f99-c6850112870c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 215.9 261.3999 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
 	(label "SD_DAT2"
 		(at 320.04 157.48 0)
 		(effects
@@ -6800,6 +6776,30 @@
 		(uuid "089c04ec-b2a4-403f-88a3-3488626d911a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 48.0945 149.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+	)
+	(global_label "RP_TXD"
+		(shape input)
+		(at 215.9 251.46 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "0bd9ad7f-a4de-4467-9f99-c6850112870c")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 215.9 261.3999 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
