@@ -16,6 +16,9 @@ check "設定ファイルに CR がない" "! grep -rIlq $'\r' $b/config.txt $b/
 check "cmdline.txt が 1 行で、UART のコンソールがない" "[ \$(wc -l < $b/cmdline.txt) = 1 ] && ! grep -qE 'serial0|ttyS0|ttyAMA0' $b/cmdline.txt"
 check "root= がこのイメージのパーティション" "grep -q \"root=PARTUUID=\$(awk '\$2 == \"/\" { sub(\"PARTUUID=\", \"\", \$1); print \$1 }' $M/etc/fstab)\" $b/cmdline.txt"
 check "initramfs に起動画面、パーティションの拡張、fsck がある" "in_image lsinitramfs /boot/firmware/initramfs8 > /tmp/ir && grep -q themes/skjar/skjar.script /tmp/ir && grep -q resize_early /tmp/ir && grep -qx usr/sbin/fsck /tmp/ir"
+for m in i2c-bcm2835 i2c-mux-pinctrl waveshare-panel-regulator panel-waveshare-dsi-v2 vc4; do
+    check "initramfs にパネルのドライバ $m" "grep -q /$m.ko /tmp/ir"
+done
 for k in $M/lib/modules/*-rpi-v8; do
     check "サウンドカードのドライバ（$(basename $k)）" "in_image modinfo -k $(basename $k) snd-soc-skjar"
     for m in snd-soc-tlv320aic31xx snd-soc-ics43432 rtc-pcf8563 i2c-hid-of dwc2; do

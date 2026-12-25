@@ -217,6 +217,7 @@ sudo systemctl daemon-reload
 
 `sudo reboot` で確かめる。
 
+- 起動のときだけ向きが違う（シャットダウンのときは合う）なら、initramfs にパネルのドライバがない。`lsinitramfs /boot/firmware/initramfs8 | grep -E "vc4|panel|i2c-mux"` で確かめ、[image/install.sh](image/install.sh) と同じ 5 つを `/etc/initramfs-tools/modules` に足して `sudo update-initramfs -u` する（2026-12-25、CM0。パネルが出るのが起動から 14.9 秒後から 4.8 秒後になり、向きも直った）
 - 絵が逆さまなら、PC で `python software/os/splash/make_splash.py --rotate 270` で作り直してコミットし、Pi で `git pull` してテーマを置き直す
 - 棒グラフの進み方は、前の起動にかかった時間（`/var/lib/plymouth/boot-duration`）から決まるので、2 回目の起動から合う
 - やめるとき：`cmdline.txt` から `splash` を消す（`sudo sed -i 's/ splash / /' /boot/firmware/cmdline.txt`）

@@ -32,7 +32,7 @@ UI やアプリ、設定を変えたら `--rebuild`（公式のイメージと a
 |---|---|---|
 | 1 | [compile.sh](compile.sh) | UI とアプリ、Doom を arm64 向けにクロスコンパイルして、テスト（ctest）を QEMU で動かす。オーバーレイを作る |
 | 2 | [packages.sh](packages.sh) | 公式のイメージを 2 GB 広げ、apt のパッケージを入れ、cloud-init を外す（1 と同時に動く） |
-| 3 | [install.sh](install.sh) | 1 の結果、config.txt、cmdline.txt、systemd のユニット、サウンドカードのドライバ（DKMS）、起動画面を入れ、initramfs を作る |
+| 3 | [install.sh](install.sh) | 1 の結果、config.txt、cmdline.txt、systemd のユニット、サウンドカードのドライバ（DKMS）、起動画面を入れ、initramfs を作る（パネルのドライバは、ビルド中は見えないので名前で指定する） |
 | 4 | [personalize.sh](personalize.sh)、[personalize.py](personalize.py) | ユーザー、ホスト名、Wi-Fi、SSH、ロケールを書く |
 | 5 | [check.sh](check.sh) | 中身を確かめる（オーバーレイ、ドライバ、ライブラリ、ユニットなど）。1 つでも違えば、イメージを出さない |
 

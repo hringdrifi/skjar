@@ -15,25 +15,16 @@ ROT = 90;
 #
 # 画面が縦長（パネルの 480 × 1920）なら、あらかじめ回しておいた画像（p-*.png）を使う。
 # 横長（HDMI のモニターや、Plymouth がパネルの向きを自分で直すとき）なら、回していない画像（l-*.png）。
+# 起動の途中で画面が増えたり減ったりしたら（仮の画面から本物のパネルに替わるなど）、選び直す。
 # ROT は縦長のときの回し方：90 は反時計回り（fbcon=rotate:3 と同じ向き）、270 は時計回り。
 
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-screen_w = Window.GetWidth();
-screen_h = Window.GetHeight();
-portrait = screen_h > screen_w;
-if (portrait) {
-    prefix = "p-";
-} else {
-    prefix = "l-";
-}
-
-bg.image = Image(prefix + "background.png");
-off_x = Math.Int((screen_w - bg.image.GetWidth()) / 2);
-off_y = Math.Int((screen_h - bg.image.GetHeight()) / 2);
-bg.sprite = Sprite(bg.image);
-bg.sprite.SetPosition(off_x, off_y, 0);
+portrait = 0;
+off_x = 0;
+off_y = 0;
+bg.sprite = Sprite();
 
 # 横長の絵の中の四角（x、y、幅 w、高さ h）の、画面での左上の位置
 fun place_x(x, y, w, h) {
@@ -60,17 +51,29 @@ fun place_y(x, y, w, h) {
 show_bar = Plymouth.GetMode() == "boot";
 
 if (show_bar) {
-    track.image = Image(prefix + "track.png");
-    track.sprite = Sprite(track.image);
-    track.sprite.SetPosition(place_x(BAR_X, BAR_Y, BAR_W, BAR_H), place_y(BAR_X, BAR_Y, BAR_W, BAR_H), 1);
-
-    fill.image = Image(prefix + "fill.png");
-    glow.image = Image(prefix + "glow.png");
+    track.sprite = Sprite();
     glow.sprite = Sprite();
     fill.sprite = Sprite();
 }
 
 bar_len = 0;    # いま表示している中身の長さ（px）。戻らないようにする
+
+# 長さ len の中身を描く
+fun paint_bar(len) {
+    # 中身は溝の左端（横長で見たとき）から伸びる
+    if (portrait) {
+        f = fill.image.Scale(BAR_H, len);
+        g = glow.image.Scale(BAR_H + 2 * GLOW, len + 2 * GLOW);
+    } else {
+        f = fill.image.Scale(len, BAR_H);
+        g = glow.image.Scale(len + 2 * GLOW, BAR_H + 2 * GLOW);
+    }
+    fill.sprite.SetImage(f);
+    fill.sprite.SetPosition(place_x(BAR_X, BAR_Y, len, BAR_H), place_y(BAR_X, BAR_Y, len, BAR_H), 3);
+    glow.sprite.SetImage(g);
+    glow.sprite.SetPosition(place_x(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW),
+                            place_y(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW), 2);
+}
 
 fun draw_bar(progress) {
     len = Math.Int(BAR_W * progress);
@@ -82,21 +85,41 @@ fun draw_bar(progress) {
     }
     if (len > global.bar_len) {
         global.bar_len = len;
-        # 中身は溝の左端（横長で見たとき）から伸びる
-        if (portrait) {
-            f = fill.image.Scale(BAR_H, len);
-            g = glow.image.Scale(BAR_H + 2 * GLOW, len + 2 * GLOW);
-        } else {
-            f = fill.image.Scale(len, BAR_H);
-            g = glow.image.Scale(len + 2 * GLOW, BAR_H + 2 * GLOW);
-        }
-        fill.sprite.SetImage(f);
-        fill.sprite.SetPosition(place_x(BAR_X, BAR_Y, len, BAR_H), place_y(BAR_X, BAR_Y, len, BAR_H), 3);
-        glow.sprite.SetImage(g);
-        glow.sprite.SetPosition(place_x(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW),
-                                place_y(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW), 2);
+        paint_bar(len);
     }
 }
+
+# 画面の縦横に合う画像を選んで置く。画面が変わったら呼び直す
+fun layout() {
+    w = Window.GetWidth();
+    h = Window.GetHeight();
+    # 画面が 1 つもない間は、前のまま
+    if (w > 0 && h > 0) {
+        global.portrait = h > w;
+        if (portrait) {
+            prefix = "p-";
+        } else {
+            prefix = "l-";
+        }
+        image = Image(prefix + "background.png");
+        global.off_x = Math.Int((w - image.GetWidth()) / 2);
+        global.off_y = Math.Int((h - image.GetHeight()) / 2);
+        bg.sprite.SetImage(image);
+        bg.sprite.SetPosition(off_x, off_y, 0);
+        if (show_bar) {
+            track.sprite.SetImage(Image(prefix + "track.png"));
+            track.sprite.SetPosition(place_x(BAR_X, BAR_Y, BAR_W, BAR_H), place_y(BAR_X, BAR_Y, BAR_W, BAR_H), 1);
+            fill.image = Image(prefix + "fill.png");
+            glow.image = Image(prefix + "glow.png");
+            if (bar_len > 0) {
+                paint_bar(bar_len);
+            }
+        }
+    }
+}
+
+layout();
+Plymouth.SetDisplayHotplugFunction(layout);
 
 fun on_progress(duration, progress) {
     if (show_bar) {
