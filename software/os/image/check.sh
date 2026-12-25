@@ -45,5 +45,6 @@ check "最初のユーザー $user のログインとグループ" "[ $user != p
 check "最初の起動の質問が止まっている" "[ ! -e $M/etc/systemd/system/multi-user.target.wants/userconfig.service ]"
 check "最初の起動の印と、SSH のホスト鍵がまだないこと" "grep -qx uninitialized $M/etc/machine-id && ! ls $M/etc/ssh/ssh_host_*"
 check "Wi-Fi の設定は root だけが読める" "[ ! -e $M/etc/NetworkManager/system-connections/wifi.nmconnection ] || [ \$(stat -c %a:%u $M/etc/NetworkManager/system-connections/wifi.nmconnection) = 600:0 ]"
+check "Wi-Fi が切られていない" "[ ! -e $M/etc/NetworkManager/system-connections/wifi.nmconnection ] || { grep -qx WirelessEnabled=true $M/var/lib/NetworkManager/NetworkManager.state && grep -q 'rfkill unblock wifi' $M/etc/systemd/system/NetworkManager.service.d/skjar-wifi.conf && [ -x $M/usr/sbin/rfkill ]; }"
 check "ビルドの後始末" "[ ! -e $M/usr/sbin/policy-rc.d ] && [ ! -L $M/usr/sbin/update-initramfs ]"
 [ $bad = 0 ] || { cat /tmp/v 2>/dev/null; exit 1; }
