@@ -22,6 +22,7 @@
  */
 #include "ui.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -836,6 +837,13 @@ static void tp_wheel(int v, int h, void *user)
     link_send_wheel(v, h);
 }
 
+/* ピンチの間の Ctrl（左 Ctrl）。PC では Ctrl ＋ ホイールがズームになる */
+static void tp_zoom_key(bool down, void *user)
+{
+    (void)user;
+    link_send_key(0x07, 0xE0, down);
+}
+
 static bool point_in(const lv_obj_t *obj, const lv_point_t *p)
 {
     lv_area_t a;
@@ -847,7 +855,8 @@ static bool point_in(const lv_obj_t *obj, const lv_point_t *p)
  * （マルチタッチなら同時に使える） */
 static void pad_input(const touch_contacts_t *c)
 {
-    trackpad_frame_t f = { 0, 0, 0 };
+    trackpad_frame_t f = { 0 };
+    lv_point_t first = { 0, 0 };
     uint8_t side = 0;
     bool strip = false;
     float strip_y = 0;
@@ -863,6 +872,10 @@ static void pad_input(const touch_contacts_t *c)
             f.x += (float)p->x;
             f.y += (float)p->y;
             f.count++;
+            if (f.count == 1)
+                first = *p;
+            else if (f.count == 2)
+                f.spread = hypotf((float)(p->x - first.x), (float)(p->y - first.y));
         } else if (point_in(pad_strip, p)) {
             if (!strip) {           /* 帯の指は 1 本だけ見る */
                 strip = true;
@@ -928,7 +941,7 @@ static void create_pad_panel(lv_obj_t *parent)
     glass(pad_area, LV_PART_MAIN, 90);
     lv_obj_t *hint = lv_label_create(pad_area);
     lv_label_set_text(hint, "1 finger: move / tap: click / tap + drag: drag\n"
-                            "2 fingers: scroll / tap: right click      3 fingers tap: middle click");
+                            "2 fingers: scroll / pinch: zoom / tap: right click      3 fingers tap: middle click");
     lv_obj_set_style_text_color(hint, lv_palette_main(LV_PALETTE_GREY), 0);
     lv_obj_set_style_text_font(hint, &ui_font_14, 0);
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -957,7 +970,7 @@ static void create_pad_panel(lv_obj_t *parent)
     pad_btn_middle = pad_button(col, "M");
     pad_btn_right = pad_button(col, "R");
 
-    static const trackpad_output_t out = { .pointer = tp_pointer, .wheel = tp_wheel };
+    static const trackpad_output_t out = { .pointer = tp_pointer, .wheel = tp_wheel, .zoom_key = tp_zoom_key };
     trackpad_init(&out);
 }
 

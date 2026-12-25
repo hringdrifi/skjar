@@ -19,13 +19,32 @@ static void read_from_lvgl_pointer(touch_contacts_t *out)
         if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER)
             break;
     }
-    if (!indev || lv_indev_get_state(indev) != LV_INDEV_STATE_PRESSED)
+#if defined(_WIN32)
+    static bool was_pressed;
+    static lv_point_t anchor;   /* Alt のときの、動かない指 */
+#endif
+    if (!indev || lv_indev_get_state(indev) != LV_INDEV_STATE_PRESSED) {
+#if defined(_WIN32)
+        was_pressed = false;
+#endif
         return;
+    }
 
     lv_point_t p;
     lv_indev_get_point(indev, &p);
     int fingers = 1;
 #if defined(_WIN32)
+    if (!was_pressed) {
+        anchor.x = p.x - 200;
+        anchor.y = p.y;
+        was_pressed = true;
+    }
+    if (GetAsyncKeyState(VK_MENU) & 0x8000) {
+        out->points[0] = anchor;
+        out->points[1] = p;
+        out->count = 2;
+        return;
+    }
     if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
         fingers = 3;
     else if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
