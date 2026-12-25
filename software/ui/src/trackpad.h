@@ -6,6 +6,7 @@
  *   1 本指で叩く            左クリック
  *   叩いてすぐ触れて動かす  左ボタンを押したまま動かす（ドラッグ）
  *   2 本指で動かす          スクロール（指と同じ向きに中身が動く）
+ *   2 本指の間を広げる・狭める  拡大・縮小（Ctrl を押したままホイールを回す）
  *   2 本指で叩く            右クリック
  *   3 本指で叩く            中クリック
  */
@@ -23,11 +24,15 @@
 typedef struct {
     int count;          /* 指の数（0 なら離れている） */
     float x, y;         /* 重心（画面の px） */
+    float spread;       /* 2 本指のときの、指の間の距離（画面の px）。ほかの本数では見ない */
 } trackpad_frame_t;
 
 typedef struct {
     void (*pointer)(int dx, int dy, uint8_t buttons, void *user);  /* dx / dy は −127〜127 */
     void (*wheel)(int v, int h, void *user);                       /* v は正で上、h は正で右 */
+    /* ピンチの間、Ctrl を押しておく（true）・離す（false）。ズームの量は wheel で出す（正で拡大）。
+     * NULL なら、ピンチを見分けない（2 本指はいつもスクロール） */
+    void (*zoom_key)(bool down, void *user);
     void *user;
 } trackpad_output_t;
 

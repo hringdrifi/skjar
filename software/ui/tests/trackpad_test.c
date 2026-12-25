@@ -10,6 +10,7 @@ static int failures;
 
 /* 送られたものを記録する */
 static int sum_dx, sum_dy, sum_v, sum_h, pointer_calls;
+static int wheel_calls;
 static uint8_t last_buttons;
 static int presses[8];      /* ボタンのビットごとの、押された回数 */
 
@@ -30,10 +31,27 @@ static void on_wheel(int v, int h, void *u)
     (void)u;
     sum_v += v;
     sum_h += h;
+    wheel_calls++;
+}
+
+static bool zoom_down;
+static int zoom_presses, wheel_without_ctrl;
+static bool same_frame;         /* Ctrl を変えたのと同じ回に、ホイールも出した */
+static bool zoom_changed;
+
+static void on_zoom_key(bool down, void *u)
+{
+    (void)u;
+    if (down)
+        zoom_presses++;
+    zoom_down = down;
+    zoom_changed = true;
 }
 
 static void clear(void)
 {
+    zoom_presses = wheel_without_ctrl = 0;
+    same_frame = false;
     sum_dx = sum_dy = sum_v = sum_h = pointer_calls = 0;
     memset(presses, 0, sizeof presses);
 }
@@ -42,14 +60,30 @@ static uint32_t now = 1000;
 
 static void frame(int count, float x, float y, uint32_t step_ms)
 {
-    trackpad_frame_t f = { count, x, y };
+    trackpad_frame_t f = { count, x, y, 0 };
     trackpad_update(&f, now);
     now += step_ms;
 }
 
+/* 2 本指（左右に並べる）の 1 回分 */
+static void two(float x1, float x2, float y)
+{
+    trackpad_frame_t f = { 2, (x1 + x2) / 2, y, x2 - x1 };
+    int calls = wheel_calls;
+    zoom_changed = false;
+    trackpad_update(&f, now);
+    if (wheel_calls != calls) {
+        if (!zoom_down)
+            wheel_without_ctrl++;
+        if (zoom_changed)
+            same_frame = true;
+    }
+    now += 10;
+}
+
 int main(void)
 {
-    const trackpad_output_t out = { on_pointer, on_wheel, NULL };
+    const trackpad_output_t out = { on_pointer, on_wheel, on_zoom_key, NULL };
     trackpad_init(&out);
 
     /* 1 本指で右下へ動かすと、カーソルも右下へ動く。ボタンは押さない */
@@ -145,6 +179,58 @@ int main(void)
     frame(0, 0, 0, 500);
     CHECK(sum_h == 0);
     CHECK(sum_v >= 3);
+
+    /* 2 本指を広げると拡大：Ctrl を押してから（別の回に）ホイールを上へ。離すと Ctrl も離れる */
+    clear();
+    for (int i = 0; i <= 20; i++)
+        two(500.0f - i * 5, 600.0f + i * 5, 200);
+    CHECK(zoom_down);
+    frame(0, 0, 0, 500);
+    CHECK(!zoom_down && zoom_presses == 1);
+    CHECK(sum_v >= 4 && sum_v <= 5);    /* 200 px ÷ 40 px */
+    CHECK(sum_h == 0 && sum_dx == 0 && sum_dy == 0);
+    CHECK(wheel_without_ctrl == 0 && !same_frame);
+
+    /* 狭めると縮小。片方の指を止めたままでもよい */
+    clear();
+    for (int i = 0; i <= 20; i++)
+        two(400, 800.0f - i * 10, 200);
+    frame(0, 0, 0, 500);
+    CHECK(zoom_presses == 1 && !zoom_down);
+    CHECK(sum_v <= -4 && sum_v >= -5);
+    CHECK(wheel_without_ctrl == 0 && !same_frame);
+
+    /* すばやいピンチ（200 ms 以内）も、右クリックにしない */
+    clear();
+    for (int i = 0; i <= 5; i++)
+        two(500.0f - i * 5, 600.0f + i * 5, 200);
+    frame(0, 0, 0, 500);
+    CHECK(zoom_presses == 1);
+    CHECK(presses[1] == 0);
+
+    /* スクロール中に指の間が少し揺れても、ズームにしない。スクロールと決めたら、離すまで変えない */
+    clear();
+    for (int i = 0; i <= 20; i++)
+        two(500, 600.0f + (i % 2) * 8, 100.0f + i * 10);
+    for (int i = 0; i <= 10; i++)
+        two(500, 600.0f + i * 10, 300);
+    frame(0, 0, 0, 500);
+    CHECK(zoom_presses == 0);
+    CHECK(sum_v >= 7);
+
+    /* ピンチの途中で指が 1 本になったとき、Pad タブを離れたときは、Ctrl を離す */
+    clear();
+    for (int i = 0; i <= 10; i++)
+        two(500, 600.0f + i * 10, 200);
+    CHECK(zoom_down);
+    frame(1, 500, 200, 10);
+    CHECK(!zoom_down);
+    frame(0, 0, 0, 500);
+    for (int i = 0; i <= 10; i++)
+        two(500, 600.0f + i * 10, 200);
+    CHECK(zoom_down);
+    trackpad_reset();
+    CHECK(!zoom_down);
 
     /* スクロールの帯：1 本指で下へなぞると上へスクロール（2 本指と同じ向き）。カーソルは動かない */
     clear();

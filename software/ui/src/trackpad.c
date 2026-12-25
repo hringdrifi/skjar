@@ -8,6 +8,10 @@
 #define DRAG_WINDOW_MS    300     /* 叩いてからこの間に触れて動かすとドラッグ */
 #define DRAG_START_PX     6.0f
 #define SCROLL_STEP_PX    24.0f   /* ホイールの 1 目盛りに当たる指の動き */
+#define SCROLL_START_PX   12.0f   /* 2 本指の重心がこれだけ動いたら、スクロールと決める */
+#define PINCH_START_PX    20.0f   /* 2 本指の間がこれだけ変わったら、ピンチと決める */
+#define PINCH_RATIO       1.5f    /* ピンチは、間の変化が重心の動きのこの倍以上（片方の指だけ動かすと 2 倍になる） */
+#define PINCH_STEP_PX     40.0f   /* ズームのホイール 1 目盛りに当たる、間の変化 */
 #define GAIN_BASE         1.2f    /* カーソルの速さ（指の px に対する倍率） */
 #define GAIN_ACCEL        0.06f   /* 速く動かすほど遠くへ（1 回の動き 1 px ごとに足す倍率） */
 #define GAIN_MAX          3.0f
@@ -27,6 +31,11 @@ static bool dragging;
 static uint8_t side_buttons;
 static float acc_x, acc_y;      /* カーソルの端数 */
 static float acc_v, acc_h;      /* スクロールの端数 */
+/* 2 本指の動きが、スクロールかピンチか。決めたら、指の数が変わるまで変えない */
+static enum { TWO_UNDECIDED, TWO_SCROLL, TWO_PINCH } two_mode;
+static float two_x, two_y, two_spread;  /* 見分けはじめたときの重心と間 */
+static float prev_spread;
+static float acc_zoom;          /* ズームの端数 */
 static bool strip_touching;     /* スクロールの帯 */
 static float strip_prev_y, strip_acc;
 static bool continue_swipe;     /* 次の触れはじめは、叩いたとみなさない */
@@ -68,6 +77,18 @@ static void click(uint8_t button)
     out.pointer(0, 0, buttons_now(), out.user);
 }
 
+/* 2 本指の動きを見分けるところからやり直す。ピンチの途中なら Ctrl を離す */
+static void two_begin(const trackpad_frame_t *f)
+{
+    if (two_mode == TWO_PINCH)
+        out.zoom_key(false, out.user);
+    two_mode = TWO_UNDECIDED;
+    acc_zoom = 0;
+    two_x = f ? f->x : 0;
+    two_y = f ? f->y : 0;
+    two_spread = f ? f->spread : 0;
+}
+
 void trackpad_init(const trackpad_output_t *o)
 {
     if (o)
@@ -78,6 +99,7 @@ void trackpad_init(const trackpad_output_t *o)
 void trackpad_reset(void)
 {
     bool had_buttons = buttons_now() != 0;
+    two_begin(NULL);
     prev_count = 0;
     max_count = 0;
     moved = 0;
@@ -154,6 +176,36 @@ static void scroll(float dx, float dy)
         out.wheel(clamp127(iv), clamp127(ih), out.user);
 }
 
+/* 2 本指の動き：重心が動けばスクロール、間が変わればピンチ */
+static void two_fingers(const trackpad_frame_t *f)
+{
+    if (two_mode == TWO_UNDECIDED) {
+        float dx = f->x - two_x, dy = f->y - two_y;
+        float center = sqrtf(dx * dx + dy * dy);
+        float spread = fabsf(f->spread - two_spread);
+        bool pinching = out.zoom_key && spread >= center * PINCH_RATIO;
+        if (pinching && spread >= PINCH_START_PX) {
+            two_mode = TWO_PINCH;
+            moved = TAP_MAX_MOVE_PX + 1.0f;     /* すばやいピンチを、2 本指で叩いたとみなさない */
+            acc_zoom = (f->spread - two_spread) / PINCH_STEP_PX;
+            /* Ctrl だけ先に送り、ホイールは次の回から。キーボードとマウスは USB の別の口なので、
+             * 同時に出すと PC がホイールを先に読み、ズームでなくスクロールになることがある */
+            out.zoom_key(true, out.user);
+        } else if (!pinching && center >= SCROLL_START_PX) {
+            two_mode = TWO_SCROLL;
+            scroll(dx, dy);     /* 見分ける間に動いた分も入れる */
+        }
+    } else if (two_mode == TWO_SCROLL) {
+        scroll(f->x - prev_x, f->y - prev_y);
+    } else {
+        acc_zoom += (f->spread - prev_spread) / PINCH_STEP_PX;
+        int iv = (int)acc_zoom;
+        acc_zoom -= (float)iv;
+        if (iv != 0 && out.wheel)
+            out.wheel(clamp127(iv), 0, out.user);
+    }
+}
+
 static void touch_ended(uint32_t now_ms)
 {
     uint32_t duration = now_ms - touch_start_ms;
@@ -184,8 +236,10 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
     int n = f->count;
 
     if (n == 0) {
-        if (prev_count > 0)
+        if (prev_count > 0) {
+            two_begin(NULL);
             touch_ended(now_ms);
+        }
         prev_count = 0;
         return;
     }
@@ -198,18 +252,25 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
         continue_swipe = false;
         drag_candidate = have_last_tap && now_ms - last_tap_ms <= DRAG_WINDOW_MS;
         have_last_tap = false;
+        two_begin(f);
     } else if (n != prev_count) {
         /* 指が増えた・減った。重心が飛ぶので、この回は動かさない */
         if (n > max_count)
             max_count = n;
-    } else if (fabsf(f->x - prev_x) > JUMP_PX || fabsf(f->y - prev_y) > JUMP_PX) {
+        two_begin(f);
+    } else if (fabsf(f->x - prev_x) > JUMP_PX || fabsf(f->y - prev_y) > JUMP_PX ||
+               (n == 2 && fabsf(f->spread - prev_spread) > JUMP_PX)) {
         /* 触れた直後の古い位置や、ノイズ。動きには数えず、基準だけ置き直す */
+        if (two_mode == TWO_UNDECIDED)
+            two_begin(f);
     } else {
         float dx = f->x - prev_x, dy = f->y - prev_y;
         moved += fabsf(dx) + fabsf(dy);
         if (max_count >= 2) {
             /* 2 本指以上で触れたら、指が 1 本に減ってもカーソルは動かさない */
-            if (n >= 2)
+            if (n == 2 && max_count == 2)
+                two_fingers(f);
+            else if (n >= 2)
                 scroll(dx, dy);
         } else {
             if (drag_candidate && !dragging && moved >= DRAG_START_PX) {
@@ -223,4 +284,5 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
     prev_count = n;
     prev_x = f->x;
     prev_y = f->y;
+    prev_spread = f->spread;
 }

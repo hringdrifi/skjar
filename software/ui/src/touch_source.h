@@ -5,6 +5,7 @@
  *   座標は LVGL と同じく、パネルの向きから画面の回転に合わせて回す。
  * それ以外（Windows、SDL）と、マルチタッチのデバイスが見つからないとき：LVGL のポインタを 1 本の指にする。
  *   Windows では Shift を押している間 2 本、Ctrl を押している間 3 本の指として扱う（マウスで試すため）。
+ *   Alt を押している間は、押した位置の 200 px 左に動かない 2 本目の指を置く（ピンチ。右へ動かすと広がる）。
  */
 #ifndef SKJAR_TOUCH_SOURCE_H
 #define SKJAR_TOUCH_SOURCE_H
