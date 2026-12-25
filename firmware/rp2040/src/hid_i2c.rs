@@ -242,6 +242,8 @@ struct State {
     /// i2c-hid が `RESET` で積んだものを捨てさせるので困らない。`SET_POWER`（SLEEP）のあとは
     /// false（CM0 は止まる途中）で、`RESET` か `SET_POWER`（ON）で true に戻る
     ready: bool,
+    /// 最後に `SET_POWER`（SLEEP）を受けた時刻（ready が false の間だけ意味がある）
+    slept_at: Option<Instant>,
     /// CM0 のカーネル（i2c-hid）が入力を最後に読み切った時刻。生きているかの目安（cm0_link.rs）
     last_read: Option<Instant>,
     /// `KB_INT` を引き始めた時刻か、引いたまま最後に読み切られた時刻（引いていなければ None）
@@ -261,6 +263,7 @@ impl State {
     const fn new() -> Self {
         Self {
             ready: true,
+            slept_at: None,
             last_read: None,
             waiting_since: None,
             recoveries: 0,
@@ -341,6 +344,12 @@ pub fn sleeping() -> bool {
     with_state(|s| !s.ready)
 }
 
+/// カーネルが `since` よりあとに止まり始めたか（[`sleeping`] で、`SLEEP` が `since` 以降に届いた）。
+/// CM0 の電源を切っても [`sleeping`] は次の `RESET` まで残るので、前の起動のときの `SLEEP` と区別する
+pub fn slept_since(since: Instant) -> bool {
+    with_state(|s| !s.ready && s.slept_at.is_some_and(|t| t >= since))
+}
+
 /// Consumer の Power（0x30）。Linux では `KEY_POWER` になり、systemd-logind が `poweroff` する
 const CONSUMER_POWER: u16 = 0x30;
 
@@ -387,7 +396,8 @@ async fn wait_stall() {
 
 /// I²C のブロックをリセットして、引いたままの SCL / SDA を手放す。積んだ入力は残し、`KB_INT` も
 /// 引いたままにする（CM0 が戻ったら読みに来る）。CM0 が止まっている間は STALL_TIMEOUT ごとに繰り返すので、
-/// ログは続けて起きた 1 回目だけ warn にする
+/// ログは続けて起きた 1 回目と、そのあとは 60 回に 1 回だけにする（USB のログのバッファは 1 KB しかなく、
+/// PC がつながるまでに電源のログが埋もれて消えるため）
 fn recover<T: Instance>(i2c: &mut I2cSlave<'static, T>, why: &str) {
     i2c.reset();
     let n = with_state(|s| {
@@ -399,7 +409,7 @@ fn recover<T: Instance>(i2c: &mut I2cSlave<'static, T>, why: &str) {
     });
     if n == 1 {
         warn!("hid_i2c: {}, reset the I2C block", why);
-    } else {
+    } else if n % 60 == 0 {
         debug!("hid_i2c: {}, reset the I2C block ({} in a row)", why, n);
     }
 }
@@ -526,6 +536,7 @@ fn handle_write(w: &[u8]) {
                     with_state(|s| {
                         s.ready = on;
                         if !on {
+                            s.slept_at = Some(Instant::now());
                             s.queue.clear();
                             s.current = None;
                         }
