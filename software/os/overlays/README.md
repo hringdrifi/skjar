@@ -82,7 +82,7 @@ amixer -c skjar sset 'HP Driver' on
 amixer -c skjar sset 'Speaker Driver' on
 ```
 
-- スピーカーは左の出力ミキサーにしかつながらない。左右を混ぜるには `DAC Left Input` を `Mono` にする（このときイヤホンの左も L+R になる）。イヤホン挿入中はスピーカーが止まるので、そのあいだだけステレオに戻すなら、`Headphones Jack` を見て `DAC Left Input` を切り替える（未作成）
+- スピーカーは左の出力ミキサーにしかつながらない。イヤホンを挿していないあいだは、ドライバが `DAC Left Input` を `Mono` にして左右を混ぜ、挿すと `Left Data`（ステレオ）に戻す（[../drivers/skjar-sound/README.md](../drivers/skjar-sound/README.md)）
 
 ## skjar-keyboard
 
