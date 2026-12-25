@@ -29,8 +29,15 @@
  *
  * The headphone detect GPIO enables the "Headphones" pin while a plug
  * is in and turns the "Internal Speaker" pin off for that time.
+ *
+ * The speaker hangs on the DAC's left output only, so without a plug the
+ * left DAC gets (L + R) / 2 ("DAC Left Input" = "Mono"), and with a plug
+ * the left channel, for stereo. This is set when the plug changes and at
+ * the start of every playback, because alsactl may have restored an
+ * older value in between. "Off" is left alone.
  */
 
+#include <linux/bits.h>
 #include <linux/gpio/consumer.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -44,6 +51,14 @@
 
 #define SKJAR_MCLK_HZ_DEFAULT	12000000
 
+/* TLV320DAC3100, page 0, register 63 (AIC31XX_DACSETUP): what the left DAC
+ * plays, the "DAC Left Input" control */
+#define SKJAR_DACSETUP		63
+#define SKJAR_LDAC_MASK		GENMASK(5, 4)
+#define SKJAR_LDAC_OFF		(0 << 4)
+#define SKJAR_LDAC_LEFT		(1 << 4)
+#define SKJAR_LDAC_MONO		(3 << 4)
+
 struct skjar_priv {
 	struct snd_soc_card card;
 	struct snd_soc_dai_link link;
@@ -55,6 +70,7 @@ struct skjar_priv {
 	struct snd_soc_jack_pin hp_pin;
 	struct snd_soc_jack_gpio hp_gpio;
 	struct notifier_block hp_nb;
+	struct snd_soc_component *dac;	/* NULL without headphone detection */
 	struct device_node *nodes[3];
 	u32 mclk_hz;
 };
@@ -92,14 +108,40 @@ static int skjar_startup(struct snd_pcm_substream *substream)
 					  &skjar_rate_list);
 }
 
+/*
+ * Stereo for the headphones, both channels mixed for the speaker.
+ *
+ * Writes the register instead of the control: the control's put() takes
+ * the card's PCM mutex, which hw_params already holds. All the inputs of
+ * the "DAC Left Input" mux come from "AIF IN", so DAPM powers the same
+ * widgets either way; only "Off" differs, and that is not touched.
+ */
+static void skjar_set_left_dac(struct skjar_priv *priv, bool headphones)
+{
+	unsigned int val;
+
+	if (!priv->dac)
+		return;
+
+	val = snd_soc_component_read(priv->dac, SKJAR_DACSETUP);
+	if ((val & SKJAR_LDAC_MASK) == SKJAR_LDAC_OFF)
+		return;
+
+	snd_soc_component_update_bits(priv->dac, SKJAR_DACSETUP, SKJAR_LDAC_MASK,
+				      headphones ? SKJAR_LDAC_LEFT : SKJAR_LDAC_MONO);
+}
+
 static int skjar_hw_params(struct snd_pcm_substream *substream,
 			   struct snd_pcm_hw_params *params)
 {
 	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
 	struct snd_soc_dai *dac = snd_soc_rtd_to_codec(rtd, SKJAR_DAC);
+	struct skjar_priv *priv = snd_soc_card_get_drvdata(rtd->card);
 
-	if (substream->stream != SNDRV_PCM_STREAM_CAPTURE)
+	if (substream->stream != SNDRV_PCM_STREAM_CAPTURE) {
+		skjar_set_left_dac(priv, priv->hp_jack.status & SND_JACK_HEADPHONE);
 		return 0;
+	}
 
 	/* While the DAC plays, its clocks already run at this rate and width
 	 * (the Pi's I2S keeps both directions symmetric). */
@@ -130,6 +172,8 @@ static int skjar_hp_event(struct notifier_block *nb, unsigned long status,
 		snd_soc_dapm_disable_pin(dapm, "Internal Speaker");
 	else
 		snd_soc_dapm_enable_pin(dapm, "Internal Speaker");
+
+	skjar_set_left_dac(priv, status & SND_JACK_HEADPHONE);
 
 	return NOTIFY_OK;
 }
@@ -168,6 +212,7 @@ static int skjar_init(struct snd_soc_pcm_runtime *rtd)
 	if (ret)
 		return ret;
 
+	priv->dac = dac->component;
 	priv->hp_nb.notifier_call = skjar_hp_event;
 	snd_soc_jack_notifier_register(&priv->hp_jack, &priv->hp_nb);
 
