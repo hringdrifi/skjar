@@ -13,7 +13,11 @@
 //!   給電元が変わったら（`PWR_ST` の割り込み）、まず LCD を切り、判定し直してから戻す。
 //! - **シャットダウン：** CM0 に頼むときは I²C の電源キー（`KEY_POWER`）。`CM0_HALT` が High になったら
 //!   （または [`STOP_TIMEOUT`] たったら）CM0 の電源を切る。UI の Power off などで CM0 が自分で止まった
-//!   ときも、`CM0_HALT` を見て電源を切る。
+//!   ときも、`CM0_HALT` を見て電源を切る。ただし、カーネルが止まり始めた知らせ（i2c-hid の `SET_POWER`
+//!   SLEEP）が、その起動の間に届いているときだけ信じる。終了していなくても
+//!   `CM0_HALT`（GPIO10）が High になることがあり、信じると電源キーを押すまで止まったままになる
+//!   （2026-12-25、基板で電源を入れて 1.5 秒後に起きた。原因は未確認）。信じなかったときは、下の「固まった CM0」で入れ直す。
+//! - **切ってから入れるまで：** どの理由で切っても [`CYCLE_OFF`] はあける（CM0 の電源が落ち切るように）。
 //! - **電源キー（Vial の USER5）：** CM0 が止まっているときに押すと起動する。動いているときは
 //!   [`POWER_KEY_HOLD`] 押し続けるとシャットダウンを頼む（間違えて押しても止まらないように）。
 //! - **固まった CM0 の電源の入れ直し（2.5）：** cm0_link が「UI がいなくて、カーネルも I²C を読みに
@@ -55,7 +59,7 @@ const START_TIMEOUT: Duration = Duration::from_secs(10);
 const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 /// 電源を入れてから、UI もカーネルも一度も現れなければ固まったとみなすまで
 const BOOT_TIMEOUT: Duration = Duration::from_secs(120);
-/// 電源を入れ直すときに切っておく時間
+/// 電源を切ってから、次に入れるまでに最低限あける時間
 const CYCLE_OFF: Duration = Duration::from_secs(2);
 /// 入れ直しの 1〜3 回目を、固まったと分かってからどれだけ待って行うか
 const RETRY_DELAYS: [Duration; 3] = [Duration::from_secs(0), Duration::from_secs(60), Duration::from_secs(300)];
@@ -261,6 +265,10 @@ struct Power {
     boot_mode: bool,
     sd_ready_at: Instant,
     cm0: Cm0,
+    /// 最後に CM0 の電源を切った時刻
+    off_at: Option<Instant>,
+    /// 本物でない `CM0_HALT` を、この起動の間にログに出したか
+    false_halt_logged: bool,
     lcd_on: bool,
     lcd_wanted: bool,
     /// 給電元が変わった直後で、判定が落ち着くまで LCD を入れない
@@ -291,7 +299,15 @@ impl Power {
         if Board::CONTROLS_POWER && now < self.sd_ready_at {
             return;
         }
+        // 切ったばかりなら、CYCLE_OFF たってから入れる
+        if let Some(at) = self.off_at.map(|t| t + CYCLE_OFF)
+            && now < at
+        {
+            self.cm0 = Cm0::Cycling(at);
+            return;
+        }
         info!("power: CM0 on");
+        self.false_halt_logged = false;
         self.board.set_cm0(true);
         STATUS.lock(|s| s.borrow_mut().cm0_seen = None);
         // 起動の画面が見えるように。前に UI が `LCD,0` で消したままでも、入れ直す
@@ -303,6 +319,7 @@ impl Power {
         info!("power: CM0 off ({:?})", reason);
         self.set_lcd(false);
         self.board.set_cm0(false);
+        self.off_at = Some(Instant::now());
         self.cm0 = Cm0::Off(reason);
     }
 
@@ -428,7 +445,13 @@ impl Power {
             Cm0::On(since) => {
                 // 電源を入れてから、UI が現れたか、カーネルが I²C を読みに来たか
                 let seen = status().cm0_seen.is_some() || hid_i2c::last_read().is_some_and(|t| t >= since);
-                if self.board.cm0_halted() {
+                let halted = self.board.cm0_halted();
+                let shut_down = halted && hid_i2c::slept_since(since);
+                if halted && !shut_down && !self.false_halt_logged {
+                    self.false_halt_logged = true;
+                    warn!("power: CM0_HALT is high {} ms after power on, but the kernel did not shut down, ignored", (now - since).as_millis());
+                }
+                if shut_down {
                     // CM0 が自分で止まった（UI の Power off、電源キーでの poweroff など）
                     self.cm0_off(if enough { OffReason::User } else { OffReason::LowPower });
                 } else if !enough {
@@ -436,7 +459,8 @@ impl Power {
                 } else if self.power_key_down.is_some_and(|t| now - t >= POWER_KEY_HOLD) {
                     self.power_key_down = None;
                     self.request_stop(now, OffReason::User);
-                } else if !seen && now - since >= BOOT_TIMEOUT {
+                } else if !seen && !self.boot_mode && now - since >= BOOT_TIMEOUT {
+                    // USB ブート（rpiboot）では Linux が立たないので、書き込みの途中で切らない
                     warn!("power: neither the UI nor the kernel showed up since power on");
                     self.unresponsive(now);
                 } else if self.retries > 0 && now - since >= HEALTHY_RESET {
@@ -477,6 +501,8 @@ pub async fn run(board: Board, boot_mode: bool) -> ! {
         sd_ready_at: Instant::now() + SD_POWER_WAIT,
         // 外の抵抗で、CM0 は OFF から始まる（試作機の CM0 はいつも動いている）
         cm0: Cm0::Off(OffReason::LowPower),
+        off_at: None,
+        false_halt_logged: false,
         lcd_on: false,
         lcd_wanted: true,
         settle_until: None,
