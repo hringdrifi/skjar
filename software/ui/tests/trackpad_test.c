@@ -101,6 +101,8 @@ int main(void)
     frame(1, 301, 200, 50);
     frame(0, 0, 0, 500);
     CHECK(presses[0] == 1 && presses[1] == 0);
+    frame(0, 0, 0, 10);             /* 少したつと、ボタンを離す */
+    CHECK(presses[0] == 1);
     CHECK(last_buttons == 0);
     CHECK(sum_dx <= 2 && sum_dy == 0);
 
@@ -144,9 +146,51 @@ int main(void)
     for (int i = 1; i <= 10; i++)
         frame(1, 500.0f + i * 5, 200, 10);
     CHECK(last_buttons & TRACKPAD_BTN_LEFT);
-    CHECK(presses[0] == 2);         /* クリックの 1 回と、ドラッグの始まり */
+    CHECK(presses[0] == 1);         /* 押すのは 1 回だけ（2 回だと PC にはダブルクリックに見える） */
     frame(0, 0, 0, 500);
     CHECK(!(last_buttons & TRACKPAD_BTN_LEFT));
+
+    /* 続けて 2 回叩くとダブルクリック。2 回目が少し（叩いたとみなす範囲で）ずれてもよい */
+    for (int shift = 0; shift <= 8; shift += 8) {
+        clear();
+        frame(1, 500, 200, 50);
+        frame(0, 0, 0, 100);
+        frame(1, 500, 200, 50);
+        frame(1, 500.0f + shift, 200, 50);
+        frame(0, 0, 0, 500);
+        CHECK(presses[0] == 2);
+        frame(0, 0, 0, 500);
+        CHECK(presses[0] == 2 && last_buttons == 0);
+    }
+
+    /* 叩いてすぐ 2 本指で触れたら、左ボタンを離してからスクロールする */
+    clear();
+    frame(1, 500, 200, 50);
+    frame(0, 0, 0, 100);
+    for (int i = 0; i <= 10; i++) {
+        frame(2, 500, 100.0f + i * 10, 10);
+        CHECK(last_buttons == 0);
+    }
+    frame(0, 0, 0, 500);
+    CHECK(sum_v >= 3 && presses[0] == 1);
+
+    /* 叩いてから間を空けて動かすのは、ドラッグではなくカーソルの移動 */
+    clear();
+    frame(1, 500, 200, 50);
+    frame(0, 0, 0, 250);
+    frame(0, 0, 0, 10);
+    for (int i = 0; i <= 10; i++)
+        frame(1, 500.0f + i * 5, 200, 10);
+    CHECK(last_buttons == 0 && presses[0] == 1 && sum_dx > 0);
+    frame(0, 0, 0, 500);
+
+    /* 叩いた直後に Pad タブを離れても、左ボタンは残らない */
+    clear();
+    frame(1, 500, 200, 50);
+    frame(0, 0, 0, 10);
+    CHECK(last_buttons == TRACKPAD_BTN_LEFT);
+    trackpad_reset();
+    CHECK(last_buttons == 0);
 
     /* 長く触れてから動かさずに離したものは、クリックにしない */
     clear();
