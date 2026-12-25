@@ -958,11 +958,10 @@ static void create_pad_panel(lv_obj_t *parent)
     lv_obj_set_style_text_align(arrows, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(arrows, lv_palette_main(LV_PALETTE_GREY), 0);
     lv_obj_center(arrows);
-    /* 帯は左の端に置く（パッドの左。L / M / R は右の端のまま） */
-    lv_obj_move_to_index(pad_strip, 0);
 
-    /* L / M / R（1 キー分の幅） */
+    /* L / M / R（1 キー分の幅）。左の端に置く（帯は右の端） */
     lv_obj_t *col = plain_box(pad_panel);
+    lv_obj_move_to_index(col, 0);
     lv_obj_set_size(col, KEY_PITCH, LV_PCT(100));
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(col, 12, 0);

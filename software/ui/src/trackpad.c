@@ -5,7 +5,7 @@
 
 #define TAP_MAX_MS        200     /* これより短く触れて離したら「叩いた」 */
 #define TAP_MAX_MOVE_PX   12.0f   /* 叩いたとみなす、動きの上限 */
-#define DRAG_WINDOW_MS    300     /* 叩いてからこの間に触れて動かすとドラッグ */
+#define DRAG_WINDOW_MS    200     /* 叩いてからこの間に触れて動かすとドラッグ。クリックのボタンを離すのも、この分だけ遅れる */
 #define DRAG_START_PX     6.0f
 #define SCROLL_STEP_PX    24.0f   /* ホイールの 1 目盛りに当たる指の動き */
 #define SCROLL_START_PX   12.0f   /* 2 本指の重心がこれだけ動いたら、スクロールと決める */
@@ -25,7 +25,9 @@ static uint32_t touch_start_ms;
 static int max_count;           /* この触れ方で、いちばん多かった指の数 */
 static float moved;             /* この触れ方で動いた距離 */
 static uint32_t last_tap_ms;
-static bool have_last_tap;
+/* 1 本指で叩いたあと、DRAG_WINDOW_MS の間は左ボタンを押したままにする。すぐ触れて動かしたら、そのまま
+ * ドラッグにつなげる（いったん離すと、ドラッグの押しと合わせて、PC にはダブルクリックに見える） */
+static bool tap_held;
 static bool drag_candidate;     /* 叩いた直後に触れた */
 static bool dragging;
 static uint8_t side_buttons;
@@ -42,7 +44,7 @@ static bool continue_swipe;     /* 次の触れはじめは、叩いたとみな
 
 static uint8_t buttons_now(void)
 {
-    return (uint8_t)(side_buttons | (dragging ? TRACKPAD_BTN_LEFT : 0));
+    return (uint8_t)(side_buttons | (dragging || tap_held ? TRACKPAD_BTN_LEFT : 0));
 }
 
 static int clamp127(int v)
@@ -67,6 +69,14 @@ static void send_buttons(void)
 {
     if (out.pointer)
         out.pointer(0, 0, buttons_now(), out.user);
+}
+
+static void release_tap(void)
+{
+    if (!tap_held)
+        return;
+    tap_held = false;
+    send_buttons();
 }
 
 static void click(uint8_t button)
@@ -103,7 +113,7 @@ void trackpad_reset(void)
     prev_count = 0;
     max_count = 0;
     moved = 0;
-    have_last_tap = false;
+    tap_held = false;
     drag_candidate = false;
     dragging = false;
     side_buttons = 0;
@@ -211,21 +221,24 @@ static void touch_ended(uint32_t now_ms)
     uint32_t duration = now_ms - touch_start_ms;
     bool tap = duration <= TAP_MAX_MS && moved <= TAP_MAX_MOVE_PX;
 
-    if (dragging) {
+    /* 前に叩いた分のボタンか、ドラッグのボタンを離す */
+    if (dragging || tap_held) {
         dragging = false;
+        tap_held = false;
         send_buttons();
-        have_last_tap = false;
-    } else if (tap) {
-        if (max_count >= 3)
+    }
+    if (tap) {
+        if (max_count >= 3) {
             click(TRACKPAD_BTN_MIDDLE);
-        else if (max_count == 2)
+        } else if (max_count == 2) {
             click(TRACKPAD_BTN_RIGHT);
-        else
-            click(TRACKPAD_BTN_LEFT);
-        have_last_tap = max_count == 1;
-        last_tap_ms = now_ms;
-    } else {
-        have_last_tap = false;
+        } else {
+            /* 押すだけ。離すのは、DRAG_WINDOW_MS たってから（trackpad_update）か、次に離れたとき。
+             * 続けて 2 回叩けば、ここを 2 回通ってダブルクリックになる */
+            tap_held = true;
+            last_tap_ms = now_ms;
+            send_buttons();
+        }
     }
     drag_candidate = false;
     acc_x = acc_y = acc_v = acc_h = 0;
@@ -239,6 +252,8 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
         if (prev_count > 0) {
             two_begin(NULL);
             touch_ended(now_ms);
+        } else if (tap_held && now_ms - last_tap_ms > DRAG_WINDOW_MS) {
+            release_tap();
         }
         prev_count = 0;
         return;
@@ -250,13 +265,16 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
         max_count = n;
         moved = continue_swipe ? TAP_MAX_MOVE_PX + 1.0f : 0;
         continue_swipe = false;
-        drag_candidate = have_last_tap && now_ms - last_tap_ms <= DRAG_WINDOW_MS;
-        have_last_tap = false;
+        if (n >= 2 || now_ms - last_tap_ms > DRAG_WINDOW_MS)
+            release_tap();
+        drag_candidate = tap_held;
         two_begin(f);
     } else if (n != prev_count) {
         /* 指が増えた・減った。重心が飛ぶので、この回は動かさない */
         if (n > max_count)
             max_count = n;
+        if (n >= 2)
+            release_tap();
         two_begin(f);
     } else if (fabsf(f->x - prev_x) > JUMP_PX || fabsf(f->y - prev_y) > JUMP_PX ||
                (n == 2 && fabsf(f->spread - prev_spread) > JUMP_PX)) {
@@ -274,8 +292,9 @@ void trackpad_update(const trackpad_frame_t *f, uint32_t now_ms)
                 scroll(dx, dy);
         } else {
             if (drag_candidate && !dragging && moved >= DRAG_START_PX) {
+                /* ボタンは、叩いたときから押したまま */
                 dragging = true;
-                send_buttons();
+                tap_held = false;
             }
             move_pointer(dx, dy);
         }
