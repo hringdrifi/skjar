@@ -291,7 +291,7 @@ static void flash_keys(void)
         flash_timer = lv_timer_create(flash_cb, 50, NULL);
 }
 
-/* 1 つの区切りが終わった：次へ進め、止めて待つ（次は ▶ で始める）。announce なら、キーのライトと文字で知らせる */
+/* 1 つの区切りが終わった：次へ進め、止めて待つ（次は ▶ で始める）。announce なら、キーのライトと文字とベルで知らせる */
 static void pomo_finished(bool announce)
 {
     const char *msg;
@@ -313,6 +313,8 @@ static void pomo_finished(bool announce)
     flash_keys();
     if (hooks.notify)
         hooks.notify(msg);
+    if (hooks.chime)
+        hooks.chime();
 }
 
 static void pomo_tick(lv_timer_t *t)

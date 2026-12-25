@@ -774,6 +774,13 @@ static void widget_button_style(lv_obj_t *b)
     glass(b, LV_PART_MAIN | LV_STATE_PRESSED, GLASS_SELECTED_OPA);
 }
 
+/* 知らせのベル（ポモドーロ）。Key sound が切でも鳴らす。録画と、隠し機能の動画の間は鳴らさない */
+static void widget_chime(void)
+{
+    if (!demo_mode && !movie_playing())
+        keysound_chime();
+}
+
 static void create_keys_panel(lv_obj_t *parent)
 {
     keys_panel = plain_box(parent);
@@ -790,7 +797,7 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_t *strip = plain_box(keys_panel);
     lv_obj_set_size(strip, SCREEN_W, BODY_H - KEY_ROWS * KEY_PITCH);
     lv_obj_align(strip, LV_ALIGN_TOP_MID, 0, 0);
-    const widgets_hooks_t hooks = { .style_button = widget_button_style, .notify = toast,
+    const widgets_hooks_t hooks = { .style_button = widget_button_style, .notify = toast, .chime = widget_chime,
                                     .font_path = actions.font_path };
     widgets_create(strip, &hooks);
 
