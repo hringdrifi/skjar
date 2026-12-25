@@ -72794,7 +72794,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "5.1k 1%"
+		(property "Value" "100k"
 			(at 0 -1.43 90)
 			(layer "B.Fab")
 			(uuid "99b69edd-5324-4d6b-a01b-73fb6687f507")
@@ -72830,7 +72830,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C23186"
+		(property "LCSC" "C25803"
 			(at 0 0 270)
 			(unlocked yes)
 			(layer "B.Fab")
@@ -72854,7 +72854,7 @@
 				(pins "1" "2")
 			)
 		)
-		(attr smd dnp)
+		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)
@@ -79010,7 +79010,7 @@
 				(justify left mirror)
 			)
 		)
-		(property "Value" "5.1k 1%"
+		(property "Value" "100k"
 			(at 0 -1.43 0)
 			(layer "B.Fab")
 			(uuid "325fb066-d392-406d-a30f-8368e14e8576")
@@ -79046,7 +79046,7 @@
 				(justify mirror)
 			)
 		)
-		(property "LCSC" "C23186"
+		(property "LCSC" "C25803"
 			(at 0 0 0)
 			(layer "B.SilkS")
 			(hide yes)
@@ -79069,7 +79069,7 @@
 				(pins "1" "2")
 			)
 		)
-		(attr smd dnp)
+		(attr smd)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)
