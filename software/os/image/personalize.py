@@ -82,6 +82,13 @@ def main():
     if c["WIFI_SSID"]:
         write("/etc/NetworkManager/system-connections/wifi.nmconnection",
               wifi_keyfile(c["WIFI_SSID"], c["wifi_password"]), 0o600)
+        # 公式のイメージは、国が決まるまで Wi-Fi を切ってある（NetworkManager の状態と rfkill の両方）。
+        # 国は下の cmdline.txt で決めるので、両方とも入れる。CM0 の実機で、切れたままになるのを確かめた（2026-12-25）
+        write("/var/lib/NetworkManager/NetworkManager.state",
+              "[main]\nNetworkingEnabled=true\nWirelessEnabled=true\nWWANEnabled=true\n", 0o600)
+        os.makedirs(M + "/etc/systemd/system/NetworkManager.service.d", exist_ok=True)
+        write("/etc/systemd/system/NetworkManager.service.d/skjar-wifi.conf",
+              "[Service]\nExecStartPre=-/usr/sbin/rfkill unblock wifi\n")
     cmdline = M + "/boot/firmware/cmdline.txt"
     with open(cmdline) as f:
         words = [w for w in f.read().split() if not w.startswith("cfg80211.ieee80211_regdom=")]
