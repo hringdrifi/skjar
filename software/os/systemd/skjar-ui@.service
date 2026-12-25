@@ -13,9 +13,12 @@
 #   sudo cp skjar-ui@.service /etc/systemd/system/
 #   sudo cp ../bin/skjar /usr/local/bin/ && sudo chmod +x /usr/local/bin/skjar
 #   sudo systemctl disable serial-getty@ttyS0.service    # the UART belongs to the UI
+#   sudo systemctl disable getty@tty1.service           # see below
 #   sudo systemctl enable skjar-ui@boot.service
 #
-# getty@tty1 stays enabled: it runs whenever the UI is not on tty1. Console autologin
+# getty@tty1 runs whenever the UI is not on tty1: this unit starts it when the UI ends or fails. It must
+# not be enabled itself: at power-on the two then conflict, and systemd dropped the UI (CM0, 2026-12-25).
+# The OS image uses system-preset/50-skjar.preset for that. Console autologin
 # (raspi-config > System Options > Boot / Auto Login) saves logging in after each switch.
 #
 # It runs as root for now: it opens /dev/dri/card*, /dev/fb0, /dev/input/event*, /dev/serial0, writes the

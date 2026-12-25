@@ -35,11 +35,17 @@ install -m 644 -t $sd $os/systemd/skjar-ui@.service $os/systemd/skjar-drp.servic
 install -D -m 644 -t $sd/getty@tty1.service.d $os/systemd/getty@tty1.service.d/skjar-drp.conf
 install -D -m 644 $os/splash/plymouth/skjar-ui-splash.conf "$sd/skjar-ui@.service.d/splash.conf"
 install -D -m 644 -t $M/etc/systemd/system.conf.d $os/systemd/skjar-watchdog.conf
+# ログイン画面（getty@tty1）は、最初の起動のときに systemd の既定の設定（preset）で有効になる。UI と取り合って
+# UI が出なくなるので、preset のほうで止める（UI が終われば、UI のユニットが立ち上げる）
+install -D -m 644 -t $M/etc/systemd/system-preset $os/systemd/system-preset/50-skjar.preset
 in_image systemctl enable skjar-ui@boot.service skjar-news.timer skjar-news.path \
     skjar-weather.timer skjar-weather.path
 in_image systemctl disable serial-getty@ttyS0.service
 
-# 音：ALSA の既定のデバイスと、カードと DAC のドライバ
+# 音：ALSA の既定のデバイスと、最初の 1 回だけのミキサーの設定、カードと DAC のドライバ
+install -m 644 -t $sd $os/systemd/skjar-mixer.service
+install -D -m 644 -t $M/etc/udev/rules.d $os/udev/91-skjar-mixer.rules
+install -D -m 755 -t $M/usr/local/lib/skjar $os/bin/skjar-mixer-init
 install -m 644 $os/asound.conf $M/etc/asound.conf
 install -D -m 644 -t $M/usr/src/skjar-sound-0.1 $os/drivers/skjar-sound/{Makefile,dkms.conf,snd-soc-skjar.c}
 install -D -m 644 -t $M/usr/src/skjar-tlv320aic31xx-6.18 $os/drivers/tlv320aic31xx/{Makefile,dkms.conf,tlv320aic31xx.c,tlv320aic31xx.h}

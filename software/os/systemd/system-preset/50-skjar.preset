@@ -1,0 +1,7 @@
+# SKJÁR: do not start the login console on tty1 by itself; the UI's unit does (skjar-ui@.service).
+# Install in /etc/systemd/system-preset/.
+#
+# On the first boot systemd enables what the presets say, and 90-systemd.preset says getty@.service.
+# With both enabled, getty@tty1 and skjar-ui@boot conflict in the same boot, and systemd dropped the
+# UI (CM0, 2026-12-25). The first match wins, so this file has to sort before 90-systemd.preset.
+disable getty@.service
