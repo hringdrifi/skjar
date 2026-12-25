@@ -18,7 +18,8 @@
 #define PI 3.14159265f
 #define KEY_MS 110
 #define ENTER_MS 900
-#define MAX_SAMPLES (KEYSOUND_RATE * ENTER_MS / 1000)
+#define CHIME_MS 1800
+#define MAX_SAMPLES (KEYSOUND_RATE * CHIME_MS / 1000)
 
 /* 決まった乱数（何度作っても同じ音になる） */
 static uint32_t rng_state;
@@ -84,15 +85,31 @@ static void add_hit(float *buf, size_t n, size_t at, const style_t *st, float ga
     }
 }
 
-/* 行の終わりのベル：基音と、鐘らしい（整数倍でない）上の音 */
-static void add_bell(float *buf, size_t n, size_t at)
+/* ベル：基音と、鐘らしい（整数倍でない）上の音。ring は余韻の長さ（1 で行の終わりのベル） */
+static void add_bell(float *buf, size_t n, size_t at, float ring)
 {
     for (size_t i = at; i < n; i++) {
         float t = (float)(i - at) / KEYSOUND_RATE;
-        buf[i] += sinf(2 * PI * 2093 * t) * expf(-t / 0.22f) * 1.0f
-                + sinf(2 * PI * 2093 * 2.76f * t) * expf(-t / 0.10f) * 0.4f
-                + sinf(2 * PI * 2093 * 5.4f * t) * expf(-t / 0.04f) * 0.2f;
+        buf[i] += sinf(2 * PI * 2093 * t) * expf(-t / (0.22f * ring)) * 1.0f
+                + sinf(2 * PI * 2093 * 2.76f * t) * expf(-t / (0.10f * ring)) * 0.4f
+                + sinf(2 * PI * 2093 * 5.4f * t) * expf(-t / (0.04f * ring)) * 0.2f;
     }
+}
+
+/* 終わりの 5 ms は 0 へ下げて（切れ目でプチッと鳴らないように）、山の高さを peak_target にそろえて out に入れる */
+static void finish(float *buf, size_t n, float peak_target, int16_t *out)
+{
+    size_t fade = (size_t)KEYSOUND_RATE * 5 / 1000;
+    float peak = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (n - i <= fade)
+            buf[i] *= (float)(n - 1 - i) / (float)fade;
+        if (fabsf(buf[i]) > peak)
+            peak = fabsf(buf[i]);
+    }
+    float scale = peak > 0 ? peak_target * 32767.0f / peak : 0;
+    for (size_t i = 0; i < n; i++)
+        out[i] = (int16_t)lrintf(buf[i] * scale);
 }
 
 size_t keysound_render(int style, int variant, int16_t *out, size_t max)
@@ -110,7 +127,7 @@ size_t keysound_render(int style, int variant, int16_t *out, size_t max)
     float peak_target;
     if (enter) {
         add_hit(buf, n, 0, st, 1.0f, 0.85f);
-        add_bell(buf, n, (size_t)KEYSOUND_RATE * 30 / 1000);
+        add_bell(buf, n, (size_t)KEYSOUND_RATE * 30 / 1000, 1.0f);
         peak_target = 0.6f;
     } else {
         /* 種類ごとに、高さと、キーが戻るときの小さな音の位置を少し変える */
@@ -121,18 +138,17 @@ size_t keysound_render(int style, int variant, int16_t *out, size_t max)
         add_hit(buf, n, (size_t)KEYSOUND_RATE * (size_t)back_ms[v] / 1000, st, st->back_gain, pitch[v] * 1.25f);
         peak_target = 0.8f;
     }
-    /* 終わりの 5 ms は 0 へ下げる（切れ目でプチッと鳴らないように）。そのあと、山の高さをそろえる */
-    size_t fade = (size_t)KEYSOUND_RATE * 5 / 1000;
-    float peak = 0;
-    for (size_t i = 0; i < n; i++) {
-        if (n - i <= fade)
-            buf[i] *= (float)(n - 1 - i) / (float)fade;
-        if (fabsf(buf[i]) > peak)
-            peak = fabsf(buf[i]);
-    }
-    float scale = peak > 0 ? peak_target * 32767.0f / peak : 0;
-    for (size_t i = 0; i < n; i++)
-        out[i] = (int16_t)lrintf(buf[i] * scale);
+    finish(buf, n, peak_target, out);
+    return n;
+}
+
+size_t keysound_render_chime(int16_t *out, size_t max)
+{
+    static float buf[MAX_SAMPLES];
+    size_t n = MAX_SAMPLES < max ? MAX_SAMPLES : max;
+    memset(buf, 0, n * sizeof buf[0]);
+    add_bell(buf, n, 0, 2.0f);
+    finish(buf, n, 0.6f, out);
     return n;
 }
 
@@ -172,6 +188,7 @@ static bool write_wav(const char *path, const int16_t *samples, size_t n)
 
 static char key_paths[KEYSOUND_STYLES][KEYSOUND_VARIANTS][600];
 static char enter_paths[KEYSOUND_STYLES][600];
+static char chime_path[600];
 static bool ready;
 static int style_now;
 static int last_variant = -1;
@@ -192,8 +209,11 @@ bool keysound_init(void)
         if (ready)
             ready = write_wav(enter_paths[s], samples, keysound_render(s, -1, samples, MAX_SAMPLES));
     }
+    snprintf(chime_path, sizeof chime_path, "%s/skjar-ui-%d-chime.wav", dir, pid);
+    if (ready)
+        ready = write_wav(chime_path, samples, keysound_render_chime(samples, MAX_SAMPLES));
     if (!ready) {
-        fprintf(stderr, "keysound: cannot write the sounds in %s, key sound is off\n", dir);
+        fprintf(stderr, "keysound: cannot write the sounds in %s, key sound and chime are off\n", dir);
         keysound_cleanup();
     }
     return ready;
@@ -208,6 +228,8 @@ void keysound_cleanup(void)
         if (enter_paths[s][0])
             remove(enter_paths[s]);
     }
+    if (chime_path[0])
+        remove(chime_path);
     ready = false;
 }
 
@@ -234,4 +256,10 @@ void keysound_enter(void)
 {
     if (ready)
         platform_audio_click(enter_paths[style_now]);
+}
+
+void keysound_chime(void)
+{
+    if (ready)
+        platform_audio_click(chime_path);
 }

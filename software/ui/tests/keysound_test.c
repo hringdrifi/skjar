@@ -38,7 +38,7 @@ const char *platform_temp_dir(void)
 
 /* ---- テスト ---- */
 
-#define MAX (KEYSOUND_RATE)
+#define MAX (KEYSOUND_RATE * 2)
 
 static int peak_of(const int16_t *s, size_t n)
 {
@@ -78,6 +78,14 @@ static void test_render(void)
     CHECK(b[m - 1] == 0);
     }
 
+    /* 知らせのベル：1.8 秒。1 秒たっても余韻があり、終わりは 0 */
+    size_t c = keysound_render_chime(a, MAX);
+    CHECK(c == KEYSOUND_RATE * 1800 / 1000);
+    CHECK(peak_of(a, c) > 19500 && peak_of(a, c) < 19800);
+    CHECK(peak_of(a + KEYSOUND_RATE, KEYSOUND_RATE / 100) > 500);
+    CHECK(a[c - 1] == 0);
+    CHECK(keysound_render_chime(a, 100) == 100);
+
     /* 入れ物が小さければ、そこまで */
     CHECK(keysound_render(0, 0, b, 100) == 100);
 }
@@ -100,6 +108,7 @@ static void test_files(void)
     /* 作る前は鳴らさない */
     keysound_key();
     keysound_enter();
+    keysound_chime();
     CHECK(clicks == 0);
 
     CHECK(keysound_init());
@@ -128,11 +137,19 @@ static void test_files(void)
     char enter2[600];
     snprintf(enter2, sizeof enter2, "%s", clicked[0]);
 
+    /* 知らせのベル：1 回だけ鳴る */
+    clicks = 0;
+    keysound_chime();
+    CHECK(clicks == 1 && is_wav(clicked[0], &size) && size == 44 + 2 * (KEYSOUND_RATE * 1800 / 1000));
+    char chime[600];
+    snprintf(chime, sizeof chime, "%s", clicked[0]);
+
     /* 片付けると、ファイルは消えて、鳴らさない */
     keysound_cleanup();
-    CHECK(!is_wav(enter, &size) && !is_wav(enter2, &size));
+    CHECK(!is_wav(enter, &size) && !is_wav(enter2, &size) && !is_wav(chime, &size));
     clicks = 0;
     keysound_key();
+    keysound_chime();
     CHECK(clicks == 0);
 }
 

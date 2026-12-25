@@ -35,6 +35,8 @@ typedef struct {
     void (*style_button)(lv_obj_t *button);
     /* 画面に短い知らせを出す（ui.c の toast） */
     void (*notify)(const char *msg);
+    /* 知らせのベルを鳴らす（ui.c。ポモドーロの区切りが終わったとき） */
+    void (*chime)(void);
     /* ニュースの電光掲示板の日本語のフォント（TTF / OTF / TTC）。NULL なら、決まった場所を探す：
      *   Linux   ：IPA ゴシック（apt の fonts-ipafont-gothic）、Noto Sans CJK（fonts-noto-cjk）
      *   Windows ：BIZ UDゴシック、游ゴシック、メイリオ
