@@ -1,0 +1,3 @@
+# SKJÁR: when the sound card appears, set its mixer once (software/os/systemd/skjar-mixer.service).
+# Install in /etc/udev/rules.d/. After 90-alsa-restore.rules, so that alsactl has already run.
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="skjar", TAG+="systemd", ENV{SYSTEMD_WANTS}+="skjar-mixer.service"

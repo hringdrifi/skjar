@@ -1,0 +1,12 @@
+# SKJÁR: set the mixer the first time the sound card appears (software/os/bin/skjar-mixer-init).
+#
+# Started by the udev rule software/os/udev/91-skjar-mixer.rules, not enabled. To set it again:
+#   sudo rm /var/lib/skjar/mixer-set && sudo systemctl start skjar-mixer.service
+
+[Unit]
+Description=SKJAR sound mixer defaults
+ConditionPathExists=!/var/lib/skjar/mixer-set
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/skjar/skjar-mixer-init

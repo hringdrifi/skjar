@@ -1,0 +1,21 @@
+#!/bin/sh
+# SKJÁR: open the DAC's paths to the speaker and the headphones, once. The TLV320DAC3100 starts with
+# every path off and the analog volumes at their minimum, so a new system is silent.
+# Install as /usr/local/lib/skjar/skjar-mixer-init; skjar-mixer.service runs it.
+#
+# The result goes to ALSA's saved state (alsactl), which later boots restore and shutdowns save, so
+# volumes changed afterwards stay. "DAC Left Input" is the sound driver's (drivers/skjar-sound).
+set -e
+for c in 'Output Left From Left DAC' 'Output Right From Right DAC' 'HP Left' 'HP Right' 'Speaker' \
+    'HP Driver' 'Speaker Driver'; do
+    amixer -q -c skjar sset "$c" on
+done
+# The volume to use is the DAC's (the UI's volume slider, 60 = -20 dB); the outputs stay open
+amixer -q -c skjar sset DAC -- -20dB
+for c in 'HP Analog' 'Speaker Analog'; do
+    amixer -q -c skjar sset "$c" 100%
+done
+alsactl store skjar
+# Only after everything worked: until then every boot tries again
+mkdir -p /var/lib/skjar
+touch /var/lib/skjar/mixer-set

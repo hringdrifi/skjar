@@ -173,11 +173,13 @@ UART が通じていれば、UI の右上の `RP2040` の警告が消え、レ�
 ```sh
 sudo cp software/os/systemd/skjar-ui@.service /etc/systemd/system/
 sudo install -m 755 software/os/bin/skjar /usr/local/bin/skjar
-sudo systemctl disable serial-getty@ttyS0.service
+sudo systemctl disable serial-getty@ttyS0.service getty@tty1.service
 sudo systemctl enable skjar-ui@boot.service
 sudo install -D -m 644 software/os/systemd/skjar-watchdog.conf /etc/systemd/system.conf.d/skjar-watchdog.conf
 sudo systemctl daemon-reexec
 ```
+
+`getty@tty1`（ログイン画面）を止めるのは、`skjar-ui@boot` と取り合って UI が出なくなるため（2026-12-25、CM0）。UI が終わったときは、UI のユニットが立ち上げる。
 
 `skjar-ui@boot` は、Pico の USB が PC につながっていなければ（`USB,0`）、UI を出さずにコンソールへ行く。そのときはコンソールで `skjar` と打つ。キーをどこへ送るか（PC か Pi か）は RP2040 が決める（[docs/protocol.md](../../docs/protocol.md) の 2.6）。UI が出ていて PC がつながっていれば PC、UI を閉じたら Pi のコンソール。
 
