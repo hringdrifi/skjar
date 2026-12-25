@@ -54,6 +54,15 @@ install -D -m 644 -t $M/usr/share/plymouth/themes/skjar $os/splash/out/theme/skj
 in_image plymouth-set-default-theme skjar
 # ルートの種類は、ビルド中は調べられない（パーティションのデバイスがない）ので教える。ないと、起動時の fsck が入らない
 echo 'FSTYPE=ext4' > $M/etc/initramfs-tools/conf.d/skjar
+# パネルのドライバも、ビルド中は見えないので教える。ないと、パネルが出るのが起動から約 15 秒後になり、Plymouth が
+# 待ちきれず、ファームウェアの仮の画面（656 × 416 の横長）に合わせてしまう（起動画面の向きが違う。2026-12-25、CM0）
+cat >> $M/etc/initramfs-tools/modules <<'MODULES'
+i2c-bcm2835
+i2c-mux-pinctrl
+waveshare-panel-regulator
+panel-waveshare-dsi-v2
+vc4
+MODULES
 for k in $M/lib/modules/*-rpi-v8; do
     in_image update-initramfs -u -k "$(basename "$k")"
 done
