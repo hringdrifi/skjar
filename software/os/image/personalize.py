@@ -73,6 +73,8 @@ def main():
     password_hash = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=c["password"] + "\n",
                                    check=True, capture_output=True, text=True).stdout.strip()
     in_image("/usr/lib/userconf-pi/userconf", user, password_hash)
+    # userconf は最後にログイン画面（getty@tty1）を有効にする。UI と取り合って UI が出なくなるので、止め直す
+    in_image("systemctl", "disable", "getty@tty1.service")
 
     write("/etc/hostname", c["HOSTNAME"] + "\n")
     with open(M + "/etc/hosts", encoding="utf-8") as f:
