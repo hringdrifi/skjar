@@ -12,9 +12,9 @@ for c in 'Output Left From Left DAC' 'Output Right From Right DAC' 'HP Left' 'HP
 done
 # The volume to use is the DAC's (the UI's volume slider, 60 = -20 dB); the outputs stay open
 amixer -q -c skjar sset DAC -- -20dB
-for c in 'HP Analog' 'Speaker Analog'; do
-    amixer -q -c skjar sset "$c" 100%
-done
+amixer -q -c skjar sset 'Speaker Analog' 100%
+# Headphones sound much louder than the speaker at the same DAC volume (set by ear on the CM0)
+amixer -q -c skjar sset 'HP Analog' -- -18dB
 alsactl store skjar
 # Only after everything worked: until then every boot tries again
 mkdir -p /var/lib/skjar
