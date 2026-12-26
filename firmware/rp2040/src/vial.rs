@@ -2,7 +2,7 @@
 //!
 //! USB の口（raw HID、32 バイト）は usb_hid.rs が組み、ここで RMK の `VialService` につなぐ。RMK の
 //! `run_rmk` は USB を自分で組むので使えない（SKJÁR は USB を自分で組んでいる。usb_hid.rs の先頭）。
-//! 変えたキーマップは RMK がフラッシュ（最後の 2 セクタ）に残す（main.rs の `Storage`）。
+//! 変えたキーマップは RMK がフラッシュ（[`STORAGE_ADDR`] から 8 セクタ）に残す（main.rs の `Storage`）。
 //!
 //! Vial に見せるキーの並びは vial.json（build.rs が圧縮して埋め込む）。物理キーとタッチキーを載せ、
 //! モードを切り替える 11 行目（keymap.rs）は載せない（Vial で消されると、モードが切り替わらなくなる）。
@@ -13,6 +13,7 @@
 
 use core::cell::Cell;
 
+use embassy_rp::flash::ERASE_SIZE;
 use embassy_usb::class::hid::ReadError;
 use embassy_usb::driver::EndpointError;
 use embedded_io_async::{ErrorKind, ErrorType, Read, Write};
@@ -23,7 +24,8 @@ use rmk::keymap::KeyMap;
 
 use crate::cm0_link;
 use crate::vialrgb;
-use crate::keymap::{COL, TOUCH_KEYS, TOUCH_ROW0};
+use crate::FLASH_SIZE;
+use crate::keymap::{COL, NUM_LAYER, ROW, TOUCH_KEYS, TOUCH_ROW0};
 use crate::usb_hid::{VIAL_IO, VialReader, VialWriter};
 
 /// VIA の命令：キーを 1 つ変える（層、行、列、キー）と、まとめて変える（位置、大きさ、キー…）
@@ -42,11 +44,26 @@ static VIAL_KEYBOARD_DEF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vial
 /// Vial の鍵を開けるキー（行、列）：上の段の両端（Tab と -）を同時に押す
 const UNLOCK_KEYS: &[(u8, u8)] = &[(0, 0), (1, 0)];
 
+/// キーマップを残すセクタの数。RMK は初めにすべてのキー（6 レイヤー × 12 行 × 6 列 = 432 個）を書き、1 つに
+/// 約 16 バイト使う。1 セクタは書き直しのために空けておくので、RMK の初期値の 2 セクタ（使えるのは 4 KB）には
+/// 入りきらず、Vial で変えたキーが 1 つも残らなかった（2026-12-25）
+const STORAGE_SECTORS: usize = 8;
+/// キーマップを残す場所：VialRGB の設定（vialrgb.rs）のすぐ手前（memory.x でプログラムから外してある）
+const STORAGE_ADDR: usize = vialrgb::SETTINGS_ADDR as usize - STORAGE_SECTORS * ERASE_SIZE;
+// レイヤーやキーを増やして入りきらなくなったら、ビルドで止める（1 キー 24 バイトと多めに見て、
+// 空けておくセクタと、マクロなどのための 1 セクタを除く）
+const _: () = assert!(NUM_LAYER * ROW * COL * 24 <= (STORAGE_SECTORS - 2) * ERASE_SIZE);
+const _: () = assert!(STORAGE_ADDR + STORAGE_SECTORS * ERASE_SIZE <= FLASH_SIZE);
+
 pub fn rmk_config() -> RmkConfig<'static> {
     RmkConfig {
         device_config: DeviceConfig::default(),
         vial_config: VialConfig::new(&VIAL_KEYBOARD_ID, VIAL_KEYBOARD_DEF, UNLOCK_KEYS),
-        storage_config: StorageConfig::default(),
+        storage_config: StorageConfig {
+            start_addr: STORAGE_ADDR,
+            num_sectors: STORAGE_SECTORS as u8,
+            ..StorageConfig::default()
+        },
     }
 }
 
