@@ -59,14 +59,16 @@ static const char shifted[58] = {
     'Z', 'X', 'C', 'V', 'B', 'N', 'M', '<', '>', '?', 0, 0, 0, ' ',
 };
 
-/* 文字のキーがあり、座標が絶対値でない（タッチパネルでない）もの */
+/* 文字のキーがあり、位置を絶対値で出さない（タッチパネルでない）もの。EV_ABS があるだけでは外さない：
+ * SKJÁR のキーボードは Consumer Control（音量キーなど）と 1 つのデバイスになり、ABS_VOLUME を持つ（2026-12-26、CM0） */
 static bool is_keyboard(int fd)
 {
-    unsigned long ev_bits[EV_MAX / (8 * sizeof(long)) + 1];
+    unsigned long abs_bits[ABS_MAX / (8 * sizeof(long)) + 1];
     unsigned long key_bits[KEY_MAX / (8 * sizeof(long)) + 1];
-    memset(ev_bits, 0, sizeof ev_bits);
+    memset(abs_bits, 0, sizeof abs_bits);
     memset(key_bits, 0, sizeof key_bits);
-    if (ioctl(fd, EVIOCGBIT(0, sizeof ev_bits), ev_bits) < 0 || BIT_SET(ev_bits, EV_ABS))
+    if (ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs_bits), abs_bits) >= 0
+        && (BIT_SET(abs_bits, ABS_X) || BIT_SET(abs_bits, ABS_MT_POSITION_X)))
         return false;
     if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key_bits), key_bits) < 0)
         return false;
