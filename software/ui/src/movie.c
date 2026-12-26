@@ -9,6 +9,9 @@
 
 #include "link.h"
 #include "platform.h"
+#if defined(SKJAR_UI_FBDEV)
+#include "display_drm.h"
+#endif
 
 /* LVGL の画像の覚え（キャッシュ）から、中身を書き換えた画像を外す（公開の見出しにない関数） */
 void lv_image_cache_drop(const void *src);
@@ -29,10 +32,10 @@ void lv_image_cache_drop(const void *src);
 #define SCREEN_X 19                             /* 枠の中の、スクリーンの切り出しの左上 */
 #define SCREEN_Y 1
 /* キーの色を拾う絵：枠を縦横 1/8 に縮めたもの（1 画素が元の 8 × 8 画素の平均）。ffmpeg が、スクリーンの分の
- * 下に並べて渡す（1 コマ = SCREEN_W × (SCREEN_H + LED_H) 画素、1 画素 4 バイトで B、G、R、A） */
+ * 下に並べて渡す（1 画素 4 バイトで B、G、R、A）。1 コマは、スクリーンの分が SCREEN_W × SCREEN_H なら
+ * SCREEN_W × (SCREEN_H + LED_H) 画素。パネルの向きに回して受け取るとき（start_plane）は、幅と高さが入れ替わる */
 #define LED_W    124
 #define LED_H    75
-#define FRAME_BYTES ((size_t)SCREEN_W * (SCREEN_H + LED_H) * 4)
 #define LED_REACH 2             /* キーの中心から、縮めた絵で何画素まで平均するか（元の絵で ±20 画素、約 0.25u） */
 #define MAX_CATCH_UP 3          /* 1 回に読み進めるコマの上限（ffmpeg が遅いときに、画面を固めない） */
 
@@ -55,12 +58,15 @@ static const float key_w[KEYS] = {
 static lv_obj_t *overlay, *video, *led_box[KEYS];
 static lv_image_dsc_t video_dsc;
 static uint8_t *frame;          /* ffmpeg から受け取った 1 コマ */
-static uint8_t *pixels;         /* スクリーンの分を縦横 2 倍にしたもの（XRGB8888） */
+static uint8_t *pixels;         /* スクリーンの分を縦横 2 倍にしたもの（XRGB8888）。plane なら使わない */
+static bool plane;              /* 表示回路のプレーンに直接出している（実機。拡大は表示回路がする） */
+static uint32_t pic_w, pic_h;   /* 受け取るコマの、スクリーンの分の大きさ */
+static size_t frame_bytes;      /* 1 コマのバイト数 */
 static lv_timer_t *timer;
 static uint32_t start_ms;       /* 始めた時刻（LVGL の時計。録画のときは、録画の中の時計で進む） */
 static uint32_t got;            /* 読んだコマの数 */
 static uint32_t shown;          /* 出したコマの数（got との差が、間に合わずに飛ばした分） */
-static uint32_t late_ms;        /* ffmpeg が追いつかず、時計を遅らせた分の合計 */
+static uint32_t max_late;       /* 読むのが、時計から最も遅れたときのコマの数 */
 static int led_x[KEYS], led_y[KEYS];    /* 縮めた絵の中の、キーの中心 */
 
 bool movie_playing(void)
@@ -68,8 +74,8 @@ bool movie_playing(void)
     return overlay != NULL;
 }
 
-/* 受け取ったコマを出す：スクリーンの分を 2 倍にして pixels に、キーの色を RP2040 に */
-static void show_frame(void)
+/* スクリーンの分を 2 倍にして pixels に入れ、LVGL に描かせる */
+static void draw_picture(void)
 {
     uint32_t w2 = SCREEN_W * SCALE;
     uint32_t *out = (uint32_t *)(void *)pixels;
@@ -87,8 +93,19 @@ static void show_frame(void)
     }
     lv_image_cache_drop(&video_dsc);
     lv_obj_invalidate(video);
+}
 
-    const uint8_t *strip = frame + (size_t)SCREEN_W * SCREEN_H * 4;
+/* 受け取ったコマを出す：スクリーンの分は画面に、キーの色は RP2040 に */
+static void show_frame(void)
+{
+#if defined(SKJAR_UI_FBDEV)
+    if (plane)
+        display_drm_video_show(frame);
+    else
+#endif
+        draw_picture();
+
+    const uint8_t *strip = frame + (size_t)pic_w * pic_h * 4;
     uint8_t rgb[KEYS][3];
     for (int i = 0; i < KEYS; i++) {
         uint32_t sum[3] = { 0, 0, 0 }, n = 0;
@@ -96,7 +113,7 @@ static void show_frame(void)
             for (int x = led_x[i] - LED_REACH; x <= led_x[i] + LED_REACH; x++) {
                 if (x < 0 || x >= LED_W || y < 0 || y >= LED_H)
                     continue;
-                const uint8_t *p = strip + ((size_t)y * SCREEN_W + (size_t)x) * 4;
+                const uint8_t *p = strip + ((size_t)y * pic_w + (size_t)x) * 4;
                 sum[0] += p[2];
                 sum[1] += p[1];
                 sum[2] += p[0];
@@ -119,19 +136,16 @@ static void tick(lv_timer_t *t)
     uint32_t want = (uint32_t)((uint64_t)elapsed * FPS / 1000u) + 1;    /* 今までに読んでいるはずのコマの数 */
     if (want <= got)
         return;
-    /* 遅れていたら、間のコマは読み捨てる。それでも追いつかないほど ffmpeg が遅いなら、時計のほうを遅らせる
-     * （音とはずれるが、画面は固まらない） */
+    /* 遅れていたら、間のコマは読み捨てて追いつく。1 回で追いつかなければ、続きは次の回に（画面を固めない）。
+     * 時計は遅らせない：遅らせると、その分だけ最後まで音からずれたままになる */
+    if (want - got > max_late)
+        max_late = want - got;
     for (int i = 0; i < MAX_CATCH_UP && got < want; i++) {
-        if (platform_pipe_read(frame, FRAME_BYTES) != FRAME_BYTES) {
+        if (platform_pipe_read(frame, frame_bytes) != frame_bytes) {
             movie_stop();       /* 終わりまで流した */
             return;
         }
         got++;
-    }
-    if (got < want) {
-        uint32_t late = (want - got) * 1000u / FPS;
-        start_ms += late;
-        late_ms += late;
     }
     show_frame();
 }
@@ -189,23 +203,50 @@ static void create_led_preview(lv_obj_t *parent, int width_px)
  * 枠に重ねるまでは yuv420p のまま扱い、RGB にするのは画面に出す 960 × 240 と、縮めたキーの絵だけにする（枠の
  * 全体を RGB にしてから切り出すと、CM0 ではほとんど余裕がない）。復号はソフトウェアに任せる：CM0 の
  * h264_v4l2m2m は、復号だけならソフトウェアと変わらず、このフィルターにつなぐと間に合わない（6 秒分に 12.8 秒。
- * ソフトウェアなら 5.8 秒。2026-12-26 に、色の変換を減らす前の形で、998 × 604 の動画で測った） */
-static void video_command(char *cmd, size_t size, const char *path)
+ * ソフトウェアなら 5.8 秒。2026-12-26 に、色の変換を減らす前の形で、998 × 604 の動画で測った）。
+ * turn は、スクリーンの分をパネルの向きに回すフィルター（"transpose=2," など。回さないなら ""） */
+static void video_command(char *cmd, size_t size, const char *path, const char *turn)
 {
     snprintf(cmd, size,
              "ffmpeg -loglevel error -nostdin -i \"%s\" -an -vf \""
              "fps=%d,scale=%d:%d:force_original_aspect_ratio=decrease,format=yuv420p,"
              "pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,split[a][b];"
-             "[a]crop=%d:%d:%d:%d,format=bgra[s];"
+             "[a]crop=%d:%d:%d:%d,%sformat=bgra[s];"
              "[b]scale=%d:%d:flags=area,format=bgra,pad=%d:%d:0:0[k];[s][k]vstack"
              "\" -pix_fmt bgra -f rawvideo -",
              path, FPS, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H,
-             SCREEN_W, SCREEN_H, SCREEN_X, SCREEN_Y, LED_W, LED_H, SCREEN_W, LED_H);
+             SCREEN_W, SCREEN_H, SCREEN_X, SCREEN_Y, turn, LED_W, LED_H, (int)pic_w, LED_H);
+}
+
+/* 実機で DRM に描いているとき：コマを ffmpeg にパネルの向きへ回させ、表示回路のプレーンにそのまま出す。
+ * LVGL で描くと、2 倍にする、回す、写すのをどれも CPU がするので、CM0 では 10 fps しか出なかった（2026-12-26）。
+ * 使えたら、回すフィルターを返す。使えなければ NULL（LVGL で描く） */
+static const char *start_plane(void)
+{
+#if defined(SKJAR_UI_FBDEV)
+    /* LVGL が画面を回す向き（lv_display_rotate_area）と同じに：90 は反時計回り、270 は時計回り */
+    static const char *const turns[] = { "", "transpose=2,", "hflip,vflip,", "transpose=1," };
+    lv_display_rotation_t rot = lv_display_get_rotation(lv_display_get_default());
+    bool side = rot == LV_DISPLAY_ROTATION_90 || rot == LV_DISPLAY_ROTATION_270;
+    uint32_t w = side ? SCREEN_H : SCREEN_W, h = side ? SCREEN_W : SCREEN_H;
+    if (display_drm_video_open(w, h)) {
+        pic_w = w;
+        pic_h = h;
+        plane = true;
+        return turns[rot];
+    }
+#endif
+    return NULL;
 }
 
 static void stop_reading(void)
 {
     platform_pipe_close();
+#if defined(SKJAR_UI_FBDEV)
+    if (plane)
+        display_drm_video_close();
+#endif
+    plane = false;
     free(frame);
     frame = NULL;
     free(pixels);
@@ -223,18 +264,6 @@ bool movie_start(const char *path, bool sound)
     }
     fclose(f);
 
-    uint32_t w2 = SCREEN_W * SCALE, h2 = SCREEN_H * SCALE;
-    frame = malloc(FRAME_BYTES);
-    pixels = calloc(4, (size_t)w2 * h2);
-    if (!frame || !pixels) {
-        stop_reading();
-        return false;
-    }
-    for (int i = 0; i < KEYS; i++) {
-        led_x[i] = (int)((key_pos[i][0] - FRAME_X0) * PX_PER_MM * LED_W / CANVAS_W);
-        led_y[i] = (int)((key_pos[i][1] - FRAME_Y0) * PX_PER_MM * LED_H / CANVAS_H);
-    }
-
     /* 音：一時ファイルの .wav に取り出しておく（音のない動画なら、できない。映像だけ流す） */
     char wav_path[600] = "", cmd[2048];
     if (sound) {
@@ -245,17 +274,36 @@ bool movie_start(const char *path, bool sound)
         platform_run_wait(cmd);
     }
 
+    uint32_t w2 = SCREEN_W * SCALE, h2 = SCREEN_H * SCALE;
+    pic_w = SCREEN_W;
+    pic_h = SCREEN_H;
+    /* 録画（音なし）は LVGL の画面を写すので、プレーンには出さない */
+    const char *turn = sound ? start_plane() : NULL;
+    frame_bytes = (size_t)pic_w * (pic_h + LED_H) * 4;
+    frame = malloc(frame_bytes);
+    if (!plane)
+        pixels = calloc(4, (size_t)w2 * h2);
+    if (!frame || (!plane && !pixels)) {
+        stop_reading();
+        return false;
+    }
+    for (int i = 0; i < KEYS; i++) {
+        led_x[i] = (int)((key_pos[i][0] - FRAME_X0) * PX_PER_MM * LED_W / CANVAS_W);
+        led_y[i] = (int)((key_pos[i][1] - FRAME_Y0) * PX_PER_MM * LED_H / CANVAS_H);
+    }
+
     /* 映像：最初のコマが届くまで待つ（ここから時計を数え始めて、音も鳴らす） */
-    video_command(cmd, sizeof cmd, path);
-    if (!platform_pipe_open(cmd) || platform_pipe_read(frame, FRAME_BYTES) != FRAME_BYTES) {
+    video_command(cmd, sizeof cmd, path, turn ? turn : "");
+    if (!platform_pipe_open(cmd) || platform_pipe_read(frame, frame_bytes) != frame_bytes) {
         fprintf(stderr, "movie: cannot play %s (ffmpeg is needed on PATH)\n", path);
         stop_reading();
         return false;
     }
     got = 1;
     shown = 0;
-    late_ms = 0;
+    max_late = 0;
 
+    /* plane のときは画像を出さない（pixels がない。黒い面は、触れたのを受けるためだけに置く） */
     memset(&video_dsc, 0, sizeof video_dsc);
     video_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
     video_dsc.header.cf = LV_COLOR_FORMAT_XRGB8888;
@@ -275,7 +323,8 @@ bool movie_start(const char *path, bool sound)
     lv_obj_add_event_cb(overlay, overlay_clicked, LV_EVENT_CLICKED, NULL);
 
     video = lv_image_create(overlay);
-    lv_image_set_src(video, &video_dsc);
+    if (!plane)
+        lv_image_set_src(video, &video_dsc);
     lv_obj_center(video);
     lv_obj_set_clickable(video, false);
 
@@ -294,7 +343,7 @@ bool movie_start(const char *path, bool sound)
     start_ms = lv_tick_get();
     show_frame();
     timer = lv_timer_create(tick, 5, NULL);
-    fprintf(stderr, "movie: playing %s\n", path);
+    fprintf(stderr, "movie: playing %s (%s)\n", path, plane ? "video plane" : "drawn by LVGL");
     return true;
 }
 
@@ -303,8 +352,8 @@ void movie_stop(void)
     if (!overlay)
         return;
     platform_audio_stop();
-    fprintf(stderr, "movie: %u of %u frames shown, clock held back %u ms\n", (unsigned)shown, (unsigned)got,
-            (unsigned)late_ms);
+    fprintf(stderr, "movie: %u of %u frames shown in %u ms, at most %u ms late\n", (unsigned)shown, (unsigned)got,
+            (unsigned)(lv_tick_get() - start_ms), (unsigned)(max_late * 1000u / FPS));
     lv_timer_delete(timer);
     timer = NULL;
     /* 叩いたときのイベントの中から呼ばれるので、面は後で消す（子の画像と見本のキーも消える）。
