@@ -29,7 +29,7 @@ void lv_image_cache_drop(const void *src);
 #define SCREEN_X 19                             /* 枠の中の、スクリーンの切り出しの左上 */
 #define SCREEN_Y 1
 /* キーの色を拾う絵：枠を縦横 1/8 に縮めたもの（1 画素が元の 8 × 8 画素の平均）。ffmpeg が、スクリーンの分の
- * 下に並べて渡す（1 コマ = SCREEN_W × (SCREEN_H + LED_H) 画素、1 画素 4 バイトで B、G、R、空き） */
+ * 下に並べて渡す（1 コマ = SCREEN_W × (SCREEN_H + LED_H) 画素、1 画素 4 バイトで B、G、R、A） */
 #define LED_W    124
 #define LED_H    75
 #define FRAME_BYTES ((size_t)SCREEN_W * (SCREEN_H + LED_H) * 4)
@@ -59,6 +59,8 @@ static uint8_t *pixels;         /* スクリーンの分を縦横 2 倍にした
 static lv_timer_t *timer;
 static uint32_t start_ms;       /* 始めた時刻（LVGL の時計。録画のときは、録画の中の時計で進む） */
 static uint32_t got;            /* 読んだコマの数 */
+static uint32_t shown;          /* 出したコマの数（got との差が、間に合わずに飛ばした分） */
+static uint32_t late_ms;        /* ffmpeg が追いつかず、時計を遅らせた分の合計 */
 static int led_x[KEYS], led_y[KEYS];    /* 縮めた絵の中の、キーの中心 */
 
 bool movie_playing(void)
@@ -107,6 +109,7 @@ static void show_frame(void)
             lv_obj_set_style_bg_color(led_box[i], lv_color_make(rgb[i][0], rgb[i][1], rgb[i][2]), 0);
     }
     link_send_leds_rgb(rgb, lv_tick_get());
+    shown++;
 }
 
 static void tick(lv_timer_t *t)
@@ -125,8 +128,11 @@ static void tick(lv_timer_t *t)
         }
         got++;
     }
-    if (got < want)
-        start_ms += (want - got) * 1000u / FPS;
+    if (got < want) {
+        uint32_t late = (want - got) * 1000u / FPS;
+        start_ms += late;
+        late_ms += late;
+    }
     show_frame();
 }
 
@@ -180,15 +186,20 @@ static void create_led_preview(lv_obj_t *parent, int width_px)
 }
 
 /* path の動画を、枠に合わせてコマにする ffmpeg のコマンド（コマは標準出力へ）。
- * decoder は、復号に使うものの指定（"" なら ffmpeg に任せる = ソフトウェア） */
-static void video_command(char *cmd, size_t size, const char *path, const char *decoder)
+ * 枠に重ねるまでは yuv420p のまま扱い、RGB にするのは画面に出す 960 × 240 と、縮めたキーの絵だけにする（枠の
+ * 全体を RGB にしてから切り出すと、CM0 ではほとんど余裕がない）。復号はソフトウェアに任せる：CM0 の
+ * h264_v4l2m2m は、復号だけならソフトウェアと変わらず、このフィルターにつなぐと間に合わない（6 秒分に 12.8 秒。
+ * ソフトウェアなら 5.8 秒。2026-12-26 に、色の変換を減らす前の形で、998 × 604 の動画で測った） */
+static void video_command(char *cmd, size_t size, const char *path)
 {
     snprintf(cmd, size,
-             "ffmpeg -loglevel %s -nostdin %s -i \"%s\" -an -vf \""
-             "fps=%d,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,split[a][b];"
-             "[a]crop=%d:%d:%d:%d[s];[b]scale=%d:%d:flags=area,pad=%d:%d:0:0[k];[s][k]vstack"
-             "\" -pix_fmt bgr0 -f rawvideo -",
-             *decoder ? "quiet" : "error", decoder, path, FPS, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H,
+             "ffmpeg -loglevel error -nostdin -i \"%s\" -an -vf \""
+             "fps=%d,scale=%d:%d:force_original_aspect_ratio=decrease,format=yuv420p,"
+             "pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,split[a][b];"
+             "[a]crop=%d:%d:%d:%d,format=bgra[s];"
+             "[b]scale=%d:%d:flags=area,format=bgra,pad=%d:%d:0:0[k];[s][k]vstack"
+             "\" -pix_fmt bgra -f rawvideo -",
+             path, FPS, CANVAS_W, CANVAS_H, CANVAS_W, CANVAS_H,
              SCREEN_W, SCREEN_H, SCREEN_X, SCREEN_Y, LED_W, LED_H, SCREEN_W, LED_H);
 }
 
@@ -235,24 +246,15 @@ bool movie_start(const char *path, bool sound)
     }
 
     /* 映像：最初のコマが届くまで待つ（ここから時計を数え始めて、音も鳴らす） */
-    /* 実機（Raspberry Pi）では、まず H.264 のハードウェアの復号（V4L2 M2M）を試す。使えない動画・環境なら
-     * 最初のコマが届かないので、ソフトウェアの復号でやり直す */
-    bool ok = false;
-#if !defined(_WIN32)
-    video_command(cmd, sizeof cmd, path, "-c:v h264_v4l2m2m");
-    ok = platform_pipe_open(cmd) && platform_pipe_read(frame, FRAME_BYTES) == FRAME_BYTES;
-    fprintf(stderr, "movie: hardware decoding %s\n", ok ? "on" : "not available");
-#endif
-    if (!ok) {
-        video_command(cmd, sizeof cmd, path, "");
-        ok = platform_pipe_open(cmd) && platform_pipe_read(frame, FRAME_BYTES) == FRAME_BYTES;
-    }
-    if (!ok) {
+    video_command(cmd, sizeof cmd, path);
+    if (!platform_pipe_open(cmd) || platform_pipe_read(frame, FRAME_BYTES) != FRAME_BYTES) {
         fprintf(stderr, "movie: cannot play %s (ffmpeg is needed on PATH)\n", path);
         stop_reading();
         return false;
     }
     got = 1;
+    shown = 0;
+    late_ms = 0;
 
     memset(&video_dsc, 0, sizeof video_dsc);
     video_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -301,6 +303,8 @@ void movie_stop(void)
     if (!overlay)
         return;
     platform_audio_stop();
+    fprintf(stderr, "movie: %u of %u frames shown, clock held back %u ms\n", (unsigned)shown, (unsigned)got,
+            (unsigned)late_ms);
     lv_timer_delete(timer);
     timer = NULL;
     /* 叩いたときのイベントの中から呼ばれるので、面は後で消す（子の画像と見本のキーも消える）。
