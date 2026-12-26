@@ -14,6 +14,10 @@
 //!   バックライト（`BLMAX` 0）とキーの RGB をすぐに絞る。3 A の充電器でも、B に切り替わってから約 0.6 秒
 //!   Default と読めることがあった（2026-12-25、基板で）。給電元が変わっただけでは LCD の電源を切らない：
 //!   切ると、CM0 が動いたままではパネルが初期化し直されず、画面が戻らない。
+//! - **Port B の半挿し：** `PWR_ST` は B なのに B の CC に Rp がないときは、プラグが抜けかけ（挿しかけ）とみなす。
+//!   USB-C は CC のピンが VBUS より先に離れる。TPS2121 は電圧だけを見るので、充電器が 5 V を止めるまで
+//!   B を使い続ける。電気は同じ充電器から来ているので、CM0 と LCD を止めるまで [`HALF_PLUG_GRACE`] 待つ
+//!   （光を絞るのは Default と同じ。止まっている CM0 は入れない）。
 //! - **シャットダウン：** CM0 に頼むときは I²C の電源キー（`KEY_POWER`）。`CM0_HALT` が High になったら
 //!   （または [`STOP_TIMEOUT`] たったら）CM0 の電源を切る。UI の Power off などで CM0 が自分で止まった
 //!   ときも、`CM0_HALT` を見て電源を切る。ただし、カーネルが止まり始めた知らせ（i2c-hid の `SET_POWER`
@@ -64,6 +68,8 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 const BOOT_TIMEOUT: Duration = Duration::from_secs(120);
 /// 給電が足りないと読めてから、動いている CM0 と LCD を止め始めるまで（給電元が変わった直後の揺れを待つ）
 const LOW_POWER_GRACE: Duration = Duration::from_secs(2);
+/// Port B が半挿し（B から給電中なのに Rp がない）のとき、止め始めるまで。値は仮
+const HALF_PLUG_GRACE: Duration = Duration::from_secs(10);
 /// 電源を切ってから、次に入れるまでに最低限あける時間
 const CYCLE_OFF: Duration = Duration::from_secs(2);
 /// 入れ直しの 1〜3 回目を、固まったと分かってからどれだけ待って行うか
@@ -278,6 +284,8 @@ struct Power {
     lcd_wanted: bool,
     /// CM0 が動いている間に、給電が足りなくなった時刻
     low_since: Option<Instant>,
+    /// Port B が半挿し（B から給電中なのに、B の CC に Rp がない）
+    half_plugged: bool,
     /// 入れ直した回数と、次に入れ直せる時刻
     retries: usize,
     power_key_down: Option<Instant>,
@@ -397,6 +405,15 @@ impl Power {
             Port::A => a,
             Port::B => b,
         };
+        let half_plugged = port == Port::B && b == Current::None;
+        if half_plugged != self.half_plugged {
+            info!("power: Port B {}", if half_plugged { "has VBUS but no Rp (half plugged?)" } else { "no longer half plugged" });
+            // 半挿しで待った時間は、そのあとの給電元の判定に持ち越さない
+            if !half_plugged {
+                self.low_since = None;
+            }
+            self.half_plugged = half_plugged;
+        }
         // 挿さっているのに Rp がない（USB-A → C の変換ケーブルは、VBUS と同時に Rp が出る）ときは Default
         if current == Current::None {
             current = Current::Default;
@@ -434,12 +451,13 @@ impl Power {
 
         let current = status().current;
         let enough = current >= Current::A1_5 || self.boot_mode;
+        let grace = if self.half_plugged { HALF_PLUG_GRACE } else { LOW_POWER_GRACE };
 
         match self.cm0 {
             Cm0::Off(OffReason::LowPower) if enough => self.cm0_on(now),
             Cm0::Off(_) => {}
             Cm0::Starting(since) => {
-                if !enough {
+                if !enough && !self.half_plugged {
                     self.cm0_off(OffReason::LowPower);
                 } else if self.board.cm0_running() {
                     info!("power: CM0 running");
@@ -455,7 +473,7 @@ impl Power {
                         info!("power: enough again after {} ms", (now - t).as_millis());
                     }
                 } else if self.low_since.is_none() {
-                    info!("power: not enough, waiting {} ms before stopping CM0", LOW_POWER_GRACE.as_millis());
+                    info!("power: not enough, waiting {} ms before stopping CM0", grace.as_millis());
                     self.low_since = Some(now);
                 }
                 // 電源を入れてから、UI が現れたか、カーネルが I²C を読みに来たか
@@ -469,7 +487,7 @@ impl Power {
                 if shut_down {
                     // CM0 が自分で止まった（UI の Power off、電源キーでの poweroff など）
                     self.cm0_off(if enough { OffReason::User } else { OffReason::LowPower });
-                } else if self.low_since.is_some_and(|t| now - t >= LOW_POWER_GRACE) {
+                } else if self.low_since.is_some_and(|t| now - t >= grace) {
                     self.request_stop(now, OffReason::LowPower);
                 } else if self.power_key_down.is_some_and(|t| now - t >= POWER_KEY_HOLD) {
                     self.power_key_down = None;
@@ -495,7 +513,7 @@ impl Power {
         }
 
         // LCD：CM0 が動いていて、給電が足りて、UI も望んでいるとき。点いている LCD は、給電が足りなくなっても
-        // LOW_POWER_GRACE の間は切らない（そのあと CM0 を止めるときに、request_stop が切る）
+        // 待つ間（grace）は切らない（そのあと CM0 を止めるときに、request_stop が切る）
         let lcd = matches!(self.cm0, Cm0::On(_))
             && self.board.cm0_running()
             && (current >= Current::A1_5 || self.lcd_on)
@@ -518,6 +536,7 @@ pub async fn run(board: Board, boot_mode: bool) -> ! {
         lcd_on: false,
         lcd_wanted: true,
         low_since: None,
+        half_plugged: false,
         retries: 0,
         power_key_down: None,
         uf2_pending: false,
