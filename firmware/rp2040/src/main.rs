@@ -21,6 +21,7 @@ mod hid_i2c;
 mod keymap;
 mod power;
 mod reports;
+mod patterns;
 mod rgb;
 mod usb_hid;
 mod vial;

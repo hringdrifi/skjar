@@ -109,6 +109,7 @@
 - [ ] キーの RGB の普段の光り方（2026-12-14 にファームに入れた。ビルドまで。[firmware/rp2040/README.md](../firmware/rp2040/README.md) の「普段の RGB」）：
   - 試作機（Pico / XIAO ＋ テープ LED）と基板で：押したキーのまわりが光るか、上のレイヤーと Caps Lock の表示、CM0 のコマ（隠し機能の動画など）が勝つか、10 分で消えてキーで戻るか、PC のスリープで消えるか
   - 光り方とパレットと明るさの初期値（いまは Reactive、Amber）を、スイッチ（Deep Sea Silent Mini Whale）越しの見え方で決める
+  - 足した光り方（2026-12-26、firmware/rp2040/src/patterns.rs）→ 実機で問題なし（2026-12-27）
   - VialRGB（2026-12-14 に入れた。ビルドまで）：Vial のアプリの Lighting タブで、光り方の一覧が出るか、変えるとすぐ光り方が変わるか、Save のあと電源を入れ直しても残るか、キーマップ（RMK の Storage）が消えないかを確かめる。UI の Look に合わせて色を変えるか
   - **RMK の次の版が出たら：** VialRGB を標準の口（rmk-rs/rmk#1550 の `VialService::with_custom_handler`）に切り替え、firmware/rp2040/src/vial.rs の照明の命令の横取りを消す。RMK を上げたら USB の作り（`USB_REPORT_CHANNEL` を横取りしている）も確かめ直す
 - [ ] B で動いているところに A（PC、C–C）を挿すと CM0 が落ちた（2026-12-25、基板で）。そのあと電源キーで入れても、1.5 秒で `CM0_HALT` が High になり、RP2040 が切った。ファームは、カーネルが止まり始めた知らせがない `CM0_HALT` を信じないように直した（firmware/rp2040/src/power.rs）。残り：

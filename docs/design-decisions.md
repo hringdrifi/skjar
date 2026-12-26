@@ -411,7 +411,7 @@ SKJÁR から Claude Code と Codex を使う（2026-12-04。[software/apps/agen
   - ゲートにコンデンサを付けて、ゆっくり ON にする（LED の各コンデンサへの突入電流で `+5V` を落とさないため）。
   - SN74AHCT1G125 は LED 側の電源（`+5V_LED`）で動かす。LED の電源を切ったときに、止まっている LED にデータ線から電流を流し込まないため。SN74AHCT1G125 の入力は電源が 0 V でも 5.5 V まで耐える。
 - **電流：** 全点灯（白・最大）で約 1.5 A。電流宣言ごとに、ファームウェアで明るさの上限をかける（[2.4](#24-電流宣言ごとの動作)）。
-- **光り方（2026-12-14）：** 普段の光り方は RP2040 が持つ（CM0 が止まっていても、Default の給電で HID キーボードとしてだけ動いているときも光らせられる。押したキーにすぐ反応できる）。光り方の計算は [rmk-palettefx](https://github.com/jpds/rmk-palettefx)（QMK PaletteFx の移植）を使う。重ねる順は「CM0 のコマ ＞ 表示（レイヤー、Caps Lock）＞ 普段の光り方」。光り方は Vial のアプリの Lighting タブ（VialRGB）で選ぶ。RMK 0.9 には RGB マトリクスも VialRGB もないので、いまは SKJÁR が Vial の口で照明の命令を横取りして受け、RMK の次の版が出たら標準の口（rmk-rs/rmk#1550）に切り替える。詳しくは [firmware/rp2040/README.md](../firmware/rp2040/README.md)
+- **光り方（2026-12-14）：** 普段の光り方は RP2040 が持つ（CM0 が止まっていても、Default の給電で HID キーボードとしてだけ動いているときも光らせられる。押したキーにすぐ反応できる）。光り方の計算は [rmk-palettefx](https://github.com/jpds/rmk-palettefx)（QMK PaletteFx の移植）と、SKJÁR で足したもの（虹色、波紋、ヒートマップなど。2026-12-26）を使う。重ねる順は「CM0 のコマ ＞ 表示（レイヤー、Caps Lock）＞ 普段の光り方」。光り方は Vial のアプリの Lighting タブ（VialRGB）で選ぶ。RMK 0.9 には RGB マトリクスも VialRGB もないので、いまは SKJÁR が Vial の口で照明の命令を横取りして受け、RMK の次の版が出たら標準の口（rmk-rs/rmk#1550）に切り替える。詳しくは [firmware/rp2040/README.md](../firmware/rp2040/README.md)
 - **GPIO：** RP2040 の GPIO は 30 本すべて使う。GPIO20 は、CM0 の USB ブート要求のタクトスイッチ（SW102）を廃止して空けた。
 - **採用しなかった案**
   - LED の電源を `LCD_EN` と共用する：GPIO は増えないが、LCD を消して Port A で PC 用のキーボードとして使うときに RGB が使えない。
