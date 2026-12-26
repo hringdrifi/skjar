@@ -62,7 +62,7 @@ dtoverlay=i2c-rtc,pcf8563
 | `Output Left From Left DAC` / `Output Right From Right DAC` | DAC → 出力ミキサー |
 | `HP Left Switch` / `HP Right Switch` | 出力ミキサー → イヤホン |
 | `HP Driver Playback Switch` / `HP Driver Playback Volume` | イヤホンドライバ（0〜9 dB） |
-| `HP Analog Playback Volume` | イヤホンのアナログ音量 |
+| `HP Analog Playback Volume` | イヤホンのアナログ音量。初期設定（[../bin/skjar-mixer-init](../bin/skjar-mixer-init)）は −18 dB（スピーカーと同じ 0 dB では、イヤホンだけうるさいため。2026-12-26、実機で聴いて決めた） |
 | `Speaker Switch` | 出力ミキサー（左）→ スピーカー |
 | `Speaker Driver Playback Switch` / `Speaker Driver Playback Volume` | D 級アンプ（6〜24 dB） |
 | `Speaker Analog Playback Volume` | スピーカーのアナログ音量 |
