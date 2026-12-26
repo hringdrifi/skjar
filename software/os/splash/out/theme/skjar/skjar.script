@@ -6,11 +6,14 @@ BAR_Y = 329;
 BAR_W = 496;
 BAR_H = 15;
 GLOW = 24;
+GLOW_IN = 24;
+FILL_CAP = 7;
 ROT = 90;
 
 # SKJÁR の起動画面（Plymouth の script プラグイン）。
 #
-# make_splash.py が、このファイルの前に定数（IMG_W、IMG_H、BAR_X、BAR_Y、BAR_W、BAR_H、GLOW、ROT）を
+# make_splash.py が、このファイルの前に定数（IMG_W、IMG_H、BAR_X、BAR_Y、BAR_W、BAR_H、GLOW、
+# GLOW_IN、FILL_CAP、ROT）を
 # 付けて、テーマのフォルダ（out/theme/skjar/）に書く。定数は横長（1920 × 480）の絵の中の位置。
 #
 # 画面が縦長（パネルの 480 × 1920）なら、あらかじめ回しておいた画像（p-*.png）を使う。
@@ -50,29 +53,81 @@ fun place_y(x, y, w, h) {
 # 棒グラフは起動のときだけ（シャットダウンなどでは、ロゴだけ）
 show_bar = Plymouth.GetMode() == "boot";
 
+# 棒の 1 枚分（左端、中央、右端）のスプライトを作る
+fun new_sprites(layer) {
+    layer.head.sprite = Sprite();
+    layer.body.sprite = Sprite();
+    layer.tail.sprite = Sprite();
+}
+
 if (show_bar) {
     track.sprite = Sprite();
-    glow.sprite = Sprite();
-    fill.sprite = Sprite();
+    glow0 = [];
+    glow = [];
+    fill0 = [];
+    fill = [];
+    new_sprites(glow0);
+    new_sprites(glow);
+    new_sprites(fill0);
+    new_sprites(fill);
 }
+
+# 中身とにじみは、左端（head）、中央（body）、右端（tail）に切り分けて、中央だけを伸ばす。
+# 丸ごと縮めると、短いうちは角の丸みとにじみの端まで潰れて、四角く見える。
+# 中身の端の幅は FILL_CAP、にじみの端の幅は GLOW（棒の外）+ GLOW_IN（棒の内側）。
+# 出だしは水色一色（fill0、glow0）で、伸びるにつれて水色 → 紫（fill、glow）に移す。
+# 短い棒に色を全部詰めると、2 色の玉に見える。
 
 bar_len = 0;    # いま表示している中身の長さ（px）。戻らないようにする
 
-# 長さ len の中身を描く
-fun paint_bar(len) {
-    # 中身は溝の左端（横長で見たとき）から伸びる
+# 棒の 1 枚分の画像（make_splash.py が切り分けたもの）を読む。
+# Image.Crop で切り出すと、半透明の部分が暗くなる（Plymouth 24.004）ので使わない
+fun load_layer(layer, name) {
+    layer.head.image = Image(name + "-head.png");
+    layer.body.image = Image(name + ".png");
+    layer.tail.image = Image(name + "-tail.png");
+}
+
+# 切り分けた画像を、横長の絵の中の四角（x、y、幅 w、高さ h）に合わせて置く
+fun put(part, x, y, w, h, z) {
     if (portrait) {
-        f = fill.image.Scale(BAR_H, len);
-        g = glow.image.Scale(BAR_H + 2 * GLOW, len + 2 * GLOW);
+        part.sprite.SetImage(part.image.Scale(h, w));
     } else {
-        f = fill.image.Scale(len, BAR_H);
-        g = glow.image.Scale(len + 2 * GLOW, BAR_H + 2 * GLOW);
+        part.sprite.SetImage(part.image.Scale(w, h));
     }
-    fill.sprite.SetImage(f);
-    fill.sprite.SetPosition(place_x(BAR_X, BAR_Y, len, BAR_H), place_y(BAR_X, BAR_Y, len, BAR_H), 3);
-    glow.sprite.SetImage(g);
-    glow.sprite.SetPosition(place_x(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW),
-                            place_y(BAR_X - GLOW, BAR_Y - GLOW, len + 2 * GLOW, BAR_H + 2 * GLOW), 2);
+    part.sprite.SetPosition(place_x(x, y, w, h), place_y(x, y, w, h), z);
+}
+
+# 棒の 1 枚分を描く。margin は棒の外にはみ出す幅、cap は端の幅、opacity は濃さ（0〜1）
+fun paint_layer(layer, len, margin, cap, z, opacity) {
+    x = BAR_X - margin;
+    y = BAR_Y - margin;
+    w = len + 2 * margin;
+    h = BAR_H + 2 * margin;
+    put(layer.head, x, y, cap, h, z);
+    put(layer.body, x + cap, y, w - 2 * cap, h, z);
+    put(layer.tail, x + w - cap, y, cap, h, z);
+    layer.head.sprite.SetOpacity(opacity);
+    layer.body.sprite.SetOpacity(opacity);
+    layer.tail.sprite.SetOpacity(opacity);
+}
+
+# 長さ len（BAR_H 以上）の中身を描く。溝の左端（横長で見たとき）から伸びる
+fun paint_bar(len) {
+    # にじみは、棒が短くて両端が重なる間は、端の幅も詰める（中央は 1 px 以上残す）
+    cap = GLOW + Math.Min(GLOW_IN, Math.Int((len - 1) / 2));
+    # 短い棒ほど、にじみは弱い（長さ 15 px で 0.6 倍、40 px から 1 倍）
+    power = Math.Min(1, 0.6 + 0.4 * (len - 15) / 25);
+    # 水色一色から、水色 → 紫への移り具合（長さ 40 px まで 0、180 px から 1）
+    mix = Math.Clamp((len - 40) / 140, 0, 1);
+    base = 1;
+    if (mix >= 1) {
+        base = 0;
+    }
+    paint_layer(glow0, len, GLOW, cap, 2, power * (1 - mix));
+    paint_layer(glow, len, GLOW, cap, 3, power * mix);
+    paint_layer(fill0, len, 0, FILL_CAP, 4, base);
+    paint_layer(fill, len, 0, FILL_CAP, 5, mix);
 }
 
 fun draw_bar(progress) {
@@ -109,8 +164,10 @@ fun layout() {
         if (show_bar) {
             track.sprite.SetImage(Image(prefix + "track.png"));
             track.sprite.SetPosition(place_x(BAR_X, BAR_Y, BAR_W, BAR_H), place_y(BAR_X, BAR_Y, BAR_W, BAR_H), 1);
-            fill.image = Image(prefix + "fill.png");
-            glow.image = Image(prefix + "glow.png");
+            load_layer(fill0, prefix + "fill0");
+            load_layer(fill, prefix + "fill");
+            load_layer(glow0, prefix + "glow0");
+            load_layer(glow, prefix + "glow");
             if (bar_len > 0) {
                 paint_bar(bar_len);
             }
