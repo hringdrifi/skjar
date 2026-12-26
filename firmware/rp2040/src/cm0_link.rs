@@ -192,6 +192,15 @@ pub fn screen_changed() {
     update_output();
 }
 
+/// CM0 の電源を入れる（power.rs）。前の起動のときに確かめ始めた時刻が残っていると、カーネルが立ち上がった
+/// とたんに「固まった」と誤る（2026-12-25、基板で）。立ち上がらないときは、power.rs が別に見ている
+pub fn cm0_power_on() {
+    SHARED.lock(|s| {
+        s.probing_since.set(None);
+        s.hung_reported.set(false);
+    });
+}
+
 /// UI が出た（`HELLO` / `ALIVE`）。`touch_keys`：画面にタッチキーを出しているか
 fn ui_seen(touch_keys: bool) {
     SHARED.lock(|s| {
@@ -257,6 +266,14 @@ fn supervise() {
 
     // 固まった：確かめ始めてから KERNEL_TIMEOUT の間、一度も読みに来ない（止まる途中ではない）。
     // power.rs が CM0 の電源を入れ直す（CM0 を切っている間などは、power.rs が聞き流す）
+    // 止まる途中の時間は数えない（電源を切らない再起動のとき、戻ってきたとたんに誤らないように）
+    if hid_i2c::sleeping() {
+        SHARED.lock(|s| {
+            if s.probing_since.get().is_some() {
+                s.probing_since.set(Some(now));
+            }
+        });
+    }
     let (since, reported) = SHARED.lock(|s| (s.probing_since.get(), s.hung_reported.get()));
     if let Some(since) = since
         && !reported
