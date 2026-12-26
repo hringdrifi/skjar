@@ -7,20 +7,33 @@
 //! RMK の次の版（rmk-rs/rmk#1550 の `VialService::with_custom_handler`）が出たら、その標準の口に切り替える
 //! （[`handle`] は #1550 の handler と同じ形にしてある。vial.rs の横取りを消して、ここを渡す）。
 //!
-//! 光り方（VialRGB の番号は Vial のアプリが名前を持つ決まった番号。rmk-palettefx の光り方を、名前の近いものに当てる）：
+//! 光り方（VialRGB の番号は Vial のアプリが名前を持つ決まった番号。光り方を、名前の近いものに当てる）。
+//! 日本語の名前のものは SKJÁR で足した光り方（patterns.rs）、ほかは rmk-palettefx：
 //!
-//! | Vial の表示 | 番号 | 光り方（rmk-palettefx） |
+//! | Vial の表示 | 番号 | 光り方 |
 //! |---|---|---|
 //! | Disable | 0 | 消す（Caps Lock とレイヤーの表示も。CM0 のコマは出す） |
 //! | Solid Color | 2 | 全部のキーを選んだ色で |
 //! | Gradient Left Right | 5 | Gradient |
-//! | Cycle Left Right | 14 | Flow |
-//! | Cycle Spiral | 20 | Vortex |
+//! | Breathing | 6 | 呼吸（選んだ色で） |
+//! | Band Val | 8 | Flow |
+//! | Band Spiral Val | 12 | Vortex |
+//! | Cycle Left Right | 14 | 流れる虹 |
+//! | Rainbow Moving Chevron | 16 | 山形の虹 |
+//! | Cycle Out In | 17 | 広がる虹 |
+//! | Cycle Spiral | 20 | 渦の虹 |
 //! | Raindrops | 24 | Ripple |
+//! | Hue Wave | 28 | オーロラ（緑〜紫） |
+//! | Typing Heatmap | 29 | ヒートマップ（黒 → 赤 → 琥珀 → 白） |
+//! | Digital Rain | 30 | デジタルレイン（選んだ色で） |
 //! | Solid Reactive Simple | 31 | Reactive（初期値） |
+//! | Solid Reactive Multicross | 36 | 十字（打ったキーから縦横に光が走る） |
+//! | Multisplash | 40 | 虹の波紋（打ったキーから虹色の輪が広がる） |
+//! | Solid Multisplash | 42 | 波紋（打ったキーから輪が広がる） |
 //! | Pixel Rain | 43 | Sparkle |
 //!
-//! 色（Hue）はパレット（Amber）の色相を回す（初期値 [`AMBER_HUE`] で、元の琥珀色）。Sat と Brightness は
+//! 色（Hue）はパレット（Amber）の色相を回す（初期値 [`AMBER_HUE`] で、元の琥珀色）。オーロラとヒートマップの色も
+//! 同じだけ回り、虹色には効かない。Sat と Brightness は
 //! パレットの彩度と明るさに掛ける。Speed はそのまま。電流の上限（power.rs）は、このあとで別にかかる。
 //!
 //! 変えた値は、アプリの Save を押すとフラッシュに残す（RMK の Storage のすぐ後ろの 1 セクタ。[`SETTINGS_ADDR`]）。
@@ -62,17 +75,39 @@ pub enum Look {
     Ripple,
     Reactive,
     Sparkle,
+    Breathing,
+    RainbowFlow,
+    RainbowChevron,
+    RainbowOutIn,
+    RainbowSpiral,
+    RainbowSplash,
+    Splash,
+    Cross,
+    Heatmap,
+    DigitalRain,
+    Aurora,
 }
 
 /// 受ける VialRGB の番号と光り方（番号の小さい順。モジュールの先頭の表）
-const MODES: [(u16, Look); 8] = [
+const MODES: [(u16, Look); 19] = [
     (0, Look::Off),
     (2, Look::Solid),
     (5, Look::Gradient),
-    (14, Look::Flow),
-    (20, Look::Vortex),
+    (6, Look::Breathing),
+    (8, Look::Flow),
+    (12, Look::Vortex),
+    (14, Look::RainbowFlow),
+    (16, Look::RainbowChevron),
+    (17, Look::RainbowOutIn),
+    (20, Look::RainbowSpiral),
     (24, Look::Ripple),
+    (28, Look::Aurora),
+    (29, Look::Heatmap),
+    (30, Look::DigitalRain),
     (31, Look::Reactive),
+    (36, Look::Cross),
+    (40, Look::RainbowSplash),
+    (42, Look::Splash),
     (43, Look::Sparkle),
 ];
 
@@ -211,7 +246,8 @@ pub type SettingsFlash =
 
 /// 残す形：印 4 バイト、版、mode（2 バイト）、speed、H、S、V、予備 4 バイト、CRC-8
 const MAGIC: [u8; 4] = *b"SKRG";
-const RECORD_VERSION: u8 = 1;
+/// 版 1 では、14 が Flow、20 が Vortex だった（版 2 で虹色に渡した）
+const RECORD_VERSION: u8 = 2;
 const RECORD_LEN: usize = 16;
 
 fn crc8(bytes: &[u8]) -> u8 {
@@ -236,10 +272,15 @@ fn encode(s: &Settings) -> [u8; RECORD_LEN] {
 }
 
 fn decode(r: &[u8; RECORD_LEN]) -> Option<Settings> {
-    if r[..4] != MAGIC || r[4] != RECORD_VERSION || crc8(&r[..RECORD_LEN - 1]) != r[RECORD_LEN - 1] {
+    if r[..4] != MAGIC || !(1..=RECORD_VERSION).contains(&r[4]) || crc8(&r[..RECORD_LEN - 1]) != r[RECORD_LEN - 1] {
         return None;
     }
-    let mode = u16::from_le_bytes([r[5], r[6]]);
+    let mode = match (r[4], u16::from_le_bytes([r[5], r[6]])) {
+        // 前の版で選んだ Flow と Vortex は、新しい番号に読み替える
+        (1, 14) => 8,
+        (1, 20) => 12,
+        (_, mode) => mode,
+    };
     look_of(mode)?;
     Some(Settings {
         mode,
