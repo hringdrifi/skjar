@@ -23,7 +23,7 @@
 //! 色（Hue）はパレット（Amber）の色相を回す（初期値 [`AMBER_HUE`] で、元の琥珀色）。Sat と Brightness は
 //! パレットの彩度と明るさに掛ける。Speed はそのまま。電流の上限（power.rs）は、このあとで別にかかる。
 //!
-//! 変えた値は、アプリの Save を押すとフラッシュに残す（RMK の 2 セクタのすぐ手前の 1 セクタ。[`SETTINGS_ADDR`]）。
+//! 変えた値は、アプリの Save を押すとフラッシュに残す（RMK の Storage のすぐ後ろの 1 セクタ。[`SETTINGS_ADDR`]）。
 //! 押さなければ、次に電源を入れたとき元に戻る。
 
 use core::cell::Cell;
@@ -204,7 +204,7 @@ fn set(data: &[u8]) {
 
 // ---- フラッシュに残す ----
 
-/// 設定を置くセクタ（RMK の Storage が使う最後の 2 セクタのすぐ手前。memory.x でプログラムから外してある）
+/// 設定を置くセクタ（最後から 3 つ目。RMK の Storage のすぐ後ろ。memory.x でプログラムから外してある）
 pub const SETTINGS_ADDR: u32 = (FLASH_SIZE - 3 * ERASE_SIZE) as u32;
 pub type SettingsFlash =
     Partition<'static, CriticalSectionRawMutex, Flash<'static, FLASH, Async, FLASH_SIZE>>;

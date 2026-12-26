@@ -307,7 +307,7 @@ async fn main(spawner: Spawner) {
     let keymap_data = KEYMAP_DATA.init(KeymapData::new(keymap::get_default_keymap()));
     let behavior = BEHAVIOR.init(BehaviorConfig::default());
     let positional = POSITIONAL.init(PositionalConfig::default());
-    // Vial で変えたキーマップは、フラッシュの最後の 2 セクタに残す（RMK の Storage）。その手前の 1 セクタには
+    // Vial で変えたキーマップは、フラッシュの 8 セクタに残す（RMK の Storage。場所は vial.rs）。その後ろの 1 セクタには
     // VialRGB の設定を残す（vialrgb.rs）。フラッシュを 2 つに分けて渡す（RMK には全体を渡すので、RMK が使う
     // ところは前と変わらない）。フラッシュは 2 MB（Pico、XIAO RP2040、SKJÁR とも。memory.x）。DMA_CH0 はキーの RGB が使う
     let rmk_config = vial::rmk_config();
