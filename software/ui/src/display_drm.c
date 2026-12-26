@@ -36,7 +36,7 @@ typedef struct {
 } rects_t;
 
 typedef struct {
-    uint32_t fb_id;
+    uint32_t handle, fb_id;
     uint8_t *map;
     size_t size;
     rects_t stale;              /* shadow から写し直すところ */
@@ -52,6 +52,11 @@ static uint8_t *shadow;         /* パネルの向きの 1 画面（pitch × hei
 static uint8_t *draw_mem;
 static bool flip_pending;
 static bool powered = true;
+
+/* 動画（display_drm_video_*）：LVGL の画面の手前に重ねるプレーンと、そのバッファ 2 枚 */
+static uint32_t video_plane, video_w, video_h, video_pitch;
+static buffer_t video_buf[2];
+static int video_front;
 
 static int xioctl(unsigned long req, void *arg)
 {
@@ -278,21 +283,23 @@ out:
     return found;
 }
 
-static bool make_buffer(buffer_t *b)
+/* w × h のバッファを作る。1 行のバイト数を row に入れる。途中で失敗しても、作った分は b に残す（free_buffer で返す） */
+static bool make_buffer(buffer_t *b, uint32_t w, uint32_t h, uint32_t *row)
 {
     struct drm_mode_create_dumb c;
     memset(&c, 0, sizeof c);
-    c.width = width;
-    c.height = height;
+    c.width = w;
+    c.height = h;
     c.bpp = 8 * PX;
     if (xioctl(DRM_IOCTL_MODE_CREATE_DUMB, &c) != 0)
         return false;
-    pitch = c.pitch;
+    *row = c.pitch;
+    b->handle = c.handle;
 
     struct drm_mode_fb_cmd2 f;
     memset(&f, 0, sizeof f);
-    f.width = width;
-    f.height = height;
+    f.width = w;
+    f.height = h;
     f.pixel_format = DRM_FORMAT_XRGB8888;
     f.handles[0] = c.handle;
     f.pitches[0] = c.pitch;
@@ -315,8 +322,22 @@ static bool make_buffer(buffer_t *b)
     return true;
 }
 
+static void free_buffer(buffer_t *b)
+{
+    if (b->map)
+        munmap(b->map, b->size);
+    if (b->fb_id)
+        xioctl(DRM_IOCTL_MODE_RMFB, &b->fb_id);
+    if (b->handle) {
+        struct drm_mode_destroy_dumb d = { .handle = b->handle };
+        xioctl(DRM_IOCTL_MODE_DESTROY_DUMB, &d);
+    }
+    memset(b, 0, sizeof *b);
+}
+
 static void close_card(void)
 {
+    display_drm_video_close();
     for (int i = 0; i < 2; i++) {
         if (buf[i].map)
             munmap(buf[i].map, buf[i].size);
@@ -351,7 +372,7 @@ static bool open_card(const char *path, bool quiet)
     }
     width = mode.hdisplay;
     height = mode.vdisplay;
-    if (!make_buffer(&buf[0]) || !make_buffer(&buf[1])) {
+    if (!make_buffer(&buf[0], width, height, &pitch) || !make_buffer(&buf[1], width, height, &pitch)) {
         fprintf(stderr, "drm: cannot make the buffers on %s: %s\n", path, strerror(errno));
         close_card();
         return false;
@@ -439,6 +460,115 @@ bool display_drm_power(bool on)
     if (on)
         present();      /* 消している間に変わったところを出す */
     return true;
+}
+
+/* ---- 動画 ---- */
+
+/* 使っている CRTC に重ねられて、XRGB8888 を出せる、空いているプレーンを探す。なければ 0
+ * （DRM_CLIENT_CAP_UNIVERSAL_PLANES を頼んでいないので、カーネルが教えるのはオーバーレイだけ） */
+static uint32_t find_plane(void)
+{
+    uint32_t crtcs[32], planes[64], formats[128];
+    struct drm_mode_card_res res;
+    memset(&res, 0, sizeof res);
+    res.crtc_id_ptr = (uintptr_t)crtcs;
+    res.count_crtcs = 32;
+    struct drm_mode_get_plane_res pr;
+    memset(&pr, 0, sizeof pr);
+    pr.plane_id_ptr = (uintptr_t)planes;
+    pr.count_planes = 64;
+    if (xioctl(DRM_IOCTL_MODE_GETRESOURCES, &res) != 0 || res.count_crtcs > 32
+        || xioctl(DRM_IOCTL_MODE_GETPLANERESOURCES, &pr) != 0 || pr.count_planes > 64)
+        return 0;
+    uint32_t bit = 0;
+    for (uint32_t i = 0; i < res.count_crtcs; i++)
+        if (crtcs[i] == crtc_id)
+            bit = 1u << i;
+    for (uint32_t i = 0; i < pr.count_planes; i++) {
+        struct drm_mode_get_plane p;
+        memset(&p, 0, sizeof p);
+        p.plane_id = planes[i];
+        p.format_type_ptr = (uintptr_t)formats;
+        p.count_format_types = 128;
+        if (xioctl(DRM_IOCTL_MODE_GETPLANE, &p) != 0 || p.count_format_types > 128 || p.fb_id
+            || !(p.possible_crtcs & bit))
+            continue;
+        for (uint32_t k = 0; k < p.count_format_types; k++)
+            if (formats[k] == DRM_FORMAT_XRGB8888)
+                return planes[i];
+    }
+    return 0;
+}
+
+/* 次の垂直帰線で入れ替わるまで、カーネルの中で待つ（戻ったら、前のバッファはもう映っていない） */
+static bool set_video_plane(uint32_t fb_id)
+{
+    struct drm_mode_set_plane s;
+    memset(&s, 0, sizeof s);
+    s.plane_id = video_plane;
+    s.crtc_id = crtc_id;
+    s.fb_id = fb_id;
+    s.crtc_w = width;
+    s.crtc_h = height;
+    s.src_w = video_w << 16;
+    s.src_h = video_h << 16;
+    if (xioctl(DRM_IOCTL_MODE_SETPLANE, &s) == 0)
+        return true;
+    fprintf(stderr, "drm: cannot show the video plane: %s\n", strerror(errno));
+    return false;
+}
+
+bool display_drm_video_open(uint32_t w, uint32_t h)
+{
+    if (fd < 0 || video_plane)
+        return false;
+    video_plane = find_plane();
+    if (!video_plane) {
+        fprintf(stderr, "drm: no overlay plane for video\n");
+        return false;
+    }
+    video_w = w;
+    video_h = h;
+    video_front = 0;
+    if (!make_buffer(&video_buf[0], w, h, &video_pitch) || !make_buffer(&video_buf[1], w, h, &video_pitch)) {
+        fprintf(stderr, "drm: cannot make the video buffers: %s\n", strerror(errno));
+        display_drm_video_close();
+        return false;
+    }
+    /* 拡大して重ねられるかは、出してみないと分からない。黒いコマ（作ったばかりのバッファ）で試す */
+    if (!set_video_plane(video_buf[0].fb_id)) {
+        display_drm_video_close();
+        return false;
+    }
+    return true;
+}
+
+bool display_drm_video_show(const uint8_t *pixels)
+{
+    if (fd < 0 || !video_plane)
+        return false;
+    if (!powered)
+        return true;    /* 画面を消している間は出さない */
+    buffer_t *back = &video_buf[1 - video_front];
+    for (uint32_t y = 0; y < video_h; y++)
+        memcpy(back->map + (size_t)y * video_pitch, pixels + (size_t)y * video_w * PX, (size_t)video_w * PX);
+    if (!set_video_plane(back->fb_id))
+        return false;
+    video_front = 1 - video_front;
+    return true;
+}
+
+void display_drm_video_close(void)
+{
+    if (fd >= 0 && video_plane) {
+        struct drm_mode_set_plane s;
+        memset(&s, 0, sizeof s);
+        s.plane_id = video_plane;       /* fb_id = 0：プレーンを消す */
+        xioctl(DRM_IOCTL_MODE_SETPLANE, &s);
+    }
+    for (int i = 0; i < 2; i++)
+        free_buffer(&video_buf[i]);
+    video_plane = 0;
 }
 
 void display_drm_close(void)

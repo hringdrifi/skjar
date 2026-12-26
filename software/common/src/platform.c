@@ -1,3 +1,6 @@
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE     /* F_SETPIPE_SZ */
+#endif
 #include "platform.h"
 
 #include <stdio.h>
@@ -208,6 +211,7 @@ bool platform_read_stdin_line(char *buf, size_t size)
 
 #else
 
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -328,6 +332,9 @@ bool platform_pipe_open(const char *command)
         _exit(127);
     }
     close(fd[1]);
+#if defined(F_SETPIPE_SZ)
+    fcntl(fd[0], F_SETPIPE_SZ, 1 << 20);        /* 読まない間も、子が先へ進めるように（初めは 64 KB）。だめでも動く */
+#endif
     pipe_fd = fd[0];
     pipe_pid = pid;
     return true;
