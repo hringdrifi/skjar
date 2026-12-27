@@ -5,7 +5,7 @@
  * Esc（確かめてから）か、左上の × のボタン（タッチ）で終わり、コンソール（タッチ UI の Apps タブから起動したときは UI）に戻る。
  *
  * コンソールでは物理キーが CM0 に届いている（HID over I²C）ので、RP2040 とのやり取り（UART）は使わない。
- * 画面は rogue_view.c、中身（地図、魔物、品物、戦い）は game.c、ドット絵は sprites.c、
+ * 画面は rogue_view.c、中身（地図、魔物、品物、戦い）は game.c、ドット絵は sprites.c、音は sound.c、
  * キーは software/common/src/keys_source.c。
  *
  * 実機（fbdev）：skjar-run と同じく /dev/fb0 に描き、90° 回して 1920 × 480 の横長で使う。skjar-ui が
@@ -13,8 +13,9 @@
  * PC（sdl、windows）：1920 × 480 の窓を開き、窓に打ったキーで遊ぶ。
  *
  * 使い方：skjar-rogue [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]
- *                     [--config <path>] [--seed <n>] [--snapshot <bmp> [--depth <n>] [--steps <n>] [--keys <keys>]]
+ *                     [--config <path>] [--out <alsa>] [--seed <n>] [--snapshot <bmp> [--depth <n>] [--steps <n>] [--keys <keys>]]
  *
+ * --out：音を出すデバイス（aplay の -D）。Windows では使わない。
  * --seed：階の作り方を決める数（同じ数なら同じ地図）。決めなければ起動した時刻から。
  * --snapshot：確認用。--depth 階まで降り、--steps 手でたらめに歩いた画面を BMP に書いて終わる。
  *   --keys を付けると、そのあと書いた順にキーを押したことにする（~ は Esc、! は Enter）。
@@ -49,6 +50,7 @@
 #include "platform.h"
 #include "rogue_view.h"
 #include "settings.h"
+#include "sound.h"
 
 #define SCREEN_W 1920
 #define SCREEN_H 480
@@ -60,6 +62,7 @@ typedef struct {
     const char *vt_path;        /* グラフィックモードにする仮想端末。NULL なら触らない */
     int zoom;                   /* 窓の大きさ（%）。PC の窓だけ */
     const char *config_path;    /* 最高点のファイル。NULL なら skjar-ui の設定と同じフォルダの rogue.conf */
+    const char *out_device;     /* 音を出すデバイス（aplay の -D）。NULL なら既定 */
     unsigned long seed;         /* 0 なら起動した時刻から */
     const char *snapshot;       /* 確認用：画面を BMP に書いて終わる */
     int depth, steps;           /* --snapshot で降りる階と、歩く数 */
@@ -84,7 +87,7 @@ static void usage(const char *argv0)
 {
     fprintf(stderr,
             "usage: %s [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
-            "          [--config <path>] [--seed <n>] [--snapshot <bmp> [--depth <n>] [--steps <n>] [--keys <keys>]]\n", argv0);
+            "          [--config <path>] [--out <alsa>] [--seed <n>] [--snapshot <bmp> [--depth <n>] [--steps <n>] [--keys <keys>]]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -105,6 +108,7 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--vt") == 0 && v) { opt.vt_path = strcmp(v, "-") == 0 ? NULL : v; i++; }
         else if (strcmp(a, "--zoom") == 0 && v) { opt.zoom = atoi(v); i++; }
         else if (strcmp(a, "--config") == 0 && v) { opt.config_path = v; i++; }
+        else if (strcmp(a, "--out") == 0 && v) { opt.out_device = v; i++; }
         else if (strcmp(a, "--seed") == 0 && v) { opt.seed = strtoul(v, NULL, 10); i++; }
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
         else if (strcmp(a, "--depth") == 0 && v) { opt.depth = atoi(v); i++; }
@@ -325,7 +329,9 @@ int main(int argc, char **argv)
     uint32_t seed = opt.seed ? (uint32_t)opt.seed : (uint32_t)platform_now_ms() * 2654435761u + 12345u;
     if (opt.snapshot && !opt.seed)
         seed = 20261211u;
-    /* 確認用の画面の写しでは、最高点のファイルを読み書きしない */
+    /* 確認用の画面の写しでは、音を出さず、最高点のファイルを読み書きしない */
+    if (!opt.snapshot && !snd_open(opt.out_device))
+        fprintf(stderr, "cannot play sound, starting without it\n");
     rogue_view_create(lv_screen_active(), opt.snapshot ? NULL : config_file(), seed, request_quit);
 
     int result = 0;
@@ -345,6 +351,7 @@ int main(int argc, char **argv)
         }
     }
 
+    snd_close();
     restore_console();
     return result;
 }

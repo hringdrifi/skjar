@@ -1293,6 +1293,7 @@ bool game_quaff(game_t *g, int idx)
     int k = g->inv[idx].kind;
     bool was_known = g->known_potion[k];
     g->known_potion[k] = true;
+    event(g, EV_USE, g->px, g->py, 0, IC_POTION);
     switch (k) {
     case P_HEAL: {
         int h = roll(g, 3, 6) + g->level * 2;
@@ -1373,6 +1374,7 @@ bool game_read(game_t *g, int idx)
     int k = g->inv[idx].kind;
     bool was_known = g->known_scroll[k];
     g->known_scroll[k] = true;
+    event(g, EV_USE, g->px, g->py, 0, IC_SCROLL);
     switch (k) {
     case S_MAP:
         for (int y = 0; y < MAP_H; y++)
@@ -1440,6 +1442,7 @@ bool game_eat(game_t *g, int idx)
     if (g->phase != G_PLAYING || !check_item(g, idx, IC_FOOD, "something to eat"))
         return false;
     int k = g->inv[idx].kind;
+    event(g, EV_USE, g->px, g->py, 0, IC_FOOD);
     g->food = clampi(g->food + (k == 0 ? 1100 : 900), 0, 2000);
     msg(g, k == 0 ? "That dried fish was chewy but filling." : "The rye bread is dense and sweet.");
     inv_use_one(g, idx);
@@ -1475,6 +1478,7 @@ bool game_equip(game_t *g, int idx)
         msg(g, "You cannot wield or wear that.");
         return false;
     }
+    event(g, EV_USE, g->px, g->py, 0, it->cls);
     end_turn(g);
     return true;
 }
@@ -1500,6 +1504,7 @@ bool game_drop(game_t *g, int idx)
     char name[64];
     msg(g, "You drop the %s.", game_item_name(g, &it, name, sizeof name));
     place_item(g, g->px, g->py, it);
+    event(g, EV_DROP, g->px, g->py, 0, it.cls);
     inv_use_one(g, idx);
     end_turn(g);
     return true;
