@@ -116,6 +116,8 @@ typedef enum {
     EV_DIE,
     EV_WIN,
     EV_STEAL,
+    EV_USE,         /* 品物を使った（kind は item_class_t。薬を飲む、巻物を読む、食べる、持つ・着る） */
+    EV_DROP,
 } event_type_t;
 
 typedef struct {

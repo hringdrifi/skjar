@@ -13,7 +13,8 @@
  * 地図は 40 ms ごと（25 コマ / 秒）に描き直す。左の状態は、ターンが進んだときだけ描き直す。
  *
  * キー：h j k l y u b n（↑ ↓ ← →、数字のキーでも）で歩く、Shift で走る、. か 5 で休む、s で探す、
- *       > < か Enter で階段、q 飲む、r 読む、e 食べる、w 持つ・着る、d 置く、? でキーの一覧、Esc で終わる。
+ *       > < か Enter で階段、q 飲む、r 読む、e 食べる、w 持つ・着る、d 置く、m で音を消す・出す、
+ *       ? でキーの一覧、Esc で終わる。
  */
 #include "rogue_view.h"
 
@@ -24,6 +25,7 @@
 
 #include "game.h"
 #include "keys_source.h"
+#include "sound.h"
 #include "sprites.h"
 
 #define SCREEN_H    480
@@ -78,6 +80,7 @@ static lv_obj_t *side_img, *map_img;
 static void (*quit_cb)(void);
 static char conf_file[700];
 static int best_score;
+static bool sound_on = true;
 static uint32_t now_ms, last_frame;
 static bool side_dirty = true;
 static view_mode_t mode;
@@ -243,7 +246,7 @@ static void draw_text_sh(lv_draw_buf_t *b, int x, int y, const char *s, uint32_t
     draw_text(b, x, y, s, rgb, sx2, sy);
 }
 
-/* ---- 最高点のファイル：best=123 ---- */
+/* ---- 最高点と、音を出すかどうかのファイル：best=123、sound=1 ---- */
 
 static int conf_load(void)
 {
@@ -257,11 +260,13 @@ static int conf_load(void)
     while (fgets(line, sizeof line, f))
         if (strncmp(line, "best=", 5) == 0)
             best = atoi(line + 5);
+        else if (strncmp(line, "sound=", 6) == 0)
+            sound_on = atoi(line + 6) != 0;
     fclose(f);
     return best > 0 && best < 100000000 ? best : 0;
 }
 
-static void conf_save(int best)
+static void conf_save(void)
 {
     if (!conf_file[0])
         return;
@@ -270,7 +275,7 @@ static void conf_save(int best)
         fprintf(stderr, "cannot write %s\n", conf_file);
         return;
     }
-    fprintf(f, "best=%d\n", best);
+    fprintf(f, "best=%d\nsound=%d\n", best_score, sound_on);
     fclose(f);
 }
 
@@ -394,6 +399,120 @@ static uint32_t blood_of(mon_kind_t k)
     }
 }
 
+/* ---- 音 ---- */
+
+/* 魔物の声の高さ（小さいものほど高い） */
+static float mon_pitch(int kind)
+{
+    static const float p[M_KINDS] = { 1.7f, 1.5f, 1.25f, 1.35f, 0.8f, 0.95f, 1.5f, 1.15f, 0.7f, 0.6f };
+    return kind >= 0 && kind < M_KINDS ? p[kind] : 1.0f;
+}
+
+/* 中身が知らせたことを鳴らす。1 ターンの出来事は一度に届くので、起きた順に少しずつずらす */
+static void play_events(void)
+{
+    int at = 0, foe = 0;        /* foe：魔物の攻撃の始まり（主人公の攻撃のあと） */
+    for (int i = 0; i < G.ev_count; i++) {
+        const game_event_t *e = &G.ev[i];
+        float pan = (float)(e->x - G.px) * 0.3f, foe_pan = (float)(e->from_x - G.px) * 0.3f;
+        float vary = frange(0.94f, 1.06f);
+        switch (e->type) {
+        case EV_HIT:
+            snd_play(SND_HIT, vary, pan, 0.8f + 0.03f * (float)clampi(e->value, 0, 12), at);
+            foe = 130;
+            break;
+        case EV_MISS:
+            snd_play(SND_SWING, vary, pan, 1.0f, at);
+            foe = 130;
+            break;
+        case EV_KILL:
+            snd_play(SND_KILL, mon_pitch(e->kind) * vary, pan, 1.0f, at + 50);
+            foe = 200;
+            break;
+        case EV_HURT:
+            snd_play(SND_HURT, vary, foe_pan, 0.75f + 0.04f * (float)clampi(e->value, 0, 10), at + foe);
+            foe += 90;
+            break;
+        case EV_DODGE:
+            snd_play(SND_SWING, 1.35f * vary, foe_pan, 0.7f, at + foe);
+            foe += 90;
+            break;
+        case EV_HEAL:
+            snd_play(e->kind == 0 ? SND_HEAL : SND_GLOW, 1.0f, 0.0f, 1.0f, at);
+            break;
+        case EV_PICKUP:
+            if (e->kind == IC_STONE)
+                snd_play(SND_GLOW, 1.0f, 0.0f, 1.2f, at);
+            else
+                snd_play(e->kind == IC_GOLD ? SND_GOLD : SND_ITEM, vary, 0.0f, 1.0f, at);
+            break;
+        case EV_LEVEL_UP:
+            snd_play(SND_LEVEL, 1.0f, 0.0f, 1.0f, at + 220);
+            break;
+        case EV_STAIRS:         /* kind が 1 なら降りる：だんだん低く遠くなる足音 */
+            for (int k = 0; k < 5; k++)
+                snd_play(SND_STEP, e->kind ? 1.15f - 0.09f * (float)k : 0.8f + 0.09f * (float)k, k % 2 ? 0.25f : -0.25f,
+                         2.0f - 0.25f * (float)k, 115 * k);
+            break;
+        case EV_TELEPORT:
+            snd_play(SND_TELEPORT, 1.0f, 0.0f, 1.0f, at);
+            break;
+        case EV_FOUND:
+            snd_play(SND_FOUND, 1.0f, pan, 1.0f, at);
+            break;
+        case EV_DIE:
+            snd_play(SND_DIE, 1.0f, 0.0f, 1.0f, at + foe + 180);
+            break;
+        case EV_WIN:
+            snd_play(SND_WIN, 1.0f, 0.0f, 1.0f, at);
+            break;
+        case EV_STEAL:
+            snd_play(SND_STEAL, vary, pan, 1.0f, at + foe);
+            snd_play(SND_GOLD, 0.8f, pan, 0.7f, at + foe + 120);
+            foe += 90;
+            break;
+        case EV_USE:            /* 使う音のあとに、効き目の音 */
+            snd_play(e->kind == IC_POTION ? SND_DRINK : e->kind == IC_SCROLL ? SND_READ : e->kind == IC_FOOD ? SND_EAT
+                     : SND_EQUIP, e->kind == IC_ARMOR ? 0.75f : 1.0f, 0.0f, 1.0f, 0);
+            at = 380;
+            break;
+        case EV_DROP:
+            snd_play(SND_DROP, vary, 0.0f, 1.0f, 0);
+            break;
+        }
+    }
+}
+
+/* 歩いた数だけ足音を鳴らす。走ったときは、続けて速く（4 つまで） */
+static void play_steps(int steps)
+{
+    static bool left;
+    bool water = G.tile[G.py][G.px] == T_WATER;
+    for (int i = 0; i < steps && i < 4; i++) {
+        left = !left;
+        snd_play(water ? SND_SPLASH : SND_STEP, frange(0.88f, 1.12f), left ? -0.15f : 0.15f, 1.0f, 75 * i);
+    }
+}
+
+/* 見えている火鉢と溶岩の近さから、まわりの音を決める。深いほど風は弱い */
+static void update_ambience(void)
+{
+    float fire = 0.0f, lava = 0.0f;
+    for (int y = 0; y < MAP_H; y++)
+        for (int x = 0; x < MAP_W; x++) {
+            int t = G.tile[y][x];
+            if ((t != T_BRAZIER && t != T_LAVA) || !(G.flags[y][x] & CF_VISIBLE))
+                continue;
+            float d = hypotf((float)(x - G.px), (float)(y - G.py));
+            float near = 1.0f / (1.0f + d * d * 0.06f);
+            if (t == T_BRAZIER)
+                fire = fmaxf(fire, near);
+            else
+                lava = fmaxf(lava, near);
+        }
+    snd_ambience(1.0f - 0.05f * (float)G.depth, fire, lava);
+}
+
 /* 中身が知らせたことから、粒・数字・揺れを作る */
 static void handle_events(void)
 {
@@ -496,6 +615,9 @@ static void handle_events(void)
                       frange(0.5f, 0.9f), 0x262A3A, 3, false);
             snprintf(t, sizeof t, "-%d gold", e->value);
             floater((float)(G.px * TILE + TILE / 2), (float)(G.py * TILE), 0xFFD860, t);
+            break;
+        case EV_USE:            /* 音だけ */
+        case EV_DROP:
             break;
         }
     }
@@ -783,7 +905,7 @@ static void draw_help(void)
         "Rest        .  or  5            Search for hidden doors   s",
         "Stairs      >  <  or Enter",
         "Quaff q   Read r   Eat e   Wield / wear w   Drop d",
-        "Quit        Esc",
+        "Sound       m  (on / off)       Quit                      Esc",
         "",
         "Find the Ember Stone on depth 10 and climb back out.",
         "Potions and scrolls are unknown until you try them.",
@@ -1127,18 +1249,21 @@ static void new_game(void)
     cam_snap = true;
     fade_t0 = now_ms ? now_ms : 1;
     side_dirty = true;
+    update_ambience();
 }
 
 static void after_action(void)
 {
     sync_actors(false);
+    play_events();
+    update_ambience();
     handle_events();
     if (shown_phase == G_PLAYING && G.phase != G_PLAYING) {
         end_at = now_ms;
         int s = game_score(&G);
         if (s > best_score) {
             best_score = s;
-            conf_save(best_score);
+            conf_save();
         }
     }
     shown_phase = G.phase;
@@ -1235,10 +1360,13 @@ static void on_key(uint32_t key)
     bool run;
     game_clear_events(&G);
     if (dir_of(key, &dx, &dy, &run)) {
+        int x = G.px, y = G.py, steps = 1;
         if (run)
-            game_run(&G, dx, dy);
+            steps = game_run(&G, dx, dy);
         else
             game_move(&G, dx, dy);
+        if (G.px != x || G.py != y)
+            play_steps(steps);
         after_action();
         return;
     }
@@ -1261,6 +1389,12 @@ static void on_key(uint32_t key)
     case 'q': case 'r': case 'e': case 'w': case 'd':
         start_pick((char)key);
         side_dirty = true;
+        break;
+    case 'm':
+        sound_on = !sound_on;
+        snd_set_on(sound_on);
+        conf_save();
+        snprintf(notice, sizeof notice, "Sound %s.", sound_on ? "on" : "off");
         break;
     case '?':
         mode = VM_HELP;
@@ -1338,6 +1472,7 @@ void rogue_view_create(lv_obj_t *screen, const char *conf_path, uint32_t seed, v
     if (conf_path)
         snprintf(conf_file, sizeof conf_file, "%s", conf_path);
     best_score = conf_load();
+    snd_set_on(sound_on);
     font_init();
     sprites_init();
 
@@ -1375,6 +1510,7 @@ void rogue_view_create(lv_obj_t *screen, const char *conf_path, uint32_t seed, v
 
     now_ms = lv_tick_get();
     game_new(&G, seed);
+    update_ambience();
     shown_phase = G_PLAYING;
     sync_actors(true);
     fade_t0 = now_ms ? now_ms : 1;
