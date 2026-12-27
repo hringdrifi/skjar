@@ -2,7 +2,7 @@
 
 Raspberry Pi OS Lite をベースにした OS の設定。カーネルとドライバは標準のまま、オーバーレイと `config.txt` の設定だけで、大体の機能が動くようにする（例外は音のドライバ 2 つだけ）。置く予定のもの：
 
-- [config.txt](config.txt)（ディスプレイ、キー入力、RTC、音声、UART、シャットダウンの通知。書いた。実機では未確認）
+- [config.txt](config.txt)（ディスプレイ、キー入力、RTC、音声、UART、シャットダウンの通知。基板の CM0 で、起動・表示・キー入力・再生・UART を確かめた（2026-12-26）。RTC と録音は未確認）
 - 試作機（Pi 4B / Pi Zero 2 W ＋ Pico）のセットアップ：[devboard.md](devboard.md)。config.txt は [config-devboard.txt](config-devboard.txt) を OS の config.txt に足す
 - 専用のオーバーレイ（[overlays/](overlays/)。音声とキー入力の下書きあり）
 - サウンドカードのマシンドライバ（[drivers/skjar-sound/](drivers/skjar-sound/)。DKMS で入れる。DAC3100 とマイクを 1 本の I²S にまとめて、再生と録音をする）と、ALSA の既定のデバイスの設定（[asound.conf](asound.conf)。`/etc/asound.conf` に置く）

@@ -13,7 +13,7 @@ RP2040 と CM0 の間のやり取りを、ここに1か所だけ定義する。R
 
 ## 1. UART
 
-**形式は案（2026-11-09）。** CM0 側は [software/ui/](../software/ui/)、RP2040 側は [firmware/rp2040/](../firmware/rp2040/)（`cm0_link.rs`）の試作が使っている。どちらも実機では未確認。
+**形式は案（2026-11-09）。** CM0 側は [software/ui/](../software/ui/)、RP2040 側は [firmware/rp2040/](../firmware/rp2040/)（`cm0_link.rs`）が使っている。XIAO RP2040 と Pi 4B で確かめ（2026-11-12、11-16）、試作の基板でも使っている（2026-12-25）。
 
 ### 決まっているやり取り
 
