@@ -90,4 +90,51 @@ export SDL_VIDEODRIVER=kmsdrm           # X も Wayland もなしで、画面に
 export SDL_AUDIODRIVER=alsa
 export SDL_TOUCH_MOUSE_EVENTS=0         # タッチをマウスの動きにしない
 
-exec "$engine" -config "$conf/doom.conf" -extraconfig "$extra" -savedir "$data/" "$@"
+set -- "$engine" -config "$conf/doom.conf" -extraconfig "$extra" -savedir "$data/" "$@"
+
+# 動いている間だけ、画面に出ているコンソール（tty1）へのキー入力を止める（KDSKBMODE の K_OFF）。
+# SDL2 はキーボードを独り占めせずに読むので、止めないと、打ったキーがコンソールのシェルにもたまる。
+# SDL2 にも止める仕組みはあるが、コンソールから直接起動したときしか働かない（SSH からでは働かない）。
+# 本体が落ちても元に戻せるよう、本体は子プロセスで動かして、終わるのを待つ。
+# 止める権限がない（root でない）ときは、止めずに動かす。
+command -v python3 > /dev/null || exec "$@"
+exec python3 -c '
+import fcntl, os, signal, subprocess, sys
+
+KDGKBMODE, KDSKBMODE, K_UNICODE, K_OFF = 0x4B44, 0x4B45, 3, 4
+child = None
+
+def stop(sig, frame):
+    if child is None:
+        sys.exit(128 + sig)
+    child.send_signal(signal.SIGTERM)
+
+# Ctrl+C は本体にも直接届くので、ここでは何もしない（無視の設定にすると、本体に引き継がれてしまう）
+signal.signal(signal.SIGINT, lambda sig, frame: None)
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGHUP, stop)
+
+tty = None
+try:
+    tty = os.open("/dev/tty0", os.O_RDONLY | os.O_NOCTTY | os.O_CLOEXEC)
+    mode = int.from_bytes(fcntl.ioctl(tty, KDGKBMODE, bytes(4)), sys.byteorder)
+    if mode == K_OFF:       # 前に強制終了されて、止まったままになっている
+        mode = K_UNICODE
+except OSError as e:
+    print("skjar-doom: cannot mute the console keyboard:", e, file=sys.stderr)
+    tty = None
+
+try:
+    if tty is not None:
+        try:
+            fcntl.ioctl(tty, KDSKBMODE, K_OFF)
+        except OSError as e:
+            print("skjar-doom: cannot mute the console keyboard:", e, file=sys.stderr)
+            tty = None
+    child = subprocess.Popen(sys.argv[1:])
+    code = child.wait()
+finally:
+    if tty is not None:
+        fcntl.ioctl(tty, KDSKBMODE, mode)
+sys.exit(code if code >= 0 else 128 - code)
+' "$@"

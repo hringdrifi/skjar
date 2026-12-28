@@ -30,6 +30,10 @@ for f in $M/usr/local/bin/skjar-* $M/usr/local/lib/skjar/doom/crispy-doom; do
     head -c 4 "$f" | grep -q ELF || continue
     check "ライブラリが揃う $p" "in_image ldd $p > /tmp/ldd && ! grep -q 'not found' /tmp/ldd"
 done
+# SDL2 が実行中に読み込むので、上の ldd では分からない
+for l in libEGL.so.1 libGLESv2.so.2; do
+    check "Doom の画面のライブラリ $l" "in_image sh -c 'ldconfig -p | grep -qF $l'"
+done
 for a in $M/usr/local/share/skjar/apps/*.app; do
     e=$(sed -n 's/^exec=\([^ ]*\).*/\1/p' "$a" | tr -d '\r')
     check "Apps タブの $e" "in_image sh -c 'command -v $e'"

@@ -1,0 +1,22 @@
+# SKJÁR: the "talk" button of skjar-muse. Starts skjar-muse-voice@.service for each recording.
+# Only root and the muse group (the same as the musegadget socket) can connect.
+#
+# Install (after the Muse Gadget SDK; software/apps/muse/README.md):
+#   sudo install -D -m 755 ../bridge/muse_voice.py /usr/local/lib/skjar/muse_voice.py
+#   sudo install -m 644 skjar-muse-voice.socket skjar-muse-voice@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now skjar-muse-voice.socket
+
+[Unit]
+Description=SKJAR voice notes to Muse (socket)
+
+[Socket]
+ListenStream=/run/skjar-muse-voice.sock
+SocketUser=root
+SocketGroup=muse
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target

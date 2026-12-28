@@ -40,7 +40,7 @@ typedef enum {
 } media_source_t;
 
 /* ウィジェット（widgets.h の widget_id_t の順。0 の None はいつも出す） */
-#define SETTINGS_WIDGETS 5
+#define SETTINGS_WIDGETS 6
 
 typedef struct {
     return_mode_t return_mode;

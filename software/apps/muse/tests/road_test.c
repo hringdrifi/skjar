@@ -103,10 +103,27 @@ int main(void)
     check("marks are capped", road_last()->marks == ROAD_MARKS_MAX);
     for (int i = 0; i < ROAD_POINTS_MAX + 5; i++)
         road_begin(i == ROAD_POINTS_MAX + 4 ? "last" : "x");
+    road_request("no");
+    same("typed request kept", road_last()->request, "last");
+    road_at(3)->spoken = true;
+    road_request("声の文字");
+    same("spoken request replaced", road_at(3)->request, "声の文字");
+    same("newer request kept", road_last()->request, "last");
     check("points are capped", road_count() == ROAD_POINTS_MAX);
     same("newest kept", road_last()->request, "last");
+    check("full", !road_insert("x", "", false));
     road_clear();
     check("clear", road_count() == 0);
+    road_begin("now");
+    check("insert", road_insert("b", "前置き。\x1e結論です。続き。", true) && road_insert("a", "", false));
+    check("order", road_count() == 3 && road_at(1)->spoken && !road_at(0)->spoken);
+    same("oldest first", road_at(0)->request, "a");
+    same("newest last", road_last()->request, "now");
+    same("blocks", road_at(1)->answer, "前置き。\n\n結論です。続き。");
+    char head[200];
+    road_heading(road_at(1), head, sizeof head);
+    same("past heading", head, "結論です");
+    road_clear();
 
     printf(failed ? "road: %d failed\n" : "road: ok\n", failed);
     return failed ? 1 : 0;

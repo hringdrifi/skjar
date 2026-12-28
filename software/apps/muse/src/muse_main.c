@@ -12,11 +12,12 @@
  *
  * 使い方：skjar-muse [--bridge <command>] [--demo] [--font <ttf>] [--sway <px>] [--speed <n>]
  *                    [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]
- *                    [--snapshot <bmp>] [--keys <keys>] [--after <ms>]
+ *                    [--tone <hz>] [--snapshot <bmp>] [--keys <keys>] [--after <ms>]
  *
  * --snapshot：確認用。--after の時間（ms）だけ動かしてから、画面を BMP に書いて終わる。
+ * --tone：確認用。「話す」のとき、マイクの代わりに決まった高さの音を使う。
  * --keys：確認用。キーを 0.4 秒に 1 つずつ打ったことにする。\n は Enter、\t は Tab、\e は Esc、
- *   \T は Shift+Tab、\N は Ctrl+N、\u \d \l \r は ↑ ↓ ← →、\b は Backspace、\w は何も打たずに 1 つ分待つ。続いた文字はまとめて打つ。
+ *   \T は Shift+Tab、\N は Ctrl+N、\K は Ctrl+T、\u \d \l \r は ↑ ↓ ← →、\b は Backspace、\w は何も打たずに 1 つ分待つ。続いた文字はまとめて打つ。
  */
 #include <signal.h>
 #include <stdio.h>
@@ -41,6 +42,7 @@
 #include "muse_view.h"
 #include "platform.h"
 #include "settings.h"
+#include "voice.h"
 
 #define SCREEN_W 1920
 #define SCREEN_H 480
@@ -60,6 +62,7 @@ typedef struct {
     const char *bridge;         /* 橋渡しを起動するコマンド */
     bool demo;
     const char *font;           /* 日本語のフォント。NULL なら決まった場所を探す */
+    double tone;                /* 0 なら本物のマイク */
     float sway, speed;          /* 線の揺れの幅（px）と速さ */
     const char *snapshot;
     const char *keys;
@@ -85,7 +88,7 @@ static void usage(const char *argv0)
     fprintf(stderr,
             "usage: %s [--bridge <command>] [--demo] [--font <ttf>] [--sway <px>] [--speed <n>]\n"
             "          [--rotate 0|90|180|270] [--fb <path>] [--touch <path>] [--vt <path>] [--zoom <percent>]\n"
-            "          [--snapshot <bmp>] [--keys <keys>] [--after <ms>]\n", argv0);
+            "          [--tone <hz>] [--snapshot <bmp>] [--keys <keys>] [--after <ms>]\n", argv0);
 }
 
 static int parse_args(int argc, char **argv)
@@ -112,6 +115,7 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--font") == 0 && v) { opt.font = v; i++; }
         else if (strcmp(a, "--sway") == 0 && v) { opt.sway = (float)atof(v); i++; }
         else if (strcmp(a, "--speed") == 0 && v) { opt.speed = (float)atof(v); i++; }
+        else if (strcmp(a, "--tone") == 0 && v) { opt.tone = atof(v); i++; }
         else if (strcmp(a, "--snapshot") == 0 && v) { opt.snapshot = v; i++; }
         else if (strcmp(a, "--keys") == 0 && v) { opt.keys = v; i++; }
         else if (strcmp(a, "--after") == 0 && v) { opt.after_ms = atoi(v); i++; }
@@ -297,8 +301,10 @@ static void poll_cb(lv_timer_t *t)
     keys_source_poll();
     if (opt.demo)
         demo_poll();
-    else
-        link_poll();
+    else {
+        muse_link_poll();
+        voice_poll();
+    }
     muse_view_poll();
 }
 
@@ -320,6 +326,10 @@ static void keys_cb(lv_timer_t *t)
         case 'T': key = KEYS_TAB | KEYS_SHIFT; break;
         case 'J': key = (uint32_t)'j' | KEYS_CTRL; break;
         case 'N': key = (uint32_t)'n' | KEYS_CTRL; break;
+        case 'S': key = (uint32_t)'s' | KEYS_CTRL; break;
+        case 'D': key = (uint32_t)'d' | KEYS_CTRL; break;
+        case 'R': key = (uint32_t)'r' | KEYS_CTRL; break;
+        case 'K': key = (uint32_t)'t' | KEYS_CTRL; break;
         case 'e': key = KEYS_ESC; break;
         case 'u': key = KEYS_UP; break;
         case 'd': key = KEYS_DOWN; break;
@@ -359,8 +369,14 @@ int main(int argc, char **argv)
     }
 
     static const muse_actions_t live_actions = {
-        .send = link_send,
-        .interrupt = link_interrupt,
+        .send = muse_link_send,
+        .interrupt = muse_link_interrupt,
+        .talk = voice_start,
+        .talk_end = voice_end,
+        .older = muse_link_older,
+        .chat = muse_link_chat,
+        .rename = muse_link_rename,
+        .forget = muse_link_forget,
         .quit = request_quit,
     };
     static const muse_actions_t demo_actions = {
@@ -370,11 +386,12 @@ int main(int argc, char **argv)
         .next = demo_next,
         .quit = request_quit,
     };
+    voice_use_tone(opt.tone);
     settings_load(NULL);        /* 辞書と、覚えた候補を置くフォルダ（日本語入力） */
     muse_view_create(lv_screen_active(), opt.font, opt.demo ? &demo_actions : &live_actions,
                      opt.sway, opt.speed);
     if (!opt.demo)
-        link_open(opt.bridge);
+        muse_link_open(opt.bridge);
     keys_source_open(lv_display_get_default(), muse_view_key);
     keys_source_set_editor(true);
     keys_source_suppress_repeat(true);
@@ -398,8 +415,10 @@ int main(int argc, char **argv)
         platform_sleep_ms(idle);
     }
 
-    if (!opt.demo)
-        link_close();
+    if (!opt.demo) {
+        voice_close();
+        muse_link_close();
+    }
     muse_ime_close();
     keys_source_enable(false);      /* キーボードの独り占めを解く */
     restore_console();

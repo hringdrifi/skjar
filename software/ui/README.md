@@ -149,6 +149,12 @@ Keys タブの、ヘッダーとタッチキーの間の帯（1920 × 80 px）�
   - **場所：** ウィジェットの左（アイコン・気温・地名）を叩くと、都市の一覧（日本の 14 都市と、ソウル・台北・ロンドン・ニューヨーク）が出る。選んだ場所は `ui.conf` に `weather_city=Sapporo` のように覚え、`fetch_weather.py` が読む（選んでいなければ東京）。一覧にない場所は、`ui.conf` に英語の地名で書けば、一覧の最後に出る。
   - 選んだときは設定のフォルダに `weather.request` も書く。実機では [skjar-weather.path](../os/systemd/skjar-weather.path) がそれを見て、すぐに取り直す。Windows では UI が自分で `tools/fetch_weather.py` を動かす（PATH の `python`。exe の 1 つ上のフォルダの `ui/tools/` を使う）。届くまでは「Waiting for the weather」と出し、選んでから 1 秒ごとにファイルを見る。60 秒たっても届かなければ、取れなかったこと（ネットや `fetch_weather.py` を確かめる）を出す。
   - `fetch_weather.py --city` や `--lat` / `--lon` で場所を決めて取ると、ウィジェットで選んだ場所より優先する。
+- **Muse：** 個人エージェントの Muse に声でひとこと頼み、返事の出だしを 1 行で見る（[src/muse_strip.c](src/muse_strip.c)）。
+  - 「話す」を押している間だけ聞き、離すと送る。指をボタンから外して離すと、送らない。押し始めたら、横に動いてもスワイプにならない。Keys タブの間、物理キーは PC につながっているので、文字では頼めない。
+  - 「開く」（返事が入りきらないときは「続きを開く」）で、別アプリの [skjar-muse](../apps/muse/) に移る。アプリを閉じると Keys タブに戻る。
+  - Muse が選択肢つきで聞いてきたら、ボタンで答えられる（4 つまで。多いか長いときは、アプリで）。
+  - つなぐ側のコードは skjar-muse のもの（`apps/muse/src/` の `muse_link.c`・`muse_proc.c`・`voice.c`・`pcm.c`・`road.c`）をそのまま使う。準備も skjar-muse と同じ（[apps/muse/README.md](../apps/muse/README.md)）。System タブで有効にしている間は、橋渡しのプログラム（Python）が `--app-user` のユーザーで動き続ける。
+  - ロゴの形のアイコンは、聞いている間と考えている間だけ青くなる。
 - 最後に出していたウィジェットは `ui.conf` に `widget=weather` のように覚えておき、次の起動でもそれから出す。
 - **News：** 設定のフォルダ（`ui.conf` と同じ所）の `news.txt` の見出し（1 行に 1 つ）を、右から左へ流し続ける。30 秒ごとにファイルが変わったかを見て読み直す。左の札の時刻は、`news.txt` を書いた時刻。
   - 見出しは [tools/fetch_news.py](tools/fetch_news.py) で取ってくる。初期値は NHK の主要ニュースの RSS。NHK の RSS は個人で使う範囲で。BBC の見出しには、`fetch_news.py` が頭に「BBC News: 」を付ける（BBC の利用規約の 15 章が、見出しのそばに出典を出すよう求めているため。フィードを URL で指定したときも、BBC のドメインなら付ける）。
@@ -268,6 +274,8 @@ Media タブの上の行の右端の「Key sound」を押すと、キーを打�
 | `--record <mp4>` と `--demo <script>` | なし | デモ動画を撮る（上の「デモ動画」）。撮り終えると終わる |
 | `--no-poweroff` | SDL と Windows では常に有効 | 電源を切る要求を受けても、表示だけにする |
 | `--apps <dir>` | 実行ファイルの隣の `../share/skjar/apps`、なければ `apps` | Apps タブの登録ファイルのフォルダ |
+| `--muse-bridge <コマンド>` | 実機：入っていれば `/usr/local/lib/skjar/muse_bridge.py`、Windows：なし | Widget strip の Muse につなぐプログラム |
+| `--muse-tone <hz>` | なし | 確認用：マイクの代わりに、この高さの音を送る |
 | `--app-user <名前か uid>` | なし（UI と同じユーザー） | Apps タブから起動するアプリを動かすユーザー（UI が root のときだけ切り替える）。ユニットに書く（下の「Apps タブ」） |
 
 ## 実機で確かめること

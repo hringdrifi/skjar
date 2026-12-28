@@ -20,6 +20,7 @@ typedef struct {
     int app_count;
     const char *apps_dir;
     void (*launch_app)(const app_entry_t *app);
+    const char *muse_bridge;        /* Widget strip の Muse：つなぐプログラムのコマンド。NULL なら、つながない */
     bool start_in_apps;             /* Apps タブを開いて始める（アプリから戻ったとき） */
     /* System タブの Wi-Fi ボタンで動かすアプリ（skjar-wifi。登録ファイルはなく、main.c が作る）。
      * 動かすのは launch_app。installed が false ならボタンを薄くする */
@@ -53,6 +54,9 @@ void ui_keys_done(void);
 
 /* UI を終わるとき：キーの音のファイルを消す */
 void ui_shutdown(void);
+
+/* いま開いているタブの名前（--tab に渡す形。アプリから戻ったときに、同じタブで始めるため） */
+const char *ui_tab(void);
 
 /* 画面を消しているなら、待たずにすぐ戻す（UI を終わるとき） */
 void ui_screen_restore(void);

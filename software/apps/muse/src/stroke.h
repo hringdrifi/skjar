@@ -30,6 +30,8 @@ typedef struct {
 
 lv_obj_t *stroke_create(lv_obj_t *parent, int width, lv_color_t line, lv_color_t background);
 
+void stroke_set_color(lv_color_t line);
+
 /* 揺れの幅（px）と速さ（1 秒に進む位相） */
 void stroke_set_sway(float amplitude, float speed);
 

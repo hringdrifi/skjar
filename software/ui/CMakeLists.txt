@@ -5,6 +5,7 @@ if(NOT TARGET lvgl)
     message(FATAL_ERROR "Build from software/ (cmake -S software), not from software/ui/")
 endif()
 
+set(SKJAR_MUSE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../apps/muse/src)
 add_executable(skjar-ui
     src/main.c
     src/ui.c
@@ -28,6 +29,14 @@ add_executable(skjar-ui
     src/sysinfo.c
     src/backlight.c
     src/widgets.c
+    src/muse_strip.c
+    # Widget strip の Muse は、skjar-muse のつなぐ側をそのまま使う
+    ${SKJAR_MUSE_DIR}/muse_link.c
+    ${SKJAR_MUSE_DIR}/muse_proc.c
+    ${SKJAR_MUSE_DIR}/voice.c
+    ${SKJAR_MUSE_DIR}/pcm.c
+    ${SKJAR_MUSE_DIR}/road.c
+    ${SKJAR_COMMON_DIR}/src/mic.c
     src/recorder.c
     src/about.c)
 target_include_directories(skjar-ui PRIVATE ${SKJAR_COMMON_DIR}/src)
