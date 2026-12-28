@@ -5,9 +5,10 @@ set -euo pipefail
 . /repo/software/os/image/common.sh
 
 # UI とアプリが使うもの、起動画面（Plymouth）、サウンドカードのドライバのビルド（DKMS。
-# カーネルのヘッダは公式のイメージに入っている）、基板の確認用
+# カーネルのヘッダは公式のイメージに入っている）、基板の確認用。
+# libegl1 と libgles2 は Doom の SDL2 が画面を開くのに使う（実行中に読み込むので、依存では入らない）
 PACKAGES="libevdev2 libanthy1t64 anthy-common skkdic fonts-ipafont-gothic ffmpeg
-    libsdl2-2.0-0 libsdl2-mixer-2.0-0 freedoom
+    libsdl2-2.0-0 libsdl2-mixer-2.0-0 libegl1 libgles2 freedoom
     plymouth plymouth-themes dkms device-tree-compiler evtest i2c-tools"
 
 img=/w/packages.tmp
