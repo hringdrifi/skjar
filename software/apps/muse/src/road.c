@@ -75,6 +75,25 @@ bool road_begin(const char *request)
     return true;
 }
 
+void road_spoken(void)
+{
+    if (count > 0)
+        points[count - 1].spoken = true;
+}
+
+void road_request(const char *request)
+{
+    int i = count - 1;
+    while (i >= 0 && !points[i].spoken)
+        i--;
+    road_point_t *p = i >= 0 ? &points[i] : NULL;
+    char *copy = p ? copy_text(request) : NULL;
+    if (!copy)
+        return;
+    free(p->request);
+    p->request = copy;
+}
+
 static void append(road_point_t *p, const char *text)
 {
     size_t add = strlen(text);
@@ -92,9 +111,8 @@ static void append(road_point_t *p, const char *text)
     p->answer_len += add;
 }
 
-void road_text(const char *delta)
+static void add_text(road_point_t *p, const char *delta)
 {
-    road_point_t *p = road_last();
     if (!p || !*delta)
         return;
     if (!p->block_open) {
@@ -104,6 +122,40 @@ void road_text(const char *delta)
         p->block_open = true;
     }
     append(p, delta);
+}
+
+void road_text(const char *delta)
+{
+    add_text(road_last(), delta);
+}
+
+bool road_insert(const char *request, const char *answer, bool spoken)
+{
+    if (count == ROAD_POINTS_MAX)
+        return false;
+    char *copy = copy_text(request), *text = copy_text(answer);
+    if (!copy || !text) {
+        free(copy);
+        free(text);
+        return false;
+    }
+    memmove(&points[1], &points[0], (size_t)count * sizeof points[0]);
+    count++;
+    road_point_t *p = &points[0];
+    memset(p, 0, sizeof *p);
+    p->request = copy;
+    p->spoken = spoken;
+    p->state = ROAD_DONE;
+    for (char *s = text; s;) {
+        char *next = strchr(s, '\x1e');
+        if (next)
+            *next++ = '\0';
+        add_text(p, s);
+        p->block_open = false;
+        s = next;
+    }
+    free(text);
+    return true;
 }
 
 void road_text_clear(void)

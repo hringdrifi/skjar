@@ -8,6 +8,7 @@
  *              「いま」を叩くと場所を選べる（ui.conf の weather_city。fetch_weather.py が読む）
  *   News     ：ニュースの電光掲示板。見出しは設定のフォルダの news.txt（1 行に 1 つ）から読む。
  *              取ってくるのは別の道具（tools/fetch_news.py。実機では systemd のタイマーで回す）
+ *   Muse     ：個人エージェントの Muse に、声でひとこと頼む（muse_strip.h）
  *
  * 指は ui.c の Keys タブの入力（マルチタッチ）から受け取る。帯の中のボタンも、LVGL のクリックでは
  * なく、ここで指から押した・離したを決める（スワイプの途中でボタンが押されないように）。
@@ -27,6 +28,7 @@ typedef enum {
     WIDGET_POMODORO,
     WIDGET_WEATHER,
     WIDGET_NEWS,
+    WIDGET_MUSE,
     WIDGET_COUNT
 } widget_id_t;
 
@@ -42,6 +44,8 @@ typedef struct {
      *   Windows ：BIZ UDゴシック、游ゴシック、メイリオ
      * 見つからなければ英数字のフォント（Montserrat）で、ASCII の見出しだけを出す */
     const char *font_path;
+    const char *muse_bridge;    /* Muse につなぐプログラムを起動するコマンド。NULL なら、つながない */
+    void (*open_muse)(void);    /* skjar-muse を開く。入っていなければ NULL */
 } widgets_hooks_t;
 
 /* strip（1920 × 80 の箱）の中にウィジェットを作る */
@@ -53,6 +57,9 @@ const lv_font_t *widgets_japanese_font(void);
 
 /* 有効なウィジェットが変わった（System タブ）：並びを作り直す */
 void widgets_refresh(void);
+
+/* UI を終える前に：Muse とのつながりを閉じる */
+void widgets_shutdown(void);
 
 /* 触れている指（帯の外の指も含めて渡してよい） */
 void widgets_input(const touch_contacts_t *contacts);

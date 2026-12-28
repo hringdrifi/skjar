@@ -17,6 +17,7 @@ typedef enum { ROAD_WORKING, ROAD_DONE, ROAD_STOPPED, ROAD_FAILED } road_state_t
 
 typedef struct {
     char *request;              /* 送った依頼 */
+    bool spoken;                /* 声で頼んだ。文字が届いたら、request を入れ替える */
     char *answer;               /* 答えの全文（届いた分まで） */
     size_t answer_len, answer_cap;
     size_t last_block;          /* 最後のひとまとまりの始まり（途中経過の文を見出しにしないため） */
@@ -39,6 +40,10 @@ road_point_t *road_last(void);          /* なければ NULL */
 
 /* 届いた順に呼ぶ。最後の点に足す */
 bool road_begin(const char *request);
+/* 過去の会話を、いちばん古い点の前に足す。answer の中の 0x1E は、文のまとまりの区切り。いっぱいなら false */
+bool road_insert(const char *request, const char *answer, bool spoken);
+void road_spoken(void);                 /* 最後の点は、声で頼んだもの */
+void road_request(const char *request); /* 最後に声で頼んだ点の依頼を入れ替える。なければ何もしない */
 void road_text(const char *delta);
 void road_text_clear(void);             /* 答えの文を消す（あとから直されたとき、送り直す前に） */
 void road_text_end(void);               /* ひとまとまりの文が終わった */
