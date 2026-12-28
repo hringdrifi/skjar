@@ -150,6 +150,9 @@ static void handle_message(char **f, int n)
         int id, pressed;
         if (parse_int(f[1], 0, 31, &id) && parse_int(f[2], 0, 1, &pressed) && cbs.user_key)
             cbs.user_key(id, pressed != 0, cbs.user);
+    } else if (strcmp(cmd, "ACT") == 0 && n == 2 && (strcmp(f[1], "MOD") == 0 || strcmp(f[1], "AUX") == 0)) {
+        if (cbs.other_key)
+            cbs.other_key(strcmp(f[1], "MOD") == 0, cbs.user);
     } else if (strcmp(cmd, "ACT") == 0 && (n == 1 || (n == 2 && strcmp(f[1], "ENT") == 0))) {
         if (cbs.activity)
             cbs.activity(cbs.user);
@@ -442,11 +445,6 @@ void link_set_touch_keys(bool shown)
 void link_send_bye(void)
 {
     send_body("BYE");
-}
-
-void link_send_lcd(bool on)
-{
-    send_body(on ? "LCD,1" : "LCD,0");
 }
 
 void link_send_uf2(void)

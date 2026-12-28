@@ -685,17 +685,19 @@ static void show_key(int i)
 }
 
 /* PC で試すとき（線を開いていない）は、RP2040 の代わりに ACT を返す：文字や機能のキー（HID の
- * 0x04〜0x73）で `ACT`、Enter（0x28 とテンキーの 0x58）で `ACT,ENT`。修飾キーやレイヤーのキーでは
- * 返さない。RP2040 の判定（cm0_link.rs）をおおよそまねたもので、実機では何もしない */
+ * 0x04〜0x73）で `ACT`、Enter（0x28 とテンキーの 0x58）で `ACT,ENT`、修飾キーとレイヤーのキーで
+ * `ACT,MOD`。RP2040 の判定（cm0_link.rs）をおおよそまねたもので、実機では何もしない */
 static void echo_activity(int i)
 {
     if (!link_is_dry_run() || demo_mode)
         return;
     int layer = link_state()->layer;
     const char *c = code_for(layer < 0 ? 0 : layer, i);
-    if (c[0] != 'K')
+    long usage = c[0] == 'K' ? strtol(c + 1, NULL, 16) : 0;
+    if (c[0] == 'M' || c[0] == 'L' || (usage >= 0xE0 && usage <= 0xE7)) {
+        link_inject("ACT,MOD", platform_now_ms());
         return;
-    long usage = strtol(c + 1, NULL, 16);
+    }
     if (usage < 0x04 || usage > 0x73)
         return;
     link_inject(usage == 0x28 || usage == 0x58 ? "ACT,ENT" : "ACT", platform_now_ms());
@@ -1851,6 +1853,14 @@ void ui_enter(void)
     key_heard = KEY_ENTER;
 }
 
+/* Keys タブに戻さないのは、Pad で Ctrl を押しながらクリックする、などのため */
+void ui_other_key(bool modifier)
+{
+    if (modifier && key_heard == KEY_NONE)
+        key_heard = KEY_TYPED;
+    screen_key_seen();
+}
+
 void ui_keys_done(void)
 {
     /* 録画の間と、隠し機能の動画の間（動画の音がある）は鳴らさない */
@@ -1950,15 +1960,15 @@ void ui_demo_movie(void)
  *
  * 触らず、打たずに設定の時間がたったら、画面を消す（同じ絵を出し続けたときの液晶の残像と、消費電力のため）。
  * バックライトを消すだけでは画素は同じ絵で動き続けるので、表示そのものを止める：
- *   消す：黒い面で覆う → バックライト 0 → パネルの表示を止める（actions.screen_power。実機は FBIOBLANK）
- *         → RP2040 に LCD の電源を切ってもらう（UART の LCD,0。docs/protocol.md の 1.3）
- *   戻す：LCD,1 → 電源が立つのを待つ → 表示を戻す → バックライト → 黒い面を消す
- * 戻すきっかけは、キー（RP2040 の ACT と USER）と、画面を叩くこと。LCD の電源を切るとタッチパネルも
- * 止まるので、実機ではキーで戻す（叩いて戻せるのは、LCD の電源を切れない試作機と PC の窓）。
+ *   消す：黒い面で覆う → バックライト 0 → パネルの表示を止める（actions.screen_power。実機は DRM の DPMS）
+ *   戻す：表示を戻す → バックライト → 黒い面を消す
+ * LCD の電源（LCD_EN）は切らない。切ると、パネルの基板のマイコン（I²C の 0x45）も止まる。戻すときに
+ * その立ち上がりが間に合わないと、パネルのドライバは通信の失敗を知らせずに初期化を終えるので、画面が
+ * 消えたまま、UI は点いたつもりになる。DPMS だけでも、ドライバがパネルのリセットと電源（avdd / iovcc）を切る。
+ * 戻すきっかけは、キー（RP2040 の ACT と USER）と、画面を叩くこと。
  * 戻すのに叩いた指は、離れるまでどのボタンも押さない。
- * RP2040 は LCD が消えている間、物理キーだけで打てるキーマップにする（docs/protocol.md の 2.6） */
-
-#define SCREEN_POWER_UP_MS 300  /* LCD,1 を送ってから表示を戻すまで。TODO（実機）：パネルが立ち上がる時間で決める */
+ * 消している間は、タッチキーを出していないと RP2040 に知らせ（ALIVE の引数）、物理キーだけで打てる
+ * キーマップにしてもらう（docs/protocol.md の 2.6） */
 
 static lv_obj_t *screen_cover;      /* 消している間、画面を覆う黒い面。NULL なら点いている */
 static lv_timer_t *screen_wake_timer;
@@ -1990,7 +2000,7 @@ static void screen_off(void)
     backlight_set_on(false);
     if (actions.screen_power)
         actions.screen_power(false);
-    link_send_lcd(false);
+    link_set_touch_keys(false);
 }
 
 static void screen_show(void)
@@ -2004,6 +2014,7 @@ static void screen_show(void)
     if (actions.screen_power)
         actions.screen_power(true);
     backlight_set_on(true);
+    link_set_touch_keys(true);
     lv_obj_delete(screen_cover);
     screen_cover = NULL;
     /* 戻すのに叩いた指が、下のボタンやタッチキーを押さないように */
@@ -2025,8 +2036,8 @@ static void screen_wake(void)
 {
     if (!screen_cover || screen_wake_timer)
         return;
-    link_send_lcd(true);
-    screen_wake_timer = lv_timer_create(screen_wake_timer_cb, SCREEN_POWER_UP_MS, NULL);
+    /* 黒い面のイベントの中からも呼ばれるので、面を消すのは次のタイマーで */
+    screen_wake_timer = lv_timer_create(screen_wake_timer_cb, 1, NULL);
 }
 
 /* キーが押された（ACT、USER）：無操作の時間を数え直し、消していたら戻す */
@@ -2055,10 +2066,6 @@ static void screen_idle_check(void)
 
 void ui_screen_restore(void)
 {
-    if (!screen_cover)
-        return;
-    link_send_lcd(true);
-    platform_sleep_ms(SCREEN_POWER_UP_MS);
     screen_show();
 }
 
@@ -2228,12 +2235,6 @@ void ui_show_link_state(const link_state_t *s)
     /* RP2040 とのつながり：切れているときだけ出す */
     chip_set(&chip_link, COLOR_BAD, LV_SYMBOL_WARNING "  RP2040");
     lv_obj_set_hidden(chip_link.box, s->connected);
-
-    /* 画面を消している間に RP2040 とつながり直した：RP2040 は HELLO で LCD を入れ直すので、もう一度切ってもらう */
-    static bool was_connected;
-    if (s->connected && !was_connected && screen_cover && !screen_wake_timer)
-        link_send_lcd(false);
-    was_connected = s->connected;
 
     /* レイヤー：0 以外は目立つ色に（タッチキーの中身が変わっている） */
     if (s->layer >= 0)

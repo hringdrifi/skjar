@@ -45,6 +45,10 @@ void ui_activity(void);
 /* Enter が押された（link の enter から。ui_activity の後に呼ばれる） */
 void ui_enter(void);
 
+/* 文字や機能のキーではないキーが押された（link の other_key から）：画面を消していたら点ける。
+ * 修飾キーとレイヤーキー（modifier）は音も鳴らす。Keys タブには戻らず、打鍵数にも数えない */
+void ui_other_key(bool modifier);
+
 /* RP2040 から届いた行を読み終えた（link_poll のあとで呼ぶ）：その間に押されたキーの音を鳴らす */
 void ui_keys_done(void);
 

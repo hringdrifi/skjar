@@ -45,12 +45,16 @@ typedef struct {
     void (*user_key)(int id, bool pressed, void *user);     /* USER：Vial の USER キー */
     void (*activity)(void *user);                            /* ACT：文字や機能のキーが押された（Enter も） */
     void (*enter)(void *user);                               /* ACT,ENT：Enter が押された（activity の後に呼ぶ） */
+    /* ACT,MOD / ACT,AUX：文字や機能のキーではないキーが押された（activity は呼ばない）。
+     * modifier：修飾キーかレイヤーキー（MOD）。false はメディアキー、マウスキー、電源キーなど（AUX） */
+    void (*other_key)(bool modifier, void *user);
     void *user;
 } link_callbacks_t;
 
 /* 画面にタッチキーを出しているか（初期値 true）。false なら HELLO / ALIVE に `0` を付け、RP2040 は
  * キーボードモードでも物理キーだけで打てるレイヤー（3）にする。コンソールから起動するキーボードモードの
- * アプリは、link_open の前に false にする（docs/protocol.md の 2.6） */
+ * アプリは、link_open の前に false にする。タッチ UI は、画面を消している間だけ false にする
+ * （docs/protocol.md の 2.6） */
 void link_set_touch_keys(bool shown);
 
 /* path を開く。NULL か "-" なら線を開かず、送る行を標準エラーに出すだけにする（PC で試すとき） */
@@ -81,7 +85,6 @@ void link_send_leds_rgb(const uint8_t rgb[42][3], uint32_t now_ms);
 /* LEDC の 1 行の中身（"LEDC,<最初のキー>,<1 キーに 16 進 3 文字>"）を作る（テスト用にも公開）。
  * first から count キー分（count は 14 まで）。入らなければ 0、入れば長さを返す */
 size_t link_format_ledc(char *body, size_t size, int first, const uint8_t rgb[][3], int count);
-void link_send_lcd(bool on);
 void link_send_uf2(void);
 
 /* CRC-8（多項式 0x07、初期値 0x00、反転なし） */
