@@ -162,6 +162,12 @@
   - PC を抜いたとき（`OUT,CM0`）、キーを自分で読んで鳴くか。Esc で終わるか
   - 鳴き声（[software/apps/neko/src/cat_recordings.inc](../software/apps/neko/src/cat_recordings.inc)）が `aplay` で鳴るか。シャーだけ 96 kHz（ニャーは 16 kHz）なので、出力先が受け付けるか。音量
   - ログインしたユーザーで `/dev/serial0` を開けるか（`dialout`）
+- [ ] Muse のアプリ（`skjar-muse`。[software/apps/muse/README.md](../software/apps/muse/README.md)。2026-12-29 に、CM0 のコンソールから本物の Muse と話せた）：
+  - Apps タブから起動して話せるか、終わると UI に戻るか
+  - 作業中の線の揺れが CM0 でなめらかか
+  - 日本語入力：Anthy で変換できるか、切り替えの待ち時間、候補の列の見やすさと押しやすさ
+  - Shift+Tab、Tab、Space、` が物理キーで効くか。長い答えを読みやすいか
+  - Wi-Fi が切れたあと、自分でつなぎ直すか
 - [ ] エージェントのアプリ（`skjar-agent` と PC のブリッジ。[design-decisions.md](design-decisions.md) の 5.5。2026-12-04 に作った。Windows の窓で、同じ PC のブリッジにつないで確かめただけ）：
   - Claude Code の実際のターンと承認（PC の CLI にログインしてから。ブリッジのテストでは、SDK をにせものに差し替えて確かめた）
   - SSH 越し：Windows の PC に OpenSSH サーバーを入れ、`ssh <PC> skjar-agent-bridge` でブリッジが起動するか。日本語の文字（UTF-8）が化けないか

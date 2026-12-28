@@ -57,7 +57,7 @@ enable_testing()
 
 add_subdirectory(ui)
 
-# Write と Agent のかな漢字変換。ローマ字・SKK は Windows でも使用する。
+# Write・Agent・Muse のかな漢字変換。ローマ字・SKK は Windows でも使用する。
 set(IME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/apps/write/src")
 add_library(skjar-ime STATIC
     ${IME_DIR}/romaji.c ${IME_DIR}/kkc.c ${IME_DIR}/dict.c ${IME_DIR}/text.c ${IME_DIR}/files.c)
@@ -69,7 +69,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(skjar-ime PRIVATE WRITE_ANTHY=1)
         target_link_libraries(skjar-ime PRIVATE ${CMAKE_DL_LIBS})
     else()
-        message(STATUS "Write / Agent: install libanthy-dev to enable Anthy. Using SKK only.")
+        message(STATUS "Write / Agent / Muse: install libanthy-dev to enable Anthy. Using SKK only.")
     endif()
 endif()
 if(NOT MSVC)

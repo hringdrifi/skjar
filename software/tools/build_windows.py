@@ -57,6 +57,10 @@ APP_LIST = [
     {"name": "agent", "sources": ["agent_main.c", "agent_view.c", "agent_ime.c", "agent_link.c", "agent_proc.c", "json.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
+    # 個人エージェントの Muse と話す（橋渡しは bridge/muse_bridge.py。なければデモ）
+    {"name": "muse", "sources": ["muse_main.c", "muse_view.c", "muse_ime.c", "stroke.c", "road.c", "demo.c", "muse_link.c", "muse_proc.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c"],
+     "tests": [("road_test.c", ["road.c"])]},
     # ターミナル。Windows では ConPTY で cmd.exe を動かす（src/pty.c）。色は Look に合わせる（skin.c・fonts.c）
     {"name": "term", "sources": ["term_main.c", "term_view.c", "vt.c", "pty.c", "hosts.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c", "skin.c", "fonts.c"],
@@ -203,7 +207,7 @@ def main():
     for app in APP_LIST:
         d = os.path.join(app.get("root", APPS), app["name"])
         src = [objs[os.path.join(d, "src", f)] for f in app["sources"]]
-        if app["name"] == "agent":
+        if app["name"] in ("agent", "muse"):
             src += [objs[os.path.join(APPS, "write", "src", f)]
                     for f in ("romaji.c", "kkc.c", "dict.c", "text.c", "files.c")]
         exe = os.path.join(OUT, f"skjar-{app['name']}.exe")

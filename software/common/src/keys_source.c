@@ -306,12 +306,27 @@ static void editor_key(uint32_t key)
         callback((mods & KEYS_CTRL) ? (key | mods) : key);     /* Ctrl ＋ Space など */
 }
 
+/* LVGL は、LV_KEY_NEXT（Tab、PageDown）と LV_KEY_PREV（PageUp）を、部品の間でフォーカスを移すのに使い、
+ * 部品には渡さない。ほかの番号に替えて素通りさせ、key_event_cb で戻す（番号は Unicode の私用領域） */
+#define PASS_NEXT 0xE000u
+#define PASS_PREV 0xE001u
+
+static lv_key_t pass_focus_keys(lv_indev_t *indev, lv_key_t key)
+{
+    (void)indev;
+    return key == LV_KEY_NEXT ? PASS_NEXT : key == LV_KEY_PREV ? PASS_PREV : key;
+}
+
 /* LVGL は、キーボードのキーを「選ばれている部品」に渡す。見えない部品を 1 つ作って、それに受けさせる */
 static void key_event_cb(lv_event_t *e)
 {
     if (!enabled || !callback)
         return;
     uint32_t key = lv_event_get_key(e);
+    if (key == PASS_NEXT)
+        key = LV_KEY_NEXT;
+    else if (key == PASS_PREV)
+        key = LV_KEY_PREV;
     if (editor) {
         editor_key(key);
         return;
@@ -355,6 +370,7 @@ void keys_source_open(lv_display_t *disp, keys_cb_t cb)
     lv_obj_add_event_cb(sink, key_event_cb, LV_EVENT_KEY, NULL);
     lv_group_add_obj(group, sink);
     lv_indev_set_group(indev, group);
+    lv_indev_set_key_remap_cb(indev, pass_focus_keys);
 }
 
 void keys_source_enable(bool on)
