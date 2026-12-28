@@ -520,6 +520,12 @@ static void link_enter(void *user)
     ui_enter();
 }
 
+static void link_other_key(bool modifier, void *user)
+{
+    (void)user;
+    ui_other_key(modifier);
+}
+
 static void link_timer_cb(lv_timer_t *t)
 {
     (void)t;
@@ -641,7 +647,7 @@ static void watchdog_ping(void)
 /* パネルの表示を止める・戻す（無操作で画面を消すとき。ui.c の「画面を消す」）。DRM に描いているときは
  * DPMS で、フレームバッファに描いているときは FBIOBLANK で頼む。どちらも、DRM のドライバがパネルを止め
  * （バックライトも消える）、戻すときに初期化し直す。
- * LCD の電源は別に RP2040 が切る（UART の LCD）。TODO（実機）：電源を入れ直したパネルが、これで戻るか */
+ * LCD の電源（LCD_EN）は入れたまま（切ると戻らないことがある。ui.c の「画面を消す」） */
 static void screen_power(bool on)
 {
     if (display_drm_power(on))
@@ -774,6 +780,7 @@ int main(int argc, char **argv)
         .user_key = link_user_key,
         .activity = link_activity,
         .enter = link_enter,
+        .other_key = link_other_key,
     };
     if (!link_open(opt.link_path, &cb))
         fprintf(stderr, "running without the RP2040 link\n");

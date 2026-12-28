@@ -9,12 +9,13 @@ static int failures;
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
-static int changed_count, shutdown_count, activity_count, enter_count;
+static int changed_count, shutdown_count, activity_count, enter_count, mod_count, aux_count;
 
 static void on_changed(const link_state_t *s, void *u) { (void)s; (void)u; changed_count++; }
 static void on_shutdown(void *u) { (void)u; shutdown_count++; }
 static void on_activity(void *u) { (void)u; activity_count++; }
 static void on_enter(void *u) { (void)u; enter_count++; }
+static void on_other_key(bool modifier, void *u) { (void)u; if (modifier) mod_count++; else aux_count++; }
 
 int main(void)
 {
@@ -27,7 +28,8 @@ int main(void)
     printf("example: %s", line);
 
     const link_callbacks_t cb = { .changed = on_changed, .shutdown = on_shutdown,
-                                 .activity = on_activity, .enter = on_enter };
+                                 .activity = on_activity, .enter = on_enter,
+                                 .other_key = on_other_key };
     link_open("-", &cb);
     CHECK(!link_state()->connected);
 
@@ -80,6 +82,19 @@ int main(void)
     link_format(line, sizeof line, "ACT,X");
     line[strlen(line) - 1] = '\0';
     CHECK(link_handle_line(line, 630));
+    CHECK(activity_count == 2);
+    CHECK(enter_count == 1);
+    CHECK(mod_count == 0 && aux_count == 0);
+
+    /* ACT,MOD と ACT,AUX は other_key だけ（activity は呼ばない） */
+    link_format(line, sizeof line, "ACT,MOD");
+    line[strlen(line) - 1] = '\0';
+    CHECK(link_handle_line(line, 630));
+    CHECK(mod_count == 1 && aux_count == 0);
+    link_format(line, sizeof line, "ACT,AUX");
+    line[strlen(line) - 1] = '\0';
+    CHECK(link_handle_line(line, 630));
+    CHECK(mod_count == 1 && aux_count == 1);
     CHECK(activity_count == 2);
     CHECK(enter_count == 1);
 

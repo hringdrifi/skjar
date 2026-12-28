@@ -67,14 +67,25 @@ enum Msg {
     Layer,
     /// USER キーを押した（true）・離した（false）
     User(u8, bool),
-    /// 文字や機能のキーが押された
-    Act,
-    /// Enter が押された（`ACT,ENT`。ほかのキーとはまとめない）
-    ActEnter,
+    /// キーが押された（`ACT`。種類だけを知らせる）
+    Act(KeyKind),
     /// PC につながっているか（USB）
     Usb,
     /// 給電の判定（`PWR` と `BLMAX`）
     Power,
+}
+
+/// `ACT` で知らせるキーの種類。何に使うか（画面を起こす、Keys タブに戻る、音を鳴らす）は UI が決める
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyKind {
+    /// 文字や機能のキー（`ACT`）
+    Typing,
+    /// Enter（`ACT,ENT`。まとめずに毎回送る）
+    Enter,
+    /// 修飾キーとレイヤーキー（`ACT,MOD`）
+    Modifier,
+    /// そのほか：メディアキー、マウスキー、電源キーなど（`ACT,AUX`）
+    Aux,
 }
 
 static TX_QUEUE: Channel<CriticalSectionRawMutex, Msg, 16> = Channel::new();
@@ -103,8 +114,8 @@ struct Shared {
     last_rx: Cell<Option<Instant>>,
     /// 押されているタッチキー（ビット i がタッチキー i）
     touch_pressed: Cell<u32>,
-    /// `ACT` を送る待ちに入っている（続けて押されても 1 回にまとめる）
-    act_pending: Cell<bool>,
+    /// `ACT` を送る待ちに入っている種類（ビット i が `KeyKind` の i 番目。続けて押されても 1 回にまとめる）
+    act_pending: Cell<u8>,
 }
 
 static SHARED: Mutex<CriticalSectionRawMutex, Shared> = Mutex::new(Shared {
@@ -122,7 +133,7 @@ static SHARED: Mutex<CriticalSectionRawMutex, Shared> = Mutex::new(Shared {
     layer: Cell::new(0),
     last_rx: Cell::new(None),
     touch_pressed: Cell::new(0),
-    act_pending: Cell::new(false),
+    act_pending: Cell::new(0),
 });
 
 /// キーとトラックパッドを PC（USB）に出すか（reports.rs）
@@ -295,10 +306,13 @@ pub fn power_changed() {
     send(Msg::Power);
 }
 
-fn send(msg: Msg) {
-    if TX_QUEUE.try_send(msg).is_err() {
+/// 送る列に積む（待たない）。いっぱいで捨てたら false
+fn send(msg: Msg) -> bool {
+    let queued = TX_QUEUE.try_send(msg).is_ok();
+    if !queued {
         warn!("cm0_link: tx queue full");
     }
+    queued
 }
 
 /// PC につながっているか：USB に認識されていて、スリープしていない
@@ -654,12 +668,14 @@ async fn write_msg(tx: &mut BufferedUartTx, keymap: &KeyMap<'_>, msg: Msg) {
         Msg::Usb => {
             let _ = write!(body, "USB,{}", pc_connected() as u8);
         }
-        Msg::Act => {
-            SHARED.lock(|s| s.act_pending.set(false));
-            let _ = body.push_str("ACT");
-        }
-        Msg::ActEnter => {
-            let _ = body.push_str("ACT,ENT");
+        Msg::Act(kind) => {
+            clear_act_pending(kind);
+            let _ = body.push_str(match kind {
+                KeyKind::Typing => "ACT",
+                KeyKind::Enter => "ACT,ENT",
+                KeyKind::Modifier => "ACT,MOD",
+                KeyKind::Aux => "ACT,AUX",
+            });
         }
     }
     write_body(tx, &body).await;
@@ -816,9 +832,9 @@ async fn layer_loop() {
     }
 }
 
-// ---- キーの動作（USER キーと、元のタブに戻すきっかけ） ----
+// ---- キーの動作（USER キーと、押されたキーの種類） ----
 
-/// 元のタブに戻すきっかけになるキーか。文字や機能のキーだけで、修飾キー、レイヤーキー、
+/// 文字や機能のキーか（UI が、Keys タブに戻すきっかけと打鍵数に使う）。文字や機能のキーだけで、修飾キー、レイヤーキー、
 /// USER キー、メディアキー、マウスキーは数えない。
 fn counts_as_typing(a: &Action) -> bool {
     match a {
@@ -836,6 +852,47 @@ fn is_enter(a: &Action) -> bool {
     }
 }
 
+/// 押されたキーの種類。割り当てのないキーと、`USER` で知らせる USER キーは None
+fn key_kind(a: &Action) -> Option<KeyKind> {
+    match a {
+        Action::No | Action::User(_) => None,
+        a if is_enter(a) => Some(KeyKind::Enter),
+        a if counts_as_typing(a) => Some(KeyKind::Typing),
+        Action::Key(KeyCode::Hid(h)) if h.is_modifier() => Some(KeyKind::Modifier),
+        Action::Modifier(_)
+        | Action::OneShotModifier(_)
+        | Action::LayerOn(_)
+        | Action::LayerOnWithModifier(..)
+        | Action::LayerOff(_)
+        | Action::LayerToggle(_)
+        | Action::LayerToggleOnly(_)
+        | Action::OneShotLayer(_)
+        | Action::DefaultLayer(_)
+        | Action::PersistentDefaultLayer(_)
+        | Action::TriLayerLower
+        | Action::TriLayerUpper => Some(KeyKind::Modifier),
+        _ => Some(KeyKind::Aux),
+    }
+}
+
+fn clear_act_pending(kind: KeyKind) {
+    SHARED.lock(|s| s.act_pending.set(s.act_pending.get() & !(1 << kind as u8)));
+}
+
+/// `ACT` を送る。Enter のほかは、送る待ちに入っている間に続けて押されたぶんを、種類ごとに 1 回にまとめる
+fn send_act(kind: KeyKind) {
+    if kind == KeyKind::Enter {
+        send(Msg::Act(kind));
+        return;
+    }
+    let bit = 1 << kind as u8;
+    let waiting = SHARED.lock(|s| s.act_pending.replace(s.act_pending.get() | bit) & bit != 0);
+    // 捨てられたら待ちを取り消す（立ったままだと、このあとその種類の ACT を二度と送らない）
+    if !waiting && !send(Msg::Act(kind)) {
+        clear_act_pending(kind);
+    }
+}
+
 async fn action_loop() {
     // ActionEvent の受け取り口は keyboard.toml の [event.action] subs で決まる（初期値は 0）。
     // RMK はキーの動作が決まるたびにこれを出し、受け取り口が埋まっていると待つので、すぐに返す。
@@ -845,6 +902,11 @@ async fn action_loop() {
         let pressed = ev.keyboard_event.pressed;
         // キーの RGB（押したキーのまわりが光る）。物理キーだけで、タッチキー（7 行目から）は渡さない
         if let KeyboardEventPos::Key(pos) = ev.keyboard_event.pos {
+            // update_output が既定のレイヤーを替えるために押したことにするキー。人が押したのではないので
+            // 知らせない（画面を消すとレイヤーが替わるので、知らせると UI がすぐ画面を戻してしまう）
+            if pos.row == MODE_ROW {
+                continue;
+            }
             if pressed && (pos.row as usize) < MATRIX_ROW {
                 rgb::key_pressed(pos.row, pos.col);
                 // PC がスリープしていたら起こす（usb_hid.rs のリモートウェイクアップ）
@@ -854,15 +916,20 @@ async fn action_loop() {
             }
         }
         match ev.action {
-            // USER5 は電源キー（power.rs）。UI には送らない
-            Action::User(power::POWER_USER_KEY) => power::power_key(pressed),
-            Action::User(id) => send(Msg::User(id, pressed)),
-            // Enter は、どのキーかを知らせる（アプリが Enter にだけ反応できるように）。中身を送るのは Enter だけ
-            ref a if pressed && is_enter(a) => send(Msg::ActEnter),
-            ref a if pressed && counts_as_typing(a) => {
-                let first = SHARED.lock(|s| !s.act_pending.replace(true));
-                if first {
-                    send(Msg::Act);
+            // USER5 は電源キー（power.rs）。UI には、キーが押されたことだけを知らせる（画面を起こせるように）
+            Action::User(power::POWER_USER_KEY) => {
+                power::power_key(pressed);
+                if pressed {
+                    send_act(KeyKind::Aux);
+                }
+            }
+            Action::User(id) => {
+                send(Msg::User(id, pressed));
+            }
+            // 送るのは種類だけ。どのキーかがわかるのは Enter だけ（アプリが Enter にだけ反応できるように）
+            ref a if pressed => {
+                if let Some(kind) = key_kind(a) {
+                    send_act(kind);
                 }
             }
             _ => {}
