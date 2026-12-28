@@ -163,6 +163,10 @@
   - 鳴き声（[software/apps/neko/src/cat_recordings.inc](../software/apps/neko/src/cat_recordings.inc)）が `aplay` で鳴るか。シャーだけ 96 kHz（ニャーは 16 kHz）なので、出力先が受け付けるか。音量
   - ログインしたユーザーで `/dev/serial0` を開けるか（`dialout`）
 - [ ] Muse のアプリ（`skjar-muse`。[software/apps/muse/README.md](../software/apps/muse/README.md)。2026-12-29 に、CM0 のコンソールから本物の Muse と話せた）：
+  - 声（2026-12-29 に、実機から本物の Muse と話せた）：文字になった依頼が点の上に出るか。録音の初めと終わりが切れないか。文字での会話が途切れないか
+  - 開く前の会話が、正しい順で左に並ぶか（履歴の並びは SDK の資料に書かれていない）。遡ると続きが足されるか、待ち時間
+  - Widget strip の Muse：話して返事が出るか、選択肢のボタンが本物の Muse で出るか、「開く」から戻ると Keys タブか、つないだままのメモリの使用量
+  - 左右のドラッグが CM0 でなめらかか、離したときの吸い付き方
   - Apps タブから起動して話せるか、終わると UI に戻るか
   - 作業中の線の揺れが CM0 でなめらかか
   - 日本語入力：Anthy で変換できるか、切り替えの待ち時間、候補の列の見やすさと押しやすさ

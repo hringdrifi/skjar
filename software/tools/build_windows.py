@@ -58,9 +58,10 @@ APP_LIST = [
      "shared": ["keys_source.c", "platform.c", "settings.c"],
      "tests": [("agent_link_test.c", ["agent_link.c", "json.c"])]},
     # 個人エージェントの Muse と話す（橋渡しは bridge/muse_bridge.py。なければデモ）
-    {"name": "muse", "sources": ["muse_main.c", "muse_view.c", "muse_ime.c", "stroke.c", "road.c", "demo.c", "muse_link.c", "muse_proc.c"],
-     "shared": ["keys_source.c", "platform.c", "settings.c"],
-     "tests": [("road_test.c", ["road.c"])]},
+    {"name": "muse", "sources": ["muse_main.c", "muse_view.c", "muse_ime.c", "stroke.c", "road.c", "demo.c", "muse_link.c", "muse_proc.c",
+                                 "voice.c", "pcm.c"],
+     "shared": ["keys_source.c", "platform.c", "settings.c", "mic.c"],
+     "tests": [("road_test.c", ["road.c"]), ("pcm_test.c", ["pcm.c"])]},
     # ターミナル。Windows では ConPTY で cmd.exe を動かす（src/pty.c）。色は Look に合わせる（skin.c・fonts.c）
     {"name": "term", "sources": ["term_main.c", "term_view.c", "vt.c", "pty.c", "hosts.c"],
      "shared": ["keys_source.c", "platform.c", "settings.c", "skin.c", "fonts.c"],

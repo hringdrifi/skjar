@@ -7,12 +7,18 @@
 
 #include "muse_proc.h"
 #include "muse_view.h"
+#include "pcm.h"
+#include "voice.h"
 
 #define RESTART_MS  5000
+#define SPOKEN      "（声で話しました）"     /* 文字が届くまでの、仮の依頼 */
 #define ROW_MAX    (512 * 1024)    /* 1 行の上限。答えは 64 KB まで（SDK）なので、足りる */
 
 static const char *bridge;
 static bool running, online, working;
+static bool want_past;              /* 開く前の会話を受ける。橋渡しを起動し直したときは、もう出してあるので受けない */
+static enum { PAST_NONE, PAST_MORE, PAST_READING } past;
+static uint32_t past_failed_ms;
 static uint32_t stopped_ms;
 static char *line;
 static size_t line_len, line_cap;
@@ -22,21 +28,24 @@ static void start(void)
 {
     line_len = 0;
     line_skip = false;
+    want_past = road_count() == 0;
+    past = PAST_NONE;
+    muse_view_older(OLDER_IDLE);
     running = muse_proc_start(bridge);
     stopped_ms = lv_tick_get();
 }
 
-void link_open(const char *command)
+void muse_link_open(const char *command)
 {
     bridge = command;
     muse_view_online(false, "Muse につないでいます");
     start();
 }
 
-void link_close(void)
+void muse_link_close(void)
 {
     muse_proc_stop();
-    running = online = false;
+    running = online = working = false;
     free(line);
     line = NULL;
     line_len = line_cap = 0;
@@ -89,6 +98,26 @@ static void handle(char *s)
             working = true;
             muse_view_incoming(*text ? text : "Muse から");
         }
+    } else if (strcmp(s, "past-more") == 0 || strcmp(s, "past-end") == 0 || strcmp(s, "past-fail") == 0) {
+        past = want_past && strcmp(s, "past-end") != 0 ? PAST_MORE : PAST_NONE;
+        past_failed_ms = strcmp(s, "past-fail") == 0 ? LV_MAX(lv_tick_get(), 1) : 0;
+        muse_view_older(past_failed_ms ? OLDER_FAILED : past == PAST_MORE ? OLDER_IDLE : OLDER_END);
+    } else if (strcmp(s, "past") == 0 || strcmp(s, "past-voice") == 0) {
+        bool spoken = s[4] != '\0';
+        if (want_past)
+            muse_view_past(*text ? text : spoken ? SPOKEN : "Muse から", b ? b : "", spoken);
+    } else if (strcmp(s, "incoming-voice") == 0) {
+        if (!working) {
+            working = true;
+            muse_view_incoming(SPOKEN);
+            muse_view_spoken();
+        }
+    } else if (strcmp(s, "request") == 0) {
+        muse_view_request(text);    /* 返事が終わったあとに届くこともある */
+    } else if (strcmp(s, "options") == 0) {
+        muse_view_options(text);    /* これも、返事が終わったあとに届くことがある */
+    } else if (strcmp(s, "voice-error") == 0) {
+        voice_failed(text);
     } else if (!working) {
         return;                     /* 待つのをやめたあとに、行き違いで届いた分 */
     } else if (strcmp(s, "status") == 0) {
@@ -133,7 +162,7 @@ static void take(const char *data, size_t size)
     }
 }
 
-void link_poll(void)
+void muse_link_poll(void)
 {
     if (!bridge)
         return;
@@ -159,7 +188,7 @@ void link_poll(void)
     }
 }
 
-bool link_send(const char *text)
+bool muse_link_send(const char *text)
 {
     if (!online || working)
         return false;
@@ -187,7 +216,54 @@ bool link_send(const char *text)
     return ok;
 }
 
-void link_interrupt(void)
+void muse_link_older(void)
+{
+    if (past != PAST_MORE || !online || (past_failed_ms && lv_tick_elaps(past_failed_ms) < 15000))
+        return;
+    if (muse_proc_write("past\n", 5)) {
+        past = PAST_READING;
+        muse_view_older(OLDER_READING);
+    }
+}
+
+bool muse_link_voice_start(void)
+{
+    return online && !working && muse_proc_write("voice-start\n", 12);
+}
+
+void muse_link_voice_cancel(void)
+{
+    if (running)
+        muse_proc_write("voice-cancel\n", 13);
+}
+
+bool muse_link_voice_send(const int16_t *samples, int count)
+{
+    enum { PART = 6000 };               /* サンプル。1 行は 16 KB */
+    static char out[PART * 2 / 3 * 4 + 16];
+    if (!online) {
+        muse_link_voice_cancel();
+        return false;
+    }
+    if (working)
+        muse_link_interrupt();               /* 話している間に、Muse からの声かけが始まっていた。話したほうを先に */
+    for (int i = 0; i < count; i += PART) {
+        memcpy(out, "voice\t", 6);
+        size_t n = 6 + pcm_base64(samples + i, (size_t)LV_MIN(PART, count - i) * 2, out + 6);
+        out[n++] = '\n';
+        if (!muse_proc_write(out, n))
+            return false;
+    }
+    if (!muse_proc_write("voice-end\n", 10))
+        return false;
+    working = true;
+    muse_view_turn_start(SPOKEN);
+    muse_view_spoken();
+    muse_view_status("声を送っています");
+    return true;
+}
+
+void muse_link_interrupt(void)
 {
     if (!working)
         return;

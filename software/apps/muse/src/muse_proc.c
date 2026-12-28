@@ -145,6 +145,9 @@ bool muse_proc_start(const char *command)
         close(out_pipe[1]);
         /* 端末のシグナル（Ctrl+C）を親と別に受けるよう、別のグループにする */
         setpgid(0, 0);
+        /* 画面や UART など、親が開いているものを渡さない */
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
         execl("/bin/sh", "sh", "-c", command, (char *)NULL);
         _exit(127);
     }
