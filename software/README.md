@@ -25,6 +25,7 @@ CM0（Linux）側のソフトウェア。ライセンスは [MIT](../LICENSES/MI
 | [apps/cave/](apps/cave/) | `skjar-cave`：1 ボタンの洞窟のゲーム（押している間は上がり、離すと落ちる） |
 | [apps/doom/](apps/doom/) | `skjar-doom`：Doom（Crispy Doom にパッチを当ててパネルで動かす。GPL-2.0-or-later） |
 | [apps/morse/](apps/morse/) | `skjar-morse`：モールス信号の音響送受信、電鍵、送受信練習、USB 入力 |
+| [apps/muse/](apps/muse/) | `skjar-muse`：Meta の個人エージェント Muse と話す（Muse Gadget SDK を通す） |
 | [apps/neko/](apps/neko/) | `skjar-neko`：部屋でくつろぐドット絵の子猫。キーを押すと鳴く（キーボードモードで動く。PC で打ちながら鳴く） |
 | [apps/noise/](apps/noise/) | `skjar-noise`：騒音計（内蔵のマイクで、まわりの音を dB(A) で測る。最大・最小・Leq と 2 分のグラフ） |
 | [apps/recorder/](apps/recorder/) | `skjar-recorder`：録音（マイクで録って `.wav` に保存し、一覧から鳴らす・消す） |
