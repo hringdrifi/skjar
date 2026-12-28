@@ -781,6 +781,21 @@ static void widget_chime(void)
         keysound_chime();
 }
 
+/* Widget strip の Muse の「開く」。Apps タブの一覧にあるものを動かす */
+static const app_entry_t *muse_app(void)
+{
+    for (int i = 0; i < actions.app_count; i++)
+        if (actions.apps[i].installed && strncmp(actions.apps[i].exec, "skjar-muse", 10) == 0)
+            return &actions.apps[i];
+    return NULL;
+}
+
+static void open_muse(void)
+{
+    if (actions.launch_app && muse_app())
+        actions.launch_app(muse_app());
+}
+
 static void create_keys_panel(lv_obj_t *parent)
 {
     keys_panel = plain_box(parent);
@@ -798,7 +813,8 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_set_size(strip, SCREEN_W, BODY_H - KEY_ROWS * KEY_PITCH);
     lv_obj_align(strip, LV_ALIGN_TOP_MID, 0, 0);
     const widgets_hooks_t hooks = { .style_button = widget_button_style, .notify = toast, .chime = widget_chime,
-                                    .font_path = actions.font_path };
+                                    .font_path = actions.font_path, .muse_bridge = actions.muse_bridge,
+                                    .open_muse = muse_app() ? open_muse : NULL };
     widgets_create(strip, &hooks);
 
     keys_matrix = lv_buttonmatrix_create(keys_panel);
@@ -1585,21 +1601,22 @@ static void create_system_panel(lv_obj_t *parent, lv_obj_t **panel)
     /* ---- 画面：残りの幅を取る ---- */
     lv_obj_t *screen = system_column(*panel, 0);
 
-    /* 見た目は 6 つあるので 3 つずつ 2 段に並べる。1 段の Widget strip より背を高くする */
+    /* 見た目は 6 つあるので 3 つずつ 2 段に並べる。下の Widget strip も 2 段なので、同じ高さにする */
     static const char *look_map[] = { "Plain", "Glass", "Steam", "\n", "Sport", "Cyber", "Term", "" };
     look_selector = selector(screen, icon_palette(22), "Look", look_map, LV_PCT(100));
     lv_buttonmatrix_set_button_ctrl(look_selector, (uint32_t)settings()->look, LV_BUTTONMATRIX_CTRL_CHECKED);
     lv_obj_add_event_cb(look_selector, look_selector_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    share_height(lv_obj_get_parent(look_selector), 4);
+    share_height(lv_obj_get_parent(look_selector), 1);
 
-    /* Widget strip に出すもの（いくつでも選べる。None はいつも出す）。1 段に 4 つ */
+    /* Widget strip に出すもの（いくつでも選べる。None はいつも出す）。1 段に 3 つ */
     /* 並びは widget_id_t の順（Widget strip でも、None の右にこの順で並ぶ） */
-    static const char *widget_map[] = { "Typing", "Pomodoro", "Weather", "News", "" };
+    static const char *widget_map[] = { "Typing", "Pomodoro", "Weather", "\n", "News", "Muse", " ", "" };    /* 最後の空きは、幅をそろえるため */
     lv_obj_t *widget_selector = selector(screen, NULL, LV_SYMBOL_LIST "  Widget strip", widget_map, LV_PCT(100));
-    share_height(lv_obj_get_parent(widget_selector), 3);
+    share_height(lv_obj_get_parent(widget_selector), 1);
     lv_buttonmatrix_set_one_checked(widget_selector, false);
     /* 押したとき（入・切が変わる前）ではなく、離したとき（変わったあと）に知らせてもらう */
     lv_buttonmatrix_set_button_ctrl_all(widget_selector, LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+    lv_buttonmatrix_set_button_ctrl(widget_selector, SETTINGS_WIDGETS - 1, LV_BUTTONMATRIX_CTRL_HIDDEN);
     for (int i = 1; i < SETTINGS_WIDGETS; i++)
         if (settings()->widgets[i])
             lv_buttonmatrix_set_button_ctrl(widget_selector, (uint32_t)(i - 1), LV_BUTTONMATRIX_CTRL_CHECKED);
@@ -1846,8 +1863,14 @@ void ui_keys_done(void)
     key_heard = KEY_NONE;
 }
 
+const char *ui_tab(void)
+{
+    return active_tab == TAB_KEYS ? "keys" : active_tab == TAB_SYSTEM ? "system" : "apps";
+}
+
 void ui_shutdown(void)
 {
+    widgets_shutdown();
     keysound_cleanup();
 }
 

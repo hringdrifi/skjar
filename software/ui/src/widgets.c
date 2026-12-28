@@ -9,6 +9,7 @@
 #include "icons.h"
 #include "link.h"
 #include "movie.h"
+#include "muse_strip.h"
 #include "platform.h"
 #include "settings.h"
 #include "fonts.h"
@@ -31,7 +32,7 @@ static int order_count;
 static int current;                     /* order の何番目を出しているか */
 static int32_t offset;                  /* スワイプの途中のずれ（px。左へ動かすと負） */
 
-static const char *const names[WIDGET_COUNT] = { "None", "Typing", "Pomodoro", "Weather", "News" };
+static const char *const names[WIDGET_COUNT] = { "None", "Typing", "Pomodoro", "Weather", "News", "Muse" };
 
 const char *widgets_name(widget_id_t id)
 {
@@ -57,11 +58,12 @@ static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color
 }
 
 /* 帯の中のボタン。押した・離したは widgets_input で決めるので、LVGL のクリックは切る */
-#define MAX_BUTTONS 8
+#define MAX_BUTTONS 16
 typedef struct {
     lv_obj_t *obj;
     lv_obj_t *text;
     void (*cb)(void);
+    void (*hold)(bool down, bool inside);   /* 押している間だけ働くボタン（muse_strip.h）。cb の代わり */
 } wbutton_t;
 static wbutton_t buttons[MAX_BUTTONS];
 static int button_count;
@@ -78,15 +80,27 @@ static wbutton_t *button(lv_obj_t *parent, const char *text, int width, void (*c
     lv_obj_set_style_text_font(l, &ui_font_28, 0);
     lv_obj_center(l);
     wbutton_t *w = &buttons[button_count < MAX_BUTTONS ? button_count++ : MAX_BUTTONS - 1];
-    *w = (wbutton_t){ b, l, cb };
+    *w = (wbutton_t){ .obj = b, .text = l, .cb = cb };
     return w;
+}
+
+static lv_obj_t *muse_button(lv_obj_t *parent, const char *text, int width, void (*cb)(void))
+{
+    return button(parent, text, width, cb)->obj;
+}
+
+static lv_obj_t *muse_hold_button(lv_obj_t *parent, const char *text, int width, void (*hold)(bool down, bool inside))
+{
+    wbutton_t *b = button(parent, text, width, NULL);
+    b->hold = hold;
+    return b->obj;
 }
 
 /* ボタンの形をしていない、叩ける場所（天気の「いま」など）。押している間だけうっすら明るくする */
 static void tappable(lv_obj_t *obj, void (*cb)(void))
 {
     wbutton_t *w = &buttons[button_count < MAX_BUTTONS ? button_count++ : MAX_BUTTONS - 1];
-    *w = (wbutton_t){ obj, NULL, cb };
+    *w = (wbutton_t){ .obj = obj, .cb = cb };
 }
 
 static void zone(lv_obj_t *obj, void (*cb)(void))
@@ -402,6 +416,7 @@ static struct {
 /* ---- 日本語のフォント ---- */
 
 #define NEWS_FONT_PX    40
+#define MUSE_FONT_PX    30
 #define FONT_MAX_BYTES  (40u * 1024u * 1024u)
 
 static const char *const font_candidates[] = {
@@ -417,6 +432,8 @@ static const char *const font_candidates[] = {
     NULL
 };
 
+static lv_font_t *muse_font;    /* 同じファイルから作る、小さいほう */
+
 /* ファイルを丸ごと読んで、Tiny TTF のフォントにする。読んだ中身はフォントが使い続けるので解放しない */
 static lv_font_t *font_from_file(const char *path)
 {
@@ -431,6 +448,8 @@ static lv_font_t *font_from_file(const char *path)
         void *data = malloc((size_t)size);
         if (data && fread(data, 1, (size_t)size, f) == (size_t)size)
             font = lv_tiny_ttf_create_data(data, (size_t)size, NEWS_FONT_PX);
+        if (font)
+            muse_font = lv_tiny_ttf_create_data(data, (size_t)size, MUSE_FONT_PX);
         if (!font)
             free(data);
     }
@@ -1334,6 +1353,12 @@ void widgets_refresh(void)
     offset = 0;
     layout();
     update_dots();
+    muse_strip_enable(settings()->widgets[WIDGET_MUSE]);
+}
+
+void widgets_shutdown(void)
+{
+    muse_strip_enable(false);
 }
 
 void widgets_create(lv_obj_t *parent, const widgets_hooks_t *h)
@@ -1351,6 +1376,10 @@ void widgets_create(lv_obj_t *parent, const widgets_hooks_t *h)
     create_news(pages[WIDGET_NEWS]);
     create_typing(pages[WIDGET_TYPING]);
     create_weather(pages[WIDGET_WEATHER]);
+    widgets_japanese_font();
+    const muse_strip_hooks_t muse = { .button = muse_button, .hold_button = muse_hold_button, .font = muse_font,
+                                      .bridge = hooks.muse_bridge, .open_app = hooks.open_muse };
+    muse_strip_create(pages[WIDGET_MUSE], &muse);
 
     dots = box(strip);
     lv_obj_set_size(dots, LV_SIZE_CONTENT, 6);
@@ -1369,6 +1398,7 @@ static struct {
     bool swiping;
     lv_point_t start, last;
     wbutton_t *pressed;
+    bool away;                  /* 押している間だけ働くボタンから、指が外れている */
     int32_t base;               /* 触れたときの offset（滑っている途中で触れたとき） */
 } touch;
 
@@ -1377,6 +1407,14 @@ static bool inside(lv_obj_t *obj, const lv_point_t *p)
     lv_area_t a;
     lv_obj_get_coords(obj, &a);
     return p->x >= a.x1 && p->x <= a.x2 && p->y >= a.y1 && p->y <= a.y2;
+}
+
+/* 押している間だけ働くボタン：少しずれただけでは、外れたことにしない */
+static bool near_button(lv_obj_t *obj, const lv_point_t *p)
+{
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    return p->x >= a.x1 - 60 && p->x <= a.x2 + 60 && p->y >= a.y1 - 60 && p->y <= a.y2 + 60;
 }
 
 /* 出しているウィジェットの中にあって、隠れていないか */
@@ -1412,7 +1450,10 @@ static void set_pressed(wbutton_t *b)
 
 void widgets_release(void)
 {
+    wbutton_t *held = touch.pressed;
     set_pressed(NULL);
+    if (held && held->hold)
+        held->hold(false, false);
     if (touch.swiping)
         slide_by(0);
     touch.down = touch.swiping = false;
@@ -1437,6 +1478,20 @@ void widgets_input(const touch_contacts_t *c)
             lv_anim_delete(strip, slide_exec);
             touch.base = offset;
             set_pressed(button_at(p));
+            touch.away = false;
+            if (touch.pressed && touch.pressed->hold)
+                touch.pressed->hold(true, true);
+        }
+        if (touch.pressed && touch.pressed->hold) {
+            /* 離すまでスワイプにしない。ほかの指がタッチキーにあっても、ボタンの上の指を見る */
+            bool away = true;
+            for (int k = 0; k < c->count; k++)
+                away = away && !near_button(touch.pressed->obj, &c->points[k]);
+            if (away != touch.away) {
+                touch.away = away;
+                touch.pressed->hold(true, !away);
+            }
+            return;
         }
         touch.last = *p;
         int32_t dx = p->x - touch.start.x;
@@ -1467,7 +1522,9 @@ void widgets_input(const touch_contacts_t *c)
     }
     wbutton_t *b = touch.pressed;
     set_pressed(NULL);
-    if (b && b->cb)
+    if (b && b->hold)
+        b->hold(false, !touch.away);
+    else if (b && b->cb)
         b->cb();
 }
 

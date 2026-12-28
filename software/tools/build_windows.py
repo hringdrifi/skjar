@@ -40,11 +40,13 @@ CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
 LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
 
 UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
-              "sysinfo.c", "backlight.c", "applist.c"]
+              "sysinfo.c", "backlight.c", "applist.c", "muse_strip.c"]
+# Widget strip の Muse は、skjar-muse のつなぐ側をそのまま使う
+UI_MUSE = ["muse_link.c", "muse_proc.c", "voice.c", "pcm.c", "road.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
 COMMON_SOURCES = ["platform.c", "settings.c", "keys_source.c", "link.c", "serial_port.c", "mic.c", "audio_out.c",
                   "skin.c", "fonts.c", "background.c"]
-UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c", "skin.c", "fonts.c", "background.c"]
+UI_COMMON = ["platform.c", "settings.c", "link.c", "serial_port.c", "skin.c", "fonts.c", "background.c", "mic.c"]
 
 # コンソールから起動するアプリ（software/apps/<名前>/ で、実行ファイルは skjar-<名前>.exe）。
 #   sources：アプリの src/ のファイル、shared：software/common/src/ から使うファイル、
@@ -185,7 +187,8 @@ def main():
     objs = dict(zip(mine, (o for o, _, _ in res_ui)))
     ui_objs = {os.path.basename(s): objs[s] for s in ui + test}
     common_objs = {os.path.basename(s): objs[s] for s in common}
-    link(lv_objs + [ui_objs[f] for f in UI_SOURCES] + [common_objs[f] for f in UI_COMMON],
+    link(lv_objs + [ui_objs[f] for f in UI_SOURCES] + [common_objs[f] for f in UI_COMMON]
+         + [objs[os.path.join(APPS, "muse", "src", f)] for f in UI_MUSE],
          os.path.join(OUT, "skjar-ui.exe"))
     link([ui_objs["link_test.c"], common_objs["link.c"], common_objs["serial_port.c"], common_objs["platform.c"]],
          os.path.join(OUT, "link-test.exe"))

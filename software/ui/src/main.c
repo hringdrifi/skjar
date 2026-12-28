@@ -68,6 +68,7 @@
 #include "recorder.h"
 #include "settings.h"
 #include "ui.h"
+#include "../../apps/muse/src/voice.h"
 
 typedef struct {
     const char *link_path;
@@ -87,6 +88,7 @@ typedef struct {
     int no_poweroff;
     const char *apps_dir;       /* Apps タブの登録ファイルのフォルダ。NULL なら実行ファイルの近くを探す */
     const char *app_user;       /* Apps タブから起動するアプリのユーザー（名前か uid）。NULL なら UI と同じ */
+    const char *muse_bridge;    /* Widget strip の Muse につなぐコマンド。NULL なら、実機では決まった場所を探す */
     int start_in_apps;          /* --tab apps：Apps タブを開いて始める（アプリから戻ったとき） */
     int start_in_system;        /* --tab system：System タブを開いて始める（Wi-Fi から戻ったとき） */
 } options_t;
@@ -115,7 +117,7 @@ static void usage(const char *argv0)
             "          [--touch <path>]\n"
             "          [--vt <path>] [--zoom <percent>] [--config <path>] [--background <png>] [--movie <mp4>]\n"
             "          [--font <ttf>] [--start boot|manual] [--no-poweroff]\n"
-            "          [--apps <dir>] [--app-user <name|uid>]\n"
+            "          [--apps <dir>] [--app-user <name|uid>] [--muse-bridge <command>] [--muse-tone <hz>]\n"
             "          [--record <mp4> --demo <script>]\n", argv0);
 }
 
@@ -152,6 +154,8 @@ static int parse_args(int argc, char **argv)
         else if (strcmp(a, "--no-poweroff") == 0) { opt.no_poweroff = 1; }
         else if (strcmp(a, "--apps") == 0 && v) { opt.apps_dir = v; i++; }
         else if (strcmp(a, "--app-user") == 0 && v) { opt.app_user = v; i++; }
+        else if (strcmp(a, "--muse-bridge") == 0 && v) { opt.muse_bridge = v; i++; }
+        else if (strcmp(a, "--muse-tone") == 0 && v) { voice_use_tone(atof(v)); i++; }    /* 確認用：マイクの代わりの音 */
         else if (strcmp(a, "--tab") == 0 && v) {
             opt.start_in_apps = strcmp(v, "apps") == 0;
             opt.start_in_system = strcmp(v, "system") == 0;
@@ -199,6 +203,7 @@ static app_entry_t launch;       /* 叩かれたアプリ */
 /* System タブの Wi-Fi ボタンで動かすアプリ。Apps タブには出さないので登録ファイルはなく、ここで作る。
  * NetworkManager の設定を変えるので root のまま動かす */
 static app_entry_t wifi_app = { .name = "Wi-Fi", .exec = "skjar-wifi", .order = 100, .as_root = true };
+static const char *launch_tab = "apps";    /* 叩いたときに開いていたタブ。アプリが終わったら、そこに戻る */
 static bool launching;           /* アプリを動かすために、メインループを抜ける */
 
 /* 登録ファイルを読む。フォルダは --apps か、次のものを順にすべて読んで 1 つの一覧にする（同じ名前なら先のもの）：
@@ -261,6 +266,7 @@ static void launch_app(const app_entry_t *app)
         return;
     fprintf(stderr, "apps: starting %s (%s)\n", app->name, app->path);
     launch = *app;
+    launch_tab = ui_tab();
     launching = true;
     link_send_bye();
     quit = 1;
@@ -271,7 +277,7 @@ static void watchdog_ping(void);
 /* アプリが終わって UI を起動し直すときに開くタブ（起動したボタンのあるタブ） */
 static const char *return_tab(void)
 {
-    return strcmp(launch.exec, wifi_app.exec) == 0 ? "system" : "apps";
+    return launch_tab;
 }
 
 #if defined(_WIN32)
@@ -747,6 +753,32 @@ static int create_display(void)
 
 #endif
 
+/* Widget strip の Muse につなぐプログラム（skjar-muse の橋渡しと同じもの）。アプリと同じユーザーで動かす */
+static const char *muse_bridge(void)
+{
+    if (opt.record || opt.muse_bridge)
+        return opt.record ? NULL : opt.muse_bridge;
+#if defined(_WIN32)
+    return NULL;
+#else
+    static const char python[] = "/opt/musegadget/venv/bin/python", script[] = "/usr/local/lib/skjar/muse_bridge.py";
+    static char command[300];
+    if (access(python, X_OK) != 0 || access(script, R_OK) != 0)
+        return NULL;
+    const app_entry_t as_user = { 0 };
+    bool ok;
+    const struct passwd *pw = find_app_user(&as_user, &ok);
+    if (!ok)
+        return NULL;
+    char user[100] = "";
+    if (pw)
+        snprintf(user, sizeof user, "setpriv --reuid=%u --regid=%u --init-groups --no-new-privs ", (unsigned)pw->pw_uid,
+                 (unsigned)pw->pw_gid);
+    snprintf(command, sizeof command, "exec %s%s -I %s", user, python, script);
+    return command;
+#endif
+}
+
 int main(int argc, char **argv)
 {
     if (parse_args(argc, argv) != 0)
@@ -801,6 +833,7 @@ int main(int argc, char **argv)
         .app_count = app_count,
         .apps_dir = apps_dir,
         .launch_app = launch_app,
+        .muse_bridge = muse_bridge(),
         .start_in_apps = opt.start_in_apps,
         .wifi_app = &wifi_app,
         .start_in_system = opt.start_in_system,

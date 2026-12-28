@@ -172,6 +172,27 @@ const lv_image_dsc_t *icon_palette(int size)
     return render(&palette, size);
 }
 
+/* Muse：ひと筆で書いた m。折れ線をつないで描く */
+static bool in_muse(float x, float y)
+{
+    static const float p[][2] = {
+        { 175, 308 }, { 285, 180 }, { 325, 158 }, { 337, 185 }, { 280, 505 }, { 292, 516 }, { 318, 495 },
+        { 480, 215 }, { 522, 188 }, { 534, 215 }, { 495, 505 }, { 508, 516 }, { 535, 498 }, { 660, 280 },
+        { 708, 255 }, { 716, 282 }, { 694, 490 }, { 712, 518 }, { 755, 500 }, { 855, 375 },
+    };
+    float u = 515 + (x - 0.5f) * 790, v = 338 + (y - 0.5f) * 790;
+    for (size_t i = 0; i + 1 < sizeof p / sizeof p[0]; i++)
+        if (dist_to_segment(u, v, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]) <= 35)
+            return true;
+    return false;
+}
+
+const lv_image_dsc_t *icon_muse(int size)
+{
+    static icon_t muse = { .inside = in_muse };
+    return render(&muse, size);
+}
+
 /* 天気は、大きさ 2 通り（大・小）× 種類ごとに描いて覚えておく */
 static icon_t weather_icons[2][ICON_WEATHER_COUNT];
 static bool (*const weather_shapes[ICON_WEATHER_COUNT])(float, float) = {
