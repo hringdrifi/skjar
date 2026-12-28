@@ -9,7 +9,7 @@
  *   レイヤーにしてもらう（2.6）。
  * - PC がつながっていなければ、キーは CM0 に来る（サイバーデッキモード）。そのときはキーを自分で読む
  *   （common/src/keys_source.c）。Esc で終わる。
- * - 終わるのは、画面の右上の × か、（サイバーデッキモードの）Esc。終わると BYE を送り、キーはコンソールに戻る。
+ * - 終わるのは、画面の左上の × か、（サイバーデッキモードの）Esc。終わると BYE を送り、キーはコンソールに戻る。
  * - 耳がある：マイク（common/src/mic.c）の音を ears.c が聞き分け、呼ぶと振り向き、手を叩くと「!」と見て、
  *   2 回続けて叩くと寄って来る。大きな音には跳び上がって驚き、逃げる。キーの音と、自分の鳴き声は聞かない。
  *
@@ -502,12 +502,12 @@ static void create_screen(void)
     lv_obj_set_style_pad_hor(mode_label, 12, 0);
     lv_obj_set_style_pad_ver(mode_label, 6, 0);
     lv_obj_set_style_radius(mode_label, 6, 0);
-    lv_obj_align(mode_label, LV_ALIGN_TOP_LEFT, 12, 12);
+    lv_obj_align(mode_label, LV_ALIGN_TOP_LEFT, 82, 23);     /* 左上の × の右どなり */
     lv_obj_set_hidden(mode_label, true);
 
     lv_obj_t *quit_btn = lv_button_create(scr);
     lv_obj_set_size(quit_btn, 60, 60);
-    lv_obj_align(quit_btn, LV_ALIGN_TOP_RIGHT, -10, 10);
+    lv_obj_align(quit_btn, LV_ALIGN_TOP_LEFT, 10, 10);
     lv_obj_set_style_radius(quit_btn, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(quit_btn, lv_color_hex(0x2A1E20), 0);
     lv_obj_set_style_bg_opa(quit_btn, LV_OPA_50, 0);
