@@ -326,6 +326,9 @@ static void keys_cb(lv_timer_t *t)
         case 'T': key = KEYS_TAB | KEYS_SHIFT; break;
         case 'J': key = (uint32_t)'j' | KEYS_CTRL; break;
         case 'N': key = (uint32_t)'n' | KEYS_CTRL; break;
+        case 'S': key = (uint32_t)'s' | KEYS_CTRL; break;
+        case 'D': key = (uint32_t)'d' | KEYS_CTRL; break;
+        case 'R': key = (uint32_t)'r' | KEYS_CTRL; break;
         case 'K': key = (uint32_t)'t' | KEYS_CTRL; break;
         case 'e': key = KEYS_ESC; break;
         case 'u': key = KEYS_UP; break;
@@ -371,6 +374,9 @@ int main(int argc, char **argv)
         .talk = voice_start,
         .talk_end = voice_end,
         .older = muse_link_older,
+        .chat = muse_link_chat,
+        .rename = muse_link_rename,
+        .forget = muse_link_forget,
         .quit = request_quit,
     };
     static const muse_actions_t demo_actions = {

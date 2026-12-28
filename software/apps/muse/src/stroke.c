@@ -25,6 +25,11 @@ lv_obj_t *stroke_create(lv_obj_t *parent, int w, lv_color_t line, lv_color_t bac
     return canvas;
 }
 
+void stroke_set_color(lv_color_t line)
+{
+    line_color = line;
+}
+
 void stroke_set_sway(float a, float s)
 {
     amplitude = a;

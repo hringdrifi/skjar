@@ -7,6 +7,8 @@ import asyncio
 import base64
 import io
 import json
+import os
+import tempfile
 import unittest
 import wave
 
@@ -28,8 +30,11 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.fake.history = getattr(self, "history", [])
         await self.fake.start()
         self.out, self.lines = [], asyncio.Queue()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.side_file = os.path.join(folder.name, "state", "side")
         self.bridge = muse_bridge.Bridge(self.fake.connect, lambda *f: self.out.append(f),
-                                         self.fake.connect_voice)
+                                         self.fake.connect_voice, self.side_file)
         self.task = asyncio.ensure_future(self.bridge.run(self.lines))
         await self.until("online")
         await asyncio.wait_for(self.bridge.past, 5)
@@ -171,7 +176,7 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         await self.until("end")
         self.assertIn(("request", "もしもし"), self.out)
 
-        async def send_voice(wav, output_modality=None):
+        async def send_voice(wav, session_id=None, output_modality=None):
             self.fake.push(event("message.user", display_text="[Voice note]", **row))
             asyncio.ensure_future(self.fake.answer("voice-1", ""))
             return {"ok": True, "status": 200, "response": {"result": {"message_id": "voice-1", "session_id": "main"}}}
@@ -234,6 +239,176 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.lines.put_nowait("past\n")
         await self.until("past-end")
         self.assertEqual(len(self.asks()), 2)
+
+    async def change(self, where, then):
+        """main、side（1 番。なければ新しく）、new"""
+        where = {"main": "0", "side": "1" if 1 in self.bridge.sides else "new"}.get(where, where)
+        self.out.clear()
+        self.lines.put_nowait("chat\t" + where + "\n")
+        await self.until(then)
+        self.assertEqual(self.out[0], ("chat", str(self.bridge.number), self.bridge.tabs()))
+        self.assertEqual(self.bridge.number == 0, where == "0")
+        self.assertNotIn("offline", self.kinds())
+        self.assertNotIn("incoming", self.kinds())
+
+    async def ask(self, text):
+        self.out.clear()
+        self.lines.put_nowait("send\t" + text + "\n")
+        await self.until("end")
+        self.assertEqual((self.text(), self.out[-1]), (ANSWER, ("end", "done", "")))
+
+    async def test_side_chat(self):
+        """サイドで頼んだことはサイドだけに届き、戻るとそれぞれの会話が出る"""
+        await self.ask("main 1")
+        await self.change("side", "past-end")
+        side = self.bridge.side
+        self.assertFalse(os.path.exists(self.side_file))        # まだ無い会話は覚えない
+        await self.ask("side 1")
+        await self.ask("side 2")
+        self.assertEqual(self.fake.sent_to, ["main", side, side])
+        with open(self.side_file) as f:
+            self.assertEqual(f.read(), "1 %s side 1\n" % side)
+        self.out.clear()
+        self.fake.push(event("message.assistant", message_id="other", display_text="メインの話"), "main")
+        await asyncio.sleep(0.2)
+        self.assertEqual(self.out, [])                          # メインの話は、サイドに出ない
+        self.fake.history = PAST
+        await self.change("main", "past-end")
+        self.assertEqual(self.asks(), ["あしたの天気は？", "傘はいる？"])
+        await self.ask("main 2")
+        self.assertEqual(self.fake.sent_to[-1], "main")
+        await self.change("side", "past-hidden")                # 空で返ってきたら、覚えている分を出す
+        self.assertEqual(self.asks(), ["side 1", "side 2"])
+        await self.change("main", "past-end")
+        self.fake.side_history[side] = [past("user", "s1", "side 1"), past("assistant", "t1", "答え", "s1")]
+        await self.change("side", "past-end")
+        self.assertEqual((self.bridge.side, self.asks()), (side, ["side 1"]))
+        self.assertIn("session_id=" + side, self.fake.asked[-1][1])
+        await self.change("new", "past-end")
+        self.assertNotEqual(self.bridge.side, side)
+        self.assertEqual(self.asks(), [])
+
+    async def test_side_chat_without_history(self):
+        """履歴の指定が無視されてメインの会話が返ってきたら、出さない。開いてからの分だけを出す"""
+        self.fake.history, self.fake.history_ignores_side = PAST, True
+        await self.change("side", "past-end")
+        await self.ask("side 1")
+        await self.change("main", "past-end")
+        await self.change("side", "past-hidden")
+        self.assertEqual([f for f in self.out if f[0].startswith("past")], [("past", "side 1", ANSWER), ("past-hidden",)])
+        await self.ask("side 2")
+        await self.change("main", "past-end")
+        await self.change("side", "past-hidden")
+        self.assertEqual(self.asks(), ["side 1", "side 2"])
+
+    async def test_side_chat_voice(self):
+        await self.change("side", "past-end")
+        self.out.clear()
+        for line in ("voice-start", "voice\t" + "AAAA" * 100, "voice-end"):
+            self.lines.put_nowait(line)
+        await self.until("end")
+        self.assertEqual((self.fake.sent_to, self.text()), ([self.bridge.side], ANSWER))
+        self.assertEqual(self.bridge.logs[self.bridge.side], [{"request": SPOKEN, "voice": True, "answers": [ANSWER]}])
+
+    async def test_side_chat_deleted(self):
+        await self.change("side", "past-end")
+        await self.ask("x")
+        side = self.bridge.side
+        self.fake.deleted.add(side)
+        for line in (("send\ty",), ("voice-start", "voice\t" + "AAAA" * 100, "voice-end")):
+            self.bridge.side, self.bridge.made = side, True
+            self.out.clear()
+            for one in line:
+                self.lines.put_nowait(one)
+            await self.until("end")
+            self.assertEqual(self.out[-1][1:], ("failed", muse_bridge.GONE))
+            self.assertNotEqual(self.bridge.side, side)
+            await self.ask("新しいほうへ")
+        # 覚えていた会話が、開く前に消されていた
+        self.bridge.sides[1] = side
+        await self.change("main", "past-end")
+        await self.change("side", "chat-gone")
+        await self.ask("z")
+        self.assertNotEqual(self.fake.sent_to[-1], side)
+        self.assertNotIn("offline", self.kinds())
+
+    async def test_side_chat_is_not_changed_while_working(self):
+        async def script(user, text):
+            self.fake.push(event("agent.status", reply_to_message_id=user, activity_code="working"))
+        self.fake.script = script
+        self.lines.put_nowait("send\tx")
+        await self.until("status")
+        self.lines.put_nowait("chat\tnew")
+        await self.until("chat-busy")
+        self.assertIsNone(self.bridge.side)
+
+    def test_side_file(self):
+        def load(text):
+            os.makedirs(os.path.dirname(self.side_file), exist_ok=True)
+            with open(self.side_file, "w", encoding="utf-8") as f:
+                f.write(text)
+            return muse_bridge.Bridge(None, None, None, self.side_file).sides
+        self.assertEqual(load("1 ab-1\n3 c\n"), {1: "ab-1", 3: "c"})
+        self.assertEqual(load("1 a\n2 a\n0 b\n5 c\nx d\n4 ../x\n\n"), {1: "a"})
+        for bad in ("", "x", "1 あ", "1 " + "a" * 65):
+            self.assertEqual(load(bad), {})
+
+    async def test_side_tabs(self):
+        """4 つまで覚え、外すと番号が空く"""
+        self.out.clear()
+        ids = []
+        for n in range(1, 5):
+            await self.change("new", "past-end")
+            self.assertEqual(self.out[0], ("chat", str(n), "\x1e".join(["%d side %d" % (i, i) for i in range(1, n)] + ["%d " % n])))
+            self.lines.put_nowait("chat\tnew")                  # まだ何も送っていなければ、増えない
+            await self.ask("side %d" % n)
+            self.assertEqual(self.bridge.number, n)
+            ids.append(self.bridge.side)
+        self.assertEqual(self.fake.sent_to, ids)
+        self.lines.put_nowait("chat\tnew")
+        await self.until("chat-full")
+        self.out.clear()
+        self.lines.put_nowait("forget\t2")                      # いまの会話ではないので、画面はそのまま
+        await self.until("chats")
+        self.assertEqual(self.out, [("chats", "1 side 1\x1e3 side 3\x1e4 side 4")])
+        self.lines.put_nowait("chat\t2")                        # もう無い
+        self.lines.put_nowait("forget\t4")                      # いまの会話を外すと、メインへ
+        await self.until("chat")
+        self.assertEqual((self.out[1], self.bridge.side), (("chat", "0", "1 side 1\x1e3 side 3"), None))
+        self.assertEqual(muse_bridge.Bridge(None, None, None, self.side_file).sides, {1: ids[0], 3: ids[2]})
+        await self.change("3", "past-hidden")
+        self.assertEqual((self.bridge.side, self.asks()), (ids[2], ["side 3"]))
+        await self.change("new", "past-end")
+        self.assertEqual(self.out[0], ("chat", "2", "1 side 1\x1e2 \x1e3 side 3"))
+        await self.change("main", "past-end")
+        self.assertEqual(self.out[0], ("chat", "0", "1 side 1\x1e3 side 3"))  # 何も送らずに離れたサイドは残さない
+
+    async def test_side_names(self):
+        """最初のひとことが仮の名前になり、変えた名前は開き直しても残る"""
+        def kept():
+            return muse_bridge.Bridge(None, None, None, self.side_file).names
+        await self.change("new", "past-end")
+        await self.ask("旅行の　計画を\\nたてたい" + "あ" * 50)
+        first = ("旅行の 計画を たてたい" + "あ" * 50)[:40]
+        self.assertIn(("chats", "1 " + first), self.out)
+        self.assertEqual(kept(), {1: first})
+        await self.ask("ふたつめ")                                 # もう変わらない
+        self.assertEqual(kept(), {1: first})
+        self.out.clear()
+        for bad in ("rename\t1\t  ", "rename\t2\tない", "rename\t0\tメイン", "rename\tx", "rename"):
+            self.lines.put_nowait(bad)
+        self.lines.put_nowait("rename\t1\t 沖縄 \x1e旅行 ")
+        await self.until("chats")
+        self.assertEqual(self.out, [("chats", "1 沖縄 旅行")])
+        self.assertEqual(kept(), {1: "沖縄 旅行"})
+        await self.change("new", "past-end")                      # 送る前に付けた名前も、送ると残る
+        self.lines.put_nowait("rename\t2\t本")
+        await self.ask("x")
+        self.assertEqual(kept(), {1: "沖縄 旅行", 2: "本"})
+        self.lines.put_nowait("forget\t2")
+        await self.until("chat")
+        await self.change("new", "past-end")                      # 空いた番号に、前の名前は残らない
+        self.assertEqual(self.out[0], ("chat", "2", "1 沖縄 旅行\x1e2 "))
 
     def test_past_turns(self):
         odd = [{}, past("assistant", "x", "声かけ"), past("user", "f", "[file:image/png a.png]"),

@@ -28,6 +28,16 @@
 #define OLDER_NEAR      3       /* 残りの古い点がこれより少なくなったら、続きを読む */
 #define TALK_AWAY       40      /* 指がこれより外へ出たら、離しても送らない */
 #define TEXT_PX         24
+#define SIDES_MAX       4       /* 並べるサイドの数。muse_bridge.py の NUMBERS と合わせる */
+#define TAB_W           116     /* 右上のタブ「メイン」「サイド 1」… と＋ */
+#define TAB_H           44
+#define TAB_GAP         8
+#define ADD_W           56
+#define TABS_W          688     /* サイドのタブに使える幅。数で割った幅より名前が長ければ、切って … にする */
+#define TAB_MAX_W       300
+#define TAB_PAD         18
+#define RENAME_W        180
+#define NAME_BYTES      164     /* muse_bridge.py の NAME_MAX（40 字）× 4 バイト */
 #define TITLE_PX        52
 #define MIC_W           26      /* 声の印と、字までの間 */
 #define LINE_SPACE      6
@@ -48,6 +58,7 @@
 
 #define COLOR_BACK      lv_color_hex(0x1C2B33)
 #define COLOR_LINE      lv_color_hex(0x1877F2)
+#define COLOR_SIDE      lv_color_hex(0x2ABBA7)  /* サイドチャットの線 */
 #define COLOR_ALLOW     lv_color_hex(0x0064E0)
 #define COLOR_TEXT      lv_color_hex(0xF1F4F7)
 #define COLOR_DIM       lv_color_hex(0xA7B4BD)
@@ -77,6 +88,13 @@ static float sway;                              /* 揺れの強さ。0 と 1 の
 static float sway_px = 16, sway_speed = 1.2f;
 static char status[200];
 static bool talk_by_key;
+static int chat;                                /* いまの会話。メインは 0、サイドは 1 から */
+static bool has_side[SIDES_MAX + 1];
+static char names[SIDES_MAX + 1][NAME_BYTES];
+static enum { MENU_NONE, MENU_PICK, MENU_NAME, MENU_FORGET } menu;     /* タブの代わりに出しているもの */
+static int menu_of;                             /* そのサイドの番号 */
+static char *draft;                             /* 名前を打つ間、よけておく打ちかけの文 */
+static lv_obj_t *tabs[SIDES_MAX + 1], *btn_add, *lbl_menu, *btn_rename, *btn_yes, *btn_keep;
 static bool talking, hearing, leaving;          /* 録音中、音が届き始めた、指がボタンの外にある */
 static float talk_level;
 static older_t older;
@@ -295,6 +313,11 @@ static lv_obj_t *make_request(lv_obj_t *parent, int x, int y, int w)
     return label;
 }
 
+static lv_color_t road_color(void)
+{
+    return chat ? COLOR_SIDE : COLOR_LINE;
+}
+
 /* ---- 道 ---- */
 
 static float place_x(int i, int here)
@@ -350,7 +373,7 @@ static void draw_road(bool sway_only)
         for (int i = 0; i < count && n < DOTS_MAX; i++)
             if (pos[i] > -20 && pos[i] < SCREEN_W + 20)
                 dots[n++] = (stroke_dot_t){ pos[i], i == selected ? 14.0f : 11.0f,
-                                            i == selected ? COLOR_TEXT : COLOR_LINE };
+                                            i == selected ? COLOR_TEXT : road_color() };
     }
     s.dot_count = n;
     stroke_draw(&s, sway_only);
@@ -398,8 +421,14 @@ static void show_status(void)
     else if (talking)
         snprintf(line, sizeof line, "聞いています  %d:%02d   %s", talk_seconds / 60, talk_seconds % 60,
                  talk_by_key ? "Enter 送る   ` やめる" : "離すと送る   ずらすとやめる");
+    else if (menu == MENU_FORGET)
+        snprintf(line, sizeof line, "会話は Muse に残ります   Enter 外す   ` やめる");
+    else if (menu == MENU_PICK)
+        snprintf(line, sizeof line, "R 名前を変える   D 外す   ` やめる");
     else if (muse_ime_hint())
         snprintf(line, sizeof line, "%s", muse_ime_hint());
+    else if (menu == MENU_NAME)
+        snprintf(line, sizeof line, "サイドの名前を打つ   Enter 決める   ` やめる");
     else if (asking)
         snprintf(line, sizeof line, "答えを待っています");
     else if (working)
@@ -408,12 +437,16 @@ static void show_status(void)
         snprintf(line, sizeof line, "%s", offline_reason);
     else if (full)
         snprintf(line, sizeof line, "Space 続き   ` 戻る");
+    else if (road_count() == 0 && older == OLDER_HIDDEN)
+        snprintf(line, sizeof line, "これまでのサイドは、スマホの Muse アプリで   Enter 送る");
     else if (road_count() == 0)
         snprintf(line, sizeof line, act.next ? "Ctrl+N でデモを始める   Esc 終わる" : "Enter 送る   Esc 終わる");
     else if (selected == 0 && older == OLDER_READING)
         snprintf(line, sizeof line, "もっと前の会話を読んでいます");
     else if (selected == 0 && older == OLDER_FAILED)
         snprintf(line, sizeof line, "もっと前の会話は、いま読めません");
+    else if (selected == 0 && older == OLDER_HIDDEN)
+        snprintf(line, sizeof line, "これより前のサイドは、スマホの Muse アプリで");
     else if (selected == 0 && older == OLDER_END && road_count() > 1)
         snprintf(line, sizeof line, "ここより前は、スマホの Muse アプリで   Tab 次");
     else if (selected < road_count() - 1)
@@ -421,7 +454,7 @@ static void show_status(void)
     else
         snprintf(line, sizeof line, "Shift+Tab 前   Space 続き   Enter 広げる%s", act.next ? "   Ctrl+N デモ" : "");
     lv_label_set_text(lbl_status, line);
-    lv_obj_set_hidden(btn_stop, !working || talking);
+    lv_obj_set_hidden(btn_stop, !working || talking || menu != MENU_NONE);
     lv_obj_set_hidden(btn_talk, !act.talk);
     lv_obj_set_style_bg_color(btn_talk, !talking ? COLOR_BUTTON : leaving ? COLOR_FAILED : COLOR_ALLOW, 0);
     lv_obj_set_style_opa(btn_talk, talking || (online && !working) ? LV_OPA_COVER : LV_OPA_40, 0);
@@ -441,6 +474,57 @@ static void show_answer(void)
     text_ms = lv_tick_get();
 }
 
+static void set_side_tab(int i, int max_w)
+{
+    lv_obj_t *label = lv_obj_get_child(tabs[i], 0);
+    const char *name = names[i][0] ? names[i] : "新規";
+    lv_point_t size;
+    lv_text_get_size(&size, name, font_text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    int w = LV_CLAMP(TAB_W, size.x + 2 * TAB_PAD + 2, max_w);
+    lv_obj_set_width(tabs[i], w);
+    lv_obj_set_size(label, w - 2 * TAB_PAD, lv_font_get_line_height(font_text));
+    lv_label_set_text(label, name);
+}
+
+/* 右の端から、＋、サイド、メインの順に置く。サイドを長押ししたら、代わりにそのサイドの操作を出す */
+static void show_tabs(void)
+{
+    bool on = act.chat && !full, open = on && menu != MENU_NONE;
+    int x = SCREEN_W - MARGIN - ADD_W, count = 0;
+    for (int i = 1; i <= SIDES_MAX; i++)
+        count += has_side[i];
+    lv_obj_set_hidden(btn_add, !on || open);
+    lv_obj_set_hidden(lbl_menu, !open);
+    lv_obj_set_hidden(btn_rename, !open || menu != MENU_PICK);
+    lv_obj_set_hidden(btn_yes, !open);
+    lv_obj_set_hidden(btn_keep, !open);
+    for (int i = SIDES_MAX; i >= 0; i--) {
+        bool here = i == chat;
+        lv_obj_set_hidden(tabs[i], !on || open || (i > 0 && !has_side[i]));
+        if (i > 0 && !has_side[i])
+            continue;
+        if (i > 0)
+            set_side_tab(i, LV_MIN(TABS_W / count, TAB_MAX_W));
+        x -= lv_obj_get_style_width(tabs[i], 0) + TAB_GAP;
+        lv_obj_set_x(tabs[i], x);
+        lv_obj_set_style_bg_color(tabs[i], here ? road_color() : COLOR_BUTTON, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(tabs[i], 0), here && i > 0 ? COLOR_BACK : COLOR_TEXT, 0);
+    }
+    if (open) {
+        bool naming = menu == MENU_NAME;
+        int left = SCREEN_W - MARGIN - 2 * TAB_W - TAB_GAP - (menu == MENU_PICK ? RENAME_W + TAB_GAP : 0);
+        lv_label_set_text(lv_obj_get_child(btn_yes, 0), naming ? "決める" : "外す");
+        lv_obj_set_style_bg_color(btn_yes, naming ? COLOR_SIDE : menu == MENU_FORGET ? COLOR_FAILED : COLOR_BUTTON, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(btn_yes, 0), menu == MENU_PICK ? COLOR_TEXT : COLOR_BACK, 0);
+        lv_obj_set_x(lbl_menu, left - 16 - lv_obj_get_style_width(lbl_menu, 0));
+        lv_label_set_text_fmt(lbl_menu, "%s%s", menu == MENU_FORGET ? "外す？  " : "",
+                              names[menu_of][0] ? names[menu_of] : "新規");
+        x = LV_MIN(x, left - 16 - lv_obj_get_style_width(lbl_menu, 0));
+    }
+    if (act.chat)
+        lv_obj_set_width(lbl_request, x - 20 - HERE_X - TEXT_DX);
+}
+
 static void show_all(void)
 {
     const road_point_t *p = road_at(selected);
@@ -449,6 +533,7 @@ static void show_all(void)
     lv_obj_set_hidden(road_box, full);
     lv_obj_set_hidden(panel, !p || approval_here);
     lv_obj_set_hidden(approval_box, !approval_here);
+    show_tabs();
     if (full) {
         lv_obj_set_pos(panel, FULL_X, 24);
         lv_obj_set_size(panel, SCREEN_W - 2 * FULL_X, FULL_H);
@@ -566,6 +651,118 @@ static void start_talk(void)
         muse_view_notice("まだつながっていないので、話せません");
     else
         act.talk();
+}
+
+static void change_chat(int to)
+{
+    if (talking || to == chat)
+        return;
+    if (working)
+        muse_view_notice("まだ作業中です。終わってから切り替えられます");
+    else if (!act.chat(to))
+        muse_view_notice("まだつながっていないので、切り替えられません");
+}
+
+static int next_chat(void)
+{
+    for (int i = chat + 1; i <= SIDES_MAX; i++)
+        if (has_side[i])
+            return i;
+    /* メインにいて、サイドがまだ 1 つも無ければ、新しく始める */
+    return chat == 0 ? MUSE_CHAT_NEW : 0;
+}
+
+/* 日本語の打ちかけを確定してから、欄の中身を入れ替える */
+static void swap_input(const char *text)
+{
+    for (int i = 0; i < 3 && muse_ime_composing(); i++)
+        muse_ime_key(KEYS_ENTER);
+    lv_textarea_set_text(input, text);
+}
+
+static void open_menu(int number, int what)
+{
+    if (talking)
+        return;
+    menu_of = number;
+    menu = what;
+    if (what == MENU_NAME) {
+        for (int i = 0; i < 3 && muse_ime_composing(); i++)
+            muse_ime_key(KEYS_ENTER);
+        const char *now = lv_textarea_get_text(input);
+        size_t size = strlen(now) + 1;
+        free(draft);
+        draft = malloc(size);
+        if (draft)
+            memcpy(draft, now, size);
+        swap_input(names[number]);
+        lv_textarea_set_placeholder_text(input, "サイドの名前");
+    }
+    show_tabs();
+    show_status();
+}
+
+static void end_menu(bool yes)
+{
+    int was = menu;
+    char name[NAME_BYTES * 2] = "";
+    if (was == MENU_NONE)
+        return;
+    if (was == MENU_NAME) {
+        for (int i = 0; i < 3 && muse_ime_composing(); i++)
+            muse_ime_key(KEYS_ENTER);
+        snprintf(name, sizeof name, "%s", lv_textarea_get_text(input));
+        swap_input(draft ? draft : "");
+        lv_textarea_set_placeholder_text(input, "次の依頼を打つ");
+        free(draft);
+        draft = NULL;
+    }
+    menu = MENU_NONE;
+    show_tabs();
+    show_status();
+    if (!yes)
+        return;
+    if (was == MENU_NAME) {
+        if (name[strspn(name, " ")] && !act.rename(menu_of, name))
+            muse_view_notice("名前を変えられませんでした");
+    } else if (working) {
+        muse_view_notice("まだ作業中です。終わってから外せます");
+    } else if (!act.forget(menu_of)) {
+        muse_view_notice("まだつながっていないので、外せません");
+    }
+}
+
+static void tab_event(lv_event_t *e)
+{
+    int number = (int)(intptr_t)lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_SHORT_CLICKED)
+        change_chat(number);
+    else if (number > 0)
+        open_menu(number, MENU_PICK);
+}
+
+static void menu_clicked(lv_event_t *e)
+{
+    lv_obj_t *btn = lv_event_get_target_obj(e);
+    if (btn == btn_rename)
+        open_menu(menu_of, MENU_NAME);
+    else if (btn == btn_yes && menu == MENU_PICK)
+        open_menu(menu_of, MENU_FORGET);
+    else
+        end_menu(btn == btn_yes);
+}
+
+static lv_obj_t *make_tab(lv_obj_t *parent, const char *text, int w, int number)
+{
+    lv_obj_t *btn = make_fill(parent, SCREEN_W - MARGIN - w, 8, w, TAB_H, COLOR_BUTTON);
+    lv_obj_set_style_radius(btn, TAB_H / 2, 0);
+    lv_obj_set_clickable(btn, true);
+    lv_obj_add_event_cb(btn, tab_event, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)number);
+    lv_obj_add_event_cb(btn, tab_event, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)number);
+    lv_obj_t *label = make_label(btn, font_text, COLOR_TEXT);
+    lv_label_set_text(label, text);
+    lv_obj_center(label);
+    return btn;
 }
 
 static void talk_event(lv_event_t *e)
@@ -769,6 +966,24 @@ void muse_view_create(lv_obj_t *screen, const char *font_path, const muse_action
     lv_obj_add_event_cb(btn_talk, talk_event, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(btn_talk, talk_event, LV_EVENT_PRESS_LOST, NULL);
 
+    for (int i = 0; i <= SIDES_MAX; i++) {
+        tabs[i] = make_tab(screen, "メイン", TAB_W, i);
+        if (i > 0) {
+            lv_label_set_long_mode(lv_obj_get_child(tabs[i], 0), LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_style_text_align(lv_obj_get_child(tabs[i], 0), LV_TEXT_ALIGN_CENTER, 0);
+        }
+    }
+    btn_add = make_tab(screen, LV_SYMBOL_PLUS, ADD_W, MUSE_CHAT_NEW);
+    lv_obj_set_style_text_font(lv_obj_get_child(btn_add, 0), &lv_font_montserrat_20, 0);
+    lbl_menu = make_line(screen, COLOR_TEXT, 0, 17, 300);
+    lv_obj_set_style_text_align(lbl_menu, LV_TEXT_ALIGN_RIGHT, 0);
+    int menu_x = SCREEN_W - MARGIN - TAB_W;
+    btn_keep = make_button(screen, "やめる", COLOR_BUTTON, menu_x, 8, TAB_W, TAB_H, menu_clicked, NULL);
+    menu_x -= TAB_W + TAB_GAP;
+    btn_yes = make_button(screen, "外す", COLOR_BUTTON, menu_x, 8, TAB_W, TAB_H, menu_clicked, NULL);
+    menu_x -= RENAME_W + TAB_GAP;
+    btn_rename = make_button(screen, "名前を変える", COLOR_BUTTON, menu_x, 8, RENAME_W, TAB_H, menu_clicked, NULL);
+
     muse_ime_create(screen, input, font_text, MARGIN, FOOT_Y, SCREEN_W - 2 * MARGIN, show_status);
 
     /* 終わるボタン（左上。ほかのアプリと同じ場所）。答えや承認の上に出すので、最後に作る */
@@ -886,6 +1101,37 @@ void muse_view_past(const char *request, const char *answer, bool spoken)
     show_all();
 }
 
+void muse_view_chats(const char *sides)
+{
+    memset(has_side, 0, sizeof has_side);
+    while (*sides) {
+        size_t n = strcspn(sides, "\x1e");
+        int i = *sides - '0';
+        if (i >= 1 && i <= SIDES_MAX) {
+            has_side[i] = true;
+            snprintf(names[i], NAME_BYTES, "%.*s", n > 2 ? (int)n - 2 : 0, sides + LV_MIN(n, 2));
+            note_missing(names[i]);
+        }
+        sides += n + (sides[n] != '\0');
+    }
+    show_tabs();
+}
+
+void muse_view_chat(int number)
+{
+    end_menu(false);
+    end_drag();
+    road_clear();
+    selected = 0;
+    chat = LV_CLAMP(0, number, SIDES_MAX);
+    working = asking = full = false;
+    follow = true;
+    older = OLDER_IDLE;
+    stroke_set_color(road_color());
+    lv_obj_set_style_border_color(input, road_color(), LV_PART_CURSOR | LV_STATE_FOCUSED);
+    show_all();
+}
+
 /* 選択肢は、答えの終わりに並べて見せる（答えは、打つか話して返す） */
 void muse_view_options(const char *labels)
 {
@@ -925,6 +1171,8 @@ void muse_view_request(const char *request)
 
 void muse_view_talk(bool on, bool hear, float level, int seconds)
 {
+    if (on && menu != MENU_NONE)
+        end_menu(false);
     bool changed = on != talking || hear != hearing || seconds != talk_seconds;
     if (on != talking)
         leaving = false;
@@ -1102,6 +1350,28 @@ static bool go_back(void)
     return true;
 }
 
+/* 名前を打っている間のキー。依頼の欄を借りているので、日本語もそのまま打てる */
+static void name_key(uint32_t key)
+{
+    uint32_t k = KEYS_KEY(key);
+    if (!muse_ime_composing() && (k == KEYS_ESC || k == '`')) {
+        end_menu(false);
+        return;
+    }
+    if (muse_ime_key(key) || (key & KEYS_CTRL))
+        return;
+    if (k == KEYS_ENTER)
+        end_menu(true);
+    else if (k == KEYS_BACKSPACE)
+        lv_textarea_delete_char(input);
+    else if (k == KEYS_LEFT)
+        lv_textarea_cursor_left(input);
+    else if (k == KEYS_RIGHT)
+        lv_textarea_cursor_right(input);
+    else if (k >= 0x20 && k <= 0x7E)
+        lv_textarea_add_char(input, k);
+}
+
 void muse_view_key(uint32_t key)
 {
     bool ctrl = (key & KEYS_CTRL) != 0;
@@ -1113,6 +1383,23 @@ void muse_view_key(uint32_t key)
             act.talk_end(true);
         else if (k == KEYS_ESC || k == '`')
             act.talk_end(false);
+        return;
+    }
+    if (menu == MENU_PICK) {
+        if (k == 'r' || k == 'R')
+            open_menu(menu_of, MENU_NAME);
+        else if (k == 'd' || k == 'D')
+            open_menu(menu_of, MENU_FORGET);
+        else
+            end_menu(false);
+        return;
+    }
+    if (menu == MENU_FORGET) {
+        end_menu(k == KEYS_ENTER || k == 'y' || k == 'Y');
+        return;
+    }
+    if (menu == MENU_NAME) {
+        name_key(key);
         return;
     }
     if (ctrl && k == 't' && act.talk && !asking && !muse_ime_composing()) {
@@ -1130,6 +1417,14 @@ void muse_view_key(uint32_t key)
             change_sway(k);
         else if (k == 'n' && !working && act.next)
             act.next();
+        else if (act.chat && !asking && k == 's')
+            change_chat(next_chat());
+        else if (act.chat && !asking && k == 'd' && chat > 0)
+            open_menu(chat, MENU_FORGET);
+        else if (act.chat && !asking && k == 'r' && chat > 0)
+            open_menu(chat, MENU_NAME);
+        else if (act.chat && !asking && k == 'n')
+            change_chat(MUSE_CHAT_NEW);
         return;
     }
     if (asking) {
