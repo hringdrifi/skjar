@@ -245,6 +245,17 @@ void muse_view_older(older_t state)
     (void)state;
 }
 
+/* 帯は、いつもメインの会話 */
+void muse_view_chat(int number)
+{
+    (void)number;
+}
+
+void muse_view_chats(const char *sides)
+{
+    (void)sides;
+}
+
 void muse_view_spoken(void)
 {
 }

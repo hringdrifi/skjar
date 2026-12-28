@@ -16,6 +16,7 @@
 
 static const char *bridge;
 static bool running, online, working;
+static bool side;                   /* サイドチャットにいる */
 static bool want_past;              /* 開く前の会話を受ける。橋渡しを起動し直したときは、もう出してあるので受けない */
 static enum { PAST_NONE, PAST_MORE, PAST_READING } past;
 static uint32_t past_failed_ms;
@@ -28,6 +29,10 @@ static void start(void)
 {
     line_len = 0;
     line_skip = false;
+    if (side) {                     /* 橋渡しは、いつもメインから始まる */
+        side = false;
+        muse_view_chat(0);
+    }
     want_past = road_count() == 0;
     past = PAST_NONE;
     muse_view_older(OLDER_IDLE);
@@ -98,6 +103,26 @@ static void handle(char *s)
             working = true;
             muse_view_incoming(*text ? text : "Muse から");
         }
+    } else if (strcmp(s, "chat") == 0) {
+        int number = atoi(text);
+        side = number > 0;
+        working = false;
+        want_past = true;
+        past = PAST_NONE;
+        past_failed_ms = 0;
+        muse_view_chats(b ? b : "");
+        muse_view_chat(number);
+    } else if (strcmp(s, "chats") == 0) {
+        muse_view_chats(text);
+    } else if (strcmp(s, "chat-full") == 0) {
+        muse_view_notice("サイドは 4 つまでです。長押しすると外せます");
+    } else if (strcmp(s, "chat-busy") == 0) {
+        muse_view_notice("まだ作業中です。終わってから切り替えられます");
+    } else if (strcmp(s, "chat-gone") == 0) {
+        muse_view_notice("前のサイドチャットは消されていました。次から新しく始まります");
+    } else if (strcmp(s, "past-hidden") == 0) {
+        past = PAST_NONE;
+        muse_view_older(OLDER_HIDDEN);
     } else if (strcmp(s, "past-more") == 0 || strcmp(s, "past-end") == 0 || strcmp(s, "past-fail") == 0) {
         past = want_past && strcmp(s, "past-end") != 0 ? PAST_MORE : PAST_NONE;
         past_failed_ms = strcmp(s, "past-fail") == 0 ? LV_MAX(lv_tick_get(), 1) : 0;
@@ -188,16 +213,14 @@ void muse_link_poll(void)
     }
 }
 
-bool muse_link_send(const char *text)
+/* 見出しと文を 1 行で送る。文の改行などは \\n の形にする */
+static bool send_text(const char *head, const char *text)
 {
-    if (!online || working)
-        return false;
-    size_t len = strlen(text), n = 0;
-    char *out = malloc(len * 2 + 8);
+    size_t len = strlen(text), n = strlen(head);
+    char *out = malloc(n + len * 2 + 1);
     if (!out)
         return false;
-    memcpy(out, "send\t", 5);
-    n = 5;
+    memcpy(out, head, n);
     for (size_t i = 0; i < len; i++) {
         char c = text[i];
         if (c == '\\' || c == '\n' || c == '\t') {
@@ -209,11 +232,16 @@ bool muse_link_send(const char *text)
     out[n++] = '\n';
     bool ok = muse_proc_write(out, n);
     free(out);
-    if (ok) {
-        working = true;
-        muse_view_turn_start(text);
-    }
     return ok;
+}
+
+bool muse_link_send(const char *text)
+{
+    if (!online || working || !send_text("send\t", text))
+        return false;
+    working = true;
+    muse_view_turn_start(text);
+    return true;
 }
 
 void muse_link_older(void)
@@ -224,6 +252,30 @@ void muse_link_older(void)
         past = PAST_READING;
         muse_view_older(OLDER_READING);
     }
+}
+
+static bool send_number(const char *what, int number)
+{
+    char out[24];
+    int n = number < 0 ? snprintf(out, sizeof out, "%s\tnew\n", what) : snprintf(out, sizeof out, "%s\t%d\n", what, number);
+    return online && !working && muse_proc_write(out, (size_t)n);
+}
+
+bool muse_link_chat(int number)
+{
+    return send_number("chat", number);
+}
+
+bool muse_link_rename(int number, const char *name)
+{
+    char head[24];
+    snprintf(head, sizeof head, "rename\t%d\t", number);
+    return send_text(head, name);
+}
+
+bool muse_link_forget(int number)
+{
+    return send_number("forget", number);
 }
 
 bool muse_link_voice_start(void)
