@@ -11,8 +11,8 @@
 
 #include "lvgl.h"
 
-#define STROKE_H    112     /* 帯の高さ */
-#define STROKE_Y    72      /* 線の中心 */
+#define STROKE_H    124     /* 帯の高さ */
+#define STROKE_Y    84      /* 線の中心 */
 
 typedef struct {
     float x;

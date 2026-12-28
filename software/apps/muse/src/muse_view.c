@@ -15,8 +15,10 @@
 #define STEP_X          380     /* 過去の点の間隔 */
 #define LATER_X         44      /* 今見ている点より後ろの点の間隔（右の端に寄せる） */
 #define MARGIN          40
+#define TEXT_DX         (-12)   /* 点に付く字（依頼、答え、見出し）の左端。点の左端にそろえる */
+#define REQUEST_Y       28      /* 依頼は点のすぐ上 */
 #define PANEL_W         (SCREEN_W - HERE_X - MARGIN)
-#define PANEL_Y         122
+#define PANEL_Y         134
 #define FOOT_Y          408
 #define TEXT_PX         24
 #define TITLE_PX        52
@@ -235,8 +237,8 @@ static void draw_road(bool sway_only)
     for (int k = 0; k < PAST_MAX; k++) {
         int i = selected - 1 - k;
         if (i >= 0 && !sway_only) {
-            lv_obj_set_x(past_request[k], (int)pos[i] - 12);
-            lv_obj_set_x(past_heading[k], (int)pos[i] - 12);
+            lv_obj_set_x(past_request[k], (int)pos[i] + TEXT_DX);
+            lv_obj_set_x(past_heading[k], (int)pos[i] + TEXT_DX);
         }
     }
 }
@@ -309,8 +311,8 @@ static void show_all(void)
         lv_obj_set_pos(panel, FULL_X, 24);
         lv_obj_set_size(panel, SCREEN_W - 2 * FULL_X, FULL_H);
     } else {
-        lv_obj_set_pos(panel, HERE_X, PANEL_Y);
-        lv_obj_set_size(panel, PANEL_W, PANEL_H);
+        lv_obj_set_pos(panel, HERE_X + TEXT_DX, PANEL_Y);
+        lv_obj_set_size(panel, PANEL_W - TEXT_DX, PANEL_H);
     }
     set_line(lbl_request, p ? p->request : "");
     for (int k = 0; k < PAST_MAX; k++) {
@@ -457,7 +459,7 @@ void muse_view_create(lv_obj_t *screen, const char *font_path, const muse_action
     lv_obj_set_clickable(line, true);
     lv_obj_add_event_cb(line, road_clicked, LV_EVENT_CLICKED, NULL);
     stroke_set_sway(sway_px, sway_speed);
-    lbl_request = make_line(road_box, COLOR_DIM, HERE_X + 30, 8, PANEL_W - 30);
+    lbl_request = make_line(road_box, COLOR_DIM, HERE_X + TEXT_DX, REQUEST_Y, PANEL_W - TEXT_DX);
     for (int k = 0; k < PAST_MAX; k++) {
         past_request[k] = make_line(road_box, COLOR_DIM, -STEP_X, PANEL_Y + 2, STEP_X - 30);
         past_heading[k] = make_line(road_box, COLOR_TEXT, -STEP_X, PANEL_Y + 36, STEP_X - 30);
@@ -465,9 +467,9 @@ void muse_view_create(lv_obj_t *screen, const char *font_path, const muse_action
 
     lbl_start = make_label(screen, font_title, COLOR_TEXT);
     lv_label_set_text(lbl_start, "何をする？");
-    lv_obj_set_pos(lbl_start, HERE_X - 12, 150);
+    lv_obj_set_pos(lbl_start, HERE_X + TEXT_DX, 150);
 
-    panel = make_box(screen, HERE_X, PANEL_Y, PANEL_W, PANEL_H);
+    panel = make_box(screen, HERE_X + TEXT_DX, PANEL_Y, PANEL_W - TEXT_DX, PANEL_H);
     lv_obj_set_scrollable(panel, true);
     lv_obj_set_scroll_dir(panel, LV_DIR_VER);
     lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);        /* 左へ流れる見出しと重ならないように */
@@ -507,7 +509,7 @@ void muse_view_create(lv_obj_t *screen, const char *font_path, const muse_action
     muse_ime_create(screen, input, font_text, MARGIN, FOOT_Y, SCREEN_W - 2 * MARGIN, show_status);
 
     /* 終わるボタン（左上。ほかのアプリと同じ場所）。答えや承認の上に出すので、最後に作る */
-    lv_obj_t *btn_close = make_button(screen, LV_SYMBOL_CLOSE, COLOR_BUTTON, 14, 6, 52, 52, close_clicked, NULL);
+    lv_obj_t *btn_close = make_button(screen, LV_SYMBOL_CLOSE, COLOR_BUTTON, 10, 10, 60, 60, close_clicked, NULL);
     lv_obj_set_style_text_font(lv_obj_get_child(btn_close, 0), &lv_font_montserrat_20, 0);
     lv_obj_set_ext_click_area(btn_close, 10);
 
