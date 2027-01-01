@@ -7,10 +7,10 @@
 
 static keytap_output_t out;
 
-static uint32_t held;                   /* 指が載っていて、まだ打っていないキー（ビット i） */
-static uint32_t touched_prev;           /* 前の回に指があったキー */
-static uint32_t tapping;                /* 打っている途中（押して、離すのを待っている）キー */
-static uint32_t holding;                /* 長押しで押しっぱなしにしているキー（指が離れたら離す） */
+static uint64_t held;                   /* 指が載っていて、まだ打っていないキー（ビット i） */
+static uint64_t touched_prev;           /* 前の回に指があったキー */
+static uint64_t tapping;                /* 打っている途中（押して、離すのを待っている）キー */
+static uint64_t holding;                /* 長押しで押しっぱなしにしているキー（指が離れたら離す） */
 static int start_x[KEYTAP_MAX_KEYS], start_y[KEYTAP_MAX_KEYS];
 static uint32_t start_ms[KEYTAP_MAX_KEYS];
 static uint32_t tap_up_ms[KEYTAP_MAX_KEYS];
@@ -18,7 +18,7 @@ static int contacts_prev;
 
 static void set_held(int i, bool on)
 {
-    uint32_t bit = 1u << i;
+    uint64_t bit = 1ull << i;
     if (((held & bit) != 0) == on)
         return;
     held = on ? held | bit : held & ~bit;
@@ -28,7 +28,7 @@ static void set_held(int i, bool on)
 
 static void tap_up(int i)
 {
-    uint32_t bit = 1u << i;
+    uint64_t bit = 1ull << i;
     if (!(tapping & bit))
         return;
     tapping &= ~bit;
@@ -38,7 +38,7 @@ static void tap_up(int i)
 
 static void hold_up(int i)
 {
-    uint32_t bit = 1u << i;
+    uint64_t bit = 1ull << i;
     if (!(holding & bit))
         return;
     holding &= ~bit;
@@ -68,16 +68,16 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
 {
     /* 打っている途中のキーを、時間が来たら離す */
     for (int i = 0; i < KEYTAP_MAX_KEYS; i++)
-        if ((tapping & (1u << i)) && (int32_t)(now_ms - tap_up_ms[i]) >= 0)
+        if ((tapping & (1ull << i)) && (int32_t)(now_ms - tap_up_ms[i]) >= 0)
             tap_up(i);
 
-    uint32_t touched = 0;
+    uint64_t touched = 0;
     bool swipe = false;
     for (int k = 0; k < count; k++) {
         int i = fingers[k].key;
         if (i < 0 || i >= KEYTAP_MAX_KEYS)
             continue;
-        uint32_t bit = 1u << i;
+        uint64_t bit = 1ull << i;
         if (touched & bit)
             continue;       /* 同じキーに 2 本目の指。1 本目だけ見る */
         touched |= bit;
@@ -97,11 +97,11 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
 
     /* 長押しのキー：指が離れた（ほかのキーへ滑ったときも）ら離す。スワイプにも、打つのにも数えない */
     for (int i = 0; i < KEYTAP_MAX_KEYS; i++)
-        if ((holding & (1u << i)) && !(touched & (1u << i)))
+        if ((holding & (1ull << i)) && !(touched & (1ull << i)))
             hold_up(i);
 
     /* 指が消えたキー：指の数が減っていれば離した（打つ）。減っていなければ、指は隣へ滑った */
-    uint32_t gone = held & ~touched;
+    uint64_t gone = held & ~touched;
     if (gone && contacts >= contacts_prev)
         swipe = true;
     touched_prev = touched;
@@ -112,7 +112,7 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
         return true;
     }
     for (int i = 0; i < KEYTAP_MAX_KEYS; i++) {
-        uint32_t bit = 1u << i;
+        uint64_t bit = 1ull << i;
         if (!(gone & bit))
             continue;
         set_held(i, false);
@@ -127,7 +127,7 @@ bool keytap_update(const keytap_finger_t *fingers, int count, int contacts, uint
     /* 動かさずに KEYTAP_HOLD_MS 載せ続けたキー：ここで押し、指が離れるまで押したままにする
      * （PC のキーリピートや、長押しで別の働きをするキーが使える。あとから指を動かしても Pad へは移らない） */
     for (int i = 0; i < KEYTAP_MAX_KEYS; i++) {
-        uint32_t bit = 1u << i;
+        uint64_t bit = 1ull << i;
         if (!(held & touched & bit) || (int32_t)(now_ms - start_ms[i]) < KEYTAP_HOLD_MS)
             continue;
         set_held(i, false);

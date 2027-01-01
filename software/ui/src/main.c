@@ -58,6 +58,7 @@
 #include "lvgl.h"
 
 #include "applist.h"
+#include "deck.h"
 #include "backlight.h"
 #if defined(SKJAR_UI_FBDEV)
 #include "display_drm.h"
@@ -532,10 +533,17 @@ static void link_other_key(bool modifier, void *user)
     ui_other_key(modifier);
 }
 
+static void link_deck(const char *body, void *user)
+{
+    (void)user;
+    deck_receive(body, now_ms());
+}
+
 static void link_timer_cb(lv_timer_t *t)
 {
     (void)t;
     link_poll(now_ms());
+    deck_poll(now_ms());    /* 受信に時間がかかることがあるので、時刻は読み直す */
     ui_keys_done();
 }
 
@@ -813,6 +821,7 @@ int main(int argc, char **argv)
         .activity = link_activity,
         .enter = link_enter,
         .other_key = link_other_key,
+        .deck = link_deck,
     };
     if (!link_open(opt.link_path, &cb))
         fprintf(stderr, "running without the RP2040 link\n");

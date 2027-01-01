@@ -220,6 +220,23 @@ const char *settings_music_dir(void)
     return path;
 }
 
+const char *settings_cache_dir(void)
+{
+    static char path[512];
+#if defined(_WIN32)
+    const char *base = getenv("LOCALAPPDATA");
+    snprintf(path, sizeof path, "%s" SEP "skjar", base ? base : ".");
+#else
+    const char *xdg = getenv("XDG_CACHE_HOME");
+    const char *home = home_dir();
+    if (xdg && *xdg)
+        snprintf(path, sizeof path, "%s/skjar", xdg);
+    else
+        snprintf(path, sizeof path, "%s/.cache/skjar", home ? home : ".");
+#endif
+    return path;
+}
+
 const char *settings_dir(void)
 {
     if (!dir_path[0]) {

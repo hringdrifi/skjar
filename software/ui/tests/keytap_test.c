@@ -197,6 +197,14 @@ int main(void)
     CHECK(step(two, 2));
     CHECK(!is_down[3] && ups[3] == 1 && downs[7] == 0);
 
+    /* 32 番から後ろのキー（段を増やした Deck）も、ほかのキーと混ざらない */
+    start();
+    a = (keytap_finger_t){ 40, 500, 200 };
+    CHECK(!step(&a, 1));
+    CHECK(is_held[40] && !is_held[8]);
+    CHECK(!none());
+    CHECK(downs[40] == 1 && downs[8] == 0);
+
     if (failures) {
         fprintf(stderr, "keytap_test: %d failure(s)\n", failures);
         return 1;

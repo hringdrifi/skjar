@@ -54,6 +54,8 @@ void widgets_create(lv_obj_t *strip, const widgets_hooks_t *hooks);
 /* 日本語のフォント（上の font_path。40 px）。初めて呼んだときに読む（widgets_create のあとで呼ぶ）。
  * 見つからなければ NULL。ニュースの電光掲示板と、Media タブの曲名で使う */
 const lv_font_t *widgets_japanese_font(void);
+/* 同じフォントの 20 px（Deck タブのボタンの字） */
+const lv_font_t *widgets_japanese_small_font(void);
 
 /* 有効なウィジェットが変わった（System タブ）：並びを作り直す */
 void widgets_refresh(void);

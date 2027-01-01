@@ -208,3 +208,11 @@
   - OS のイメージを人に配るなら：Linux など GPL のソフトウェアのソースの添付か、3 年有効の書面の申し出（GPL-2.0 の第 3 条）。`/usr/share/doc` を消してイメージを小さくしない（パッケージの copyright がライセンスの写しを兼ねるため）。実機の Wi-Fi のファームウェアが 43439 用（Cypress）と 43436 用（Synaptics）のどちらか
   - LVGL の版を上げたとき、RP2040 のファームの依存（firmware/rp2040/Cargo.lock）が変わったときは `software/ui/tools/make_licenses.py` を走らせ直す
 - [ ] いきなりの電源断への備えの細部（方針は [design-decisions.md](design-decisions.md) の 1.5）：パーティションの分け方と容量、Overlay File System の設定、データの領域を書き込みにする・戻す仕組み、書き込み中の表示、OS の更新を Port B の給電があるときだけにする仕組み
+- [ ] Deck タブ（[software/deck/](../software/deck/)）の実機での確認。2026-12-31 に、Windows の窓・にせの Companion・115200 bps の模擬で動かしたところまで
+  - 本物の OpenDeck（2.14.4）では、2027-01-01 に Windows の窓で、登録・画像・短押し・長押し・ページの切り替え・切断と再接続まで動いた。残りは、USB の実機と、Stream Deck 用のプラグインを入れたときの動き
+  - 本物の Companion（5.2.0 のベータ、API 1.18）には、2026-12-31 に Windows の窓からつながり、Surface の登録と画像の表示まで動いた。残りは、押下・ページの切り替えが動くか。「Subscriptions」の許可と、Grid を 12 列にしたときの動き
+  - 2 本目の仮想シリアルを足したあとも、キーボード、Vial、ログ、Windows の US 配列の設定が前と同じに動くか
+  - 画像を送っている間の、物理キーとタッチキーの遅れ、`LAYER` などの遅れ。CM0 での描画の重さ
+  - 2 つのボタンを同時に押せるか。なぞって Pad へ移る操作（Swipe to pad の Stay / Return）
+  - ブリッジの自動検出、抜き差し、CM0 の再起動、PC のスリープのあとのつなぎ直し
+  - `--wifi` の速さと、Wi-Fi が切れたときに USB へ戻るか。SD カードの画像が、いきなりの電源断のあとも使えるか

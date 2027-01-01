@@ -74,6 +74,10 @@ settings_t *settings(void);
 /* 設定のファイルを置くフォルダ（settings_load のあと。隠し機能の動画もここに置く） */
 const char *settings_dir(void);
 
+/* 消えても困らないもの（Deck タブの画像）を置くフォルダ。Linux：$XDG_CACHE_HOME/skjar（なければ ~/.cache/skjar）、
+ * Windows：%LOCALAPPDATA%\skjar。作るのは使う側 */
+const char *settings_cache_dir(void);
+
 /* CM0 で鳴らす曲のフォルダ（settings_load のあと）：設定の music_dir。空なら、ホームの Music
  * （Linux：~/Music、Windows：%USERPROFILE%\Music） */
 const char *settings_music_dir(void);

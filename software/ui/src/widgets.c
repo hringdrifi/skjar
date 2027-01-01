@@ -417,6 +417,7 @@ static struct {
 
 #define NEWS_FONT_PX    40
 #define MUSE_FONT_PX    30
+#define SMALL_FONT_PX   20
 #define FONT_MAX_BYTES  (40u * 1024u * 1024u)
 
 static const char *const font_candidates[] = {
@@ -433,6 +434,7 @@ static const char *const font_candidates[] = {
 };
 
 static lv_font_t *muse_font;    /* 同じファイルから作る、小さいほう */
+static lv_font_t *small_font;   /* 同じく、Deck タブのボタンの字 */
 
 /* ファイルを丸ごと読んで、Tiny TTF のフォントにする。読んだ中身はフォントが使い続けるので解放しない */
 static lv_font_t *font_from_file(const char *path)
@@ -450,6 +452,8 @@ static lv_font_t *font_from_file(const char *path)
             font = lv_tiny_ttf_create_data(data, (size_t)size, NEWS_FONT_PX);
         if (font)
             muse_font = lv_tiny_ttf_create_data(data, (size_t)size, MUSE_FONT_PX);
+        if (font)
+            small_font = lv_tiny_ttf_create_data(data, (size_t)size, SMALL_FONT_PX);
         if (!font)
             free(data);
     }
@@ -484,6 +488,14 @@ const lv_font_t *widgets_japanese_font(void)
         font = load_japanese_font(hooks.font_path);
     }
     return font;
+}
+
+const lv_font_t *widgets_japanese_small_font(void)
+{
+    widgets_japanese_font();
+    if (small_font)
+        small_font->fallback = &lv_font_montserrat_20;
+    return small_font;
 }
 
 static void news_track_x(void *obj, int32_t v)

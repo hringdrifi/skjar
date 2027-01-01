@@ -7,6 +7,7 @@
 //! - CM0 → RP2040：`HELLO`、`ALIVE`、`BYE`、`TK`（画面のタッチキー。キーマップの 7〜10 行目として RMK に渡す）、
 //!   `KEY`（Media タブなどの固定のキー）、`PTR` / `WHEEL`（トラックパッド）、`LEDF` / `LEDC`（キーのライトの 1 コマ。白・色）、
 //!   `LCD`（power.rs に渡す）、`UF2`
+//! - 両方向：`DK`（Deck の行。中身を見ずに、PC との間で中継する。deck.rs）
 //! - RP2040 → CM0：`ALIVE`、`PWR` / `BLMAX`（給電の判定。power.rs）、`USB`（PC につながっているか）、`OUT`、`LAYER`、
 //!   `TKL`（タッチキーの割り当て）、
 //!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された。Enter は `ACT,ENT`）
@@ -26,7 +27,7 @@ use core::cell::Cell;
 use core::fmt::Write as _;
 
 use embassy_futures::join::join4;
-use embassy_futures::select::{Either, select};
+use embassy_futures::select::{Either3, select3};
 use embassy_rp::uart::{BufferedUart, BufferedUartRx, BufferedUartTx};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -41,7 +42,7 @@ use rmk::types::action::{Action, KeyAction};
 use rmk::types::keycode::{HidKeyCode, KeyCode};
 
 use crate::keymap::{COL, MATRIX_ROW, MODE_FULL_COL, MODE_ROW, MODE_TOUCH_COL, NUM_LAYER, TOUCH_KEYS, touch_key_pos};
-use crate::{hid_i2c, power, reports, rgb, usb_hid};
+use crate::{deck, hid_i2c, power, reports, rgb, usb_hid};
 
 const LINE_MAX: usize = 64;
 /// RP2040 が `ALIVE` を送る間隔
@@ -596,6 +597,12 @@ fn handle_line(line: &[u8]) {
             None => warn!("cm0_link: bad LCD {}", body),
         },
         // CM0 を止めてから UF2 の書き込みモードに入る（power.rs）
+        // Deck の行。中身は見ずに、PC に渡す（parse_line が通ったので、`$SK,` は必ずある）
+        "DK" => {
+            if let Some(start) = line.windows(4).rposition(|w| w == b"$SK,") {
+                deck::from_cm0(&line[start..]);
+            }
+        }
         "UF2" => power::uf2_request(),
         _ => debug!("cm0_link: ignoring {}", cmd),
     }
@@ -791,8 +798,9 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
     update_output();
     update_rgb_indicators(keymap);
     loop {
-        match select(ticker.next(), TX_QUEUE.receive()).await {
-            Either::First(()) => {
+        // select3 は前のものから見る。Deck の行は、ほかに送るものがないときだけ
+        match select3(ticker.next(), TX_QUEUE.receive(), deck::TO_CM0.receive()).await {
+            Either3::First(()) => {
                 supervise();
                 let resend = TOUCH_MAP_EDITED.lock(|t| match t.get() {
                     Some(at) if at.elapsed() >= TOUCH_MAP_SETTLE => {
@@ -814,7 +822,15 @@ async fn tx_loop(mut tx: BufferedUartTx, keymap: &KeyMap<'_>) {
                     write_body(&mut tx, &body).await;
                 }
             }
-            Either::Second(msg) => write_msg(&mut tx, keymap, msg).await,
+            Either3::Second(msg) => write_msg(&mut tx, keymap, msg).await,
+            Either3::Third(line) => {
+                // 出し終わるまで次を取らない。送信バッファに Deck の行をためず、ほかの行を待たせるのを 1 行分
+                // （192 バイトで 17 ms）までにする
+                if let Err(e) = tx.write_all(&line).await {
+                    warn!("cm0_link: tx error {:?}", e);
+                }
+                let _ = tx.flush().await;
+            }
         }
     }
 }
