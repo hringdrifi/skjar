@@ -79,7 +79,9 @@ test('survives lost lines', async () => {
   for (let i = 0; i < 6; i++) board.say(`E,${i},1`);
   await until(() => server.all('KEY-PRESS').length === 6, 'presses', 15000);
   await until(() => [...Array(12).keys()].every((k) => board.images.has(board.keys.get(k)?.image)), 'images', 30000);
-  assert.deepEqual(server.all('KEY-PRESS').map((a) => a.get('KEY')), ['0', '1', '2', '3', '4', '5']);
+  // 行が続けて落ちると、つなぎ直して、押しているボタンを離す。押したことが二重に届いていないかだけを見る
+  const down = server.all('KEY-PRESS').filter((a) => a.get('PRESSED') !== 'false' && a.get('PRESSED') !== '0');
+  assert.deepEqual(down.map((a) => a.get('KEY')), ['0', '1', '2', '3', '4', '5']);
 });
 
 test('the current page comes first and a press is not held up by images', async () => {
