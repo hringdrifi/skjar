@@ -15,7 +15,7 @@ SKJÁR の設計で決めたことと、その理由をまとめる。最初の�
 | **Port B（SYS）** | CM0 の USB（High Speed） | rpiboot での USB 起動と書き込み、開発用（シリアル / Ethernet gadget）。給電にも使う。サイバーデッキモードでは USB 機器をつなぐホストにもなる（DRP） |
 
 - **理由：**
-  - CM0 だけで HID を担うと、Linux が起動するまで（数秒〜十数秒）キーが効かない。BIOS や BitLocker の画面で使えず、Linux が止まるとキーボードも止まる。
+  - CM0 だけで HID を担うと、Linux が起動するまで（30〜50 秒ほど。CM0 と同じ SoC の Zero 2 W で 48.5 秒。[open-items.md](open-items.md) の「起動の速さ」）キーが効かない。BIOS や BitLocker の画面で使えず、Linux が止まるとキーボードも止まる。
   - hub IC を使って 1 ポートにまとめる案もあった。しかし、hub 越しの rpiboot の相性問題と、迂回用のスイッチが要ることから、2 ポートに分けた。
 - **Port B は DRP（USB-C の Dual Role Port）にする（2026-11-11）。** PC や充電器を挿せば今まで通りデバイス、USB メモリ・有線 LAN・USB シリアル・キーボードなどを挿せば CM0 がホストになる。Linux のドライバでそのまま使える。回路は [schematic/power.md](schematic/power.md) の 8 章。
   - **CC は TUSB320LAI（C132554）。** ふだん（CM0 が OFF の間も）は TUSB320 を止めておき、Rd だけを出す（データシートの dead battery / shutdown の動作）。個別の 5.1 kΩ の Rd と同じ動きで、rpiboot、B からの給電、RP2040 の ADC による電流の判定と先回りの負荷制御（[2.4](#24-電流宣言ごとの動作)）はそのまま。CM0 が動いている間だけ TUSB320 を有効にし、サイバーデッキモードで CM0 が I²C（I2C1、0x47）で DRP（Try.SNK）にする。
