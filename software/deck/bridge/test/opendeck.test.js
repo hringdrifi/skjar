@@ -139,6 +139,25 @@ test('opendeck: the shrunken image shown while pressed is not sent', async () =>
   await until(() => board.images.has(board.keys.get(0).image) && board.keys.get(0).image !== before, 'new image');
 });
 
+test('opendeck: a button that changes while it is held is updated before the release', async () => {
+  const { server, board } = await setup();
+  server.image(PAGE[0], 0, HALVES);
+  await until(() => board.images.size === 1, 'image');
+  const before = board.keys.get(0).image;
+  board.say('E,0,1');
+  await until(() => server.all('keyDown').length, 'down');
+  server.image(PAGE[0], 0, HALVES); // 縮めた画像
+  server.image(PAGE[0], 0, GREEN); // 押したことで変わった中身
+  await until(() => board.images.has(board.keys.get(0).image) && board.keys.get(0).image !== before, 'new image');
+  assert.equal(server.all('keyUp').length, 0);
+  assert.ok(board.keys.get(0).flags & 1);
+
+  board.say('E,0,0');
+  await until(() => server.all('keyUp').length, 'up');
+  server.image(PAGE[0], 0, HALVES);
+  await until(() => board.keys.get(0).image === before, 'old image');
+});
+
 test('opendeck: sync copies the hidden pages, and clearing works', async () => {
   const { server, board } = await setup();
   for (const page of PAGE) for (let i = 0; i < 24; i++) server.image(page, i, page === PAGE[2] && i === 7 ? GREEN : null);

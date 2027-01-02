@@ -11,7 +11,7 @@ import { decodeJpeg } from './jpeg.js';
 
 /** 機器の id の先頭 2 文字。manifest.json の DeviceNamespace と同じ */
 export const NAMESPACE = 'sj';
-/** 離したあと、画像がこの間来なければ、最後のものを出す */
+/** 押している間と離したあと、画像がこの間来なければ、最後のものを出す */
 const SETTLE_MS = 150;
 /** 色の刻み。JPEG のざらつきを均して、PNG を小さくする（UART が遅いため） */
 const COLOUR_STEP = 8;
@@ -102,7 +102,8 @@ export class OpenDeckClient extends EventEmitter {
   #page = 1;
   #ready = false;
   #starting = null;
-  #slots; // 場所（全ページの通し番号）ごとに { image, known, waiting, timer }
+  #slots; // 場所（全ページの通し番号）ごとに { image, known, waiting, timer, shrunk }
+          // shrunk：押している間の縮めた画像の id。undefined は、まだ来ていない
   #held = new Map(); // 押しているキー → 押したときの場所（途中でページが替わっても、同じ場所を離す）
   #subs = new Map(); // 購読の id → 場所
 
@@ -123,7 +124,7 @@ export class OpenDeckClient extends EventEmitter {
     this.#pages = options.pages;
     this.#ids = Array.from({ length: this.#pages }, (_, i) => `${id}-${String(i + 1).padStart(2, '0')}`);
     this.#slots = Array.from({ length: this.#count * this.#pages },
-      () => ({ image: null, known: false, waiting: null, timer: null }));
+      () => ({ image: null, known: false, waiting: null, timer: null, shrunk: undefined }));
   }
 
   get ready() {
@@ -165,7 +166,12 @@ export class OpenDeckClient extends EventEmitter {
     if (pressed) this.#held.set(key, (this.#page - 1) * this.#count + key);
     const position = this.#held.get(key);
     if (position === undefined) return;
-    if (!pressed) {
+    if (pressed) {
+      const slot = this.#slots[position];
+      clearTimeout(slot.timer);
+      slot.timer = null;
+      slot.shrunk = undefined;
+    } else {
       this.#held.delete(key);
       this.#settle(position);
     }
@@ -211,17 +217,24 @@ export class OpenDeckClient extends EventEmitter {
   }
 
   /**
-   * OpenDeck は、押している間だけ縮めた画像を送ってくる。SKJÁR は自分で押した印を出すので、押している間と、
-   * 離した直後の画像は待たせて、最後のものだけを出す（遅い UART に、すぐ消える画像を流さない）
+   * OpenDeck は、押すとまず、いまの絵を縮めた画像を送ってくる。SKJÁR は自分で押した印を出すので、これは飛ばす。
+   * 押している間にそのあと来た画像は、中身が変わったもの（押して話すボタンの印など）なので出す。どれも少し待って、
+   * 最後のものだけを出す（遅い UART に、すぐ消える画像を流さない）
    */
   #arrived(position, id) {
     const slot = this.#slots[position];
-    if (slot.timer || [...this.#held.values()].includes(position)) {
+    const held = this.#isHeld(position);
+    if (held || slot.timer) {
       slot.waiting = { id };
-      if (slot.timer) this.#settle(position);
+      if (held && slot.shrunk === undefined) slot.shrunk = id;
+      else this.#settle(position);
       return;
     }
     this.#apply(position, id);
+  }
+
+  #isHeld(position) {
+    return [...this.#held.values()].includes(position);
   }
 
   #settle(position) {
@@ -229,8 +242,8 @@ export class OpenDeckClient extends EventEmitter {
     clearTimeout(slot.timer);
     slot.timer = setTimeout(() => {
       slot.timer = null;
-      if ([...this.#held.values()].includes(position)) return; // また押された
       const { waiting } = slot;
+      if (this.#isHeld(position) && waiting?.id === slot.shrunk) return; // 縮めた画像がもう一度来ただけ
       slot.waiting = null;
       if (waiting) this.#apply(position, waiting.id);
     }, SETTLE_MS);
