@@ -10,6 +10,7 @@
 //! - インターフェース 1：マウス（レポート ID 2）、Consumer（3）、System Control（4）
 //! - インターフェース 2：Vial（raw HID。使用ページ 0xFF60、32 バイト）。処理は main.rs が RMK の `VialService` で行う
 //! - インターフェース 3・4：ログ用の仮想シリアル（CDC-ACM）
+//! - インターフェース 5・6：Deck の行を中継する仮想シリアル（deck.rs）。前からある番号を変えないよう、最後に足す
 //!
 //! リモートウェイクアップ：PC がスリープしている間に物理キーを押すと、PC を起こす（[`wake_pc`]。呼ぶのは
 //! cm0_link.rs）。PC が許したとき（SET_FEATURE の DEVICE_REMOTE_WAKEUP）だけ。起こすのに使ったキーは PC に
@@ -17,7 +18,7 @@
 
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
-use embassy_futures::join::join4;
+use embassy_futures::join::{join, join4};
 use embassy_futures::select::select;
 use embassy_rp::peripherals::USB;
 use embassy_rp::usb::Driver;
@@ -36,7 +37,7 @@ use rmk::hid::{CompositeReport, KeyboardReport, ViaReport};
 use static_cell::StaticCell;
 use usbd_hid::descriptor::SerializedDescriptor;
 
-use crate::{cm0_link, power};
+use crate::{cm0_link, deck, power};
 
 /// PC に送るレポート
 #[derive(Clone, Copy)]
@@ -116,6 +117,7 @@ pub async fn run(driver: Driver<'static, USB>) {
     static LED_HANDLER: StaticCell<LedHandler> = StaticCell::new();
     static LED_CONTROL_HANDLER: StaticCell<LedHandler> = StaticCell::new();
     static CDC_STATE: StaticCell<CdcAcmState> = StaticCell::new();
+    static DECK_STATE: StaticCell<CdcAcmState> = StaticCell::new();
 
     // pid.codes の試験用の番号（HID over I²C の 1209:0001 と同じ）。製品にするときは取り直す
     let mut config = embassy_usb::Config::new(0x1209, 0x0001);
@@ -184,6 +186,7 @@ pub async fn run(driver: Driver<'static, USB>) {
     );
     VIAL_IO.signal(vial.split());
     let log_class = CdcAcmClass::new(&mut builder, CDC_STATE.init(CdcAcmState::new()), 64);
+    let deck_class = CdcAcmClass::new(&mut builder, DECK_STATE.init(CdcAcmState::new()), 64);
     let mut usb = builder.build();
 
     let log = embassy_usb_logger::with_class!(1024, log::LevelFilter::Debug, log_class);
@@ -239,7 +242,7 @@ pub async fn run(driver: Driver<'static, USB>) {
         }
     };
 
-    join4(device, log, leds, writer).await;
+    join(join4(device, log, leds, writer), deck::run(deck_class)).await;
 }
 
 /// PC が送ってくる LED の状態（出力レポート）

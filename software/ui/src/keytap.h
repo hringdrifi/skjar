@@ -1,5 +1,5 @@
 /*
- * タッチキーの「離したときに打つ」判定（System タブの Swipe to pad が Stay か Return のとき）。
+ * タッチキーと Deck のボタンの「離したときに打つ」判定（System タブの Swipe to pad が Stay か Return のとき）。
  * LVGL にも OS にも依存しない（tests/keytap_test.c で試す）。
  *
  *   キーに触れて、動かさずに離す   そのキーを打つ（離したときに押して、すぐ離す）
@@ -20,7 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define KEYTAP_MAX_KEYS 32
+#define KEYTAP_MAX_KEYS 64
 #define KEYTAP_HOLD_MS  400     /* 動かさずにこれだけ載せ続けたら長押し（押しっぱなしにする） */
 
 typedef struct {
@@ -35,6 +35,7 @@ typedef struct {
     int x, y;       /* 画面の px */
 } keytap_finger_t;
 
+/* 出力先を決める。途中の判定は捨てる（Keys と Deck のタブを開くたびに、それぞれの出力先で呼ぶ） */
 void keytap_init(const keytap_output_t *out);
 
 /* 10 ms ごとくらいに呼ぶ。fingers はキーの上の指、contacts は画面に触れている指の総数（キーの外も含む）。

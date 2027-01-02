@@ -48,6 +48,8 @@ typedef struct {
     /* ACT,MOD / ACT,AUX：文字や機能のキーではないキーが押された（activity は呼ばない）。
      * modifier：修飾キーかレイヤーキー（MOD）。false はメディアキー、マウスキー、電源キーなど（AUX） */
     void (*other_key)(bool modifier, void *user);
+    /* DK：Deck の行（RP2040 が PC から中継したもの）。body は "DK," の後ろ（software/deck/protocol.md） */
+    void (*deck)(const char *body, void *user);
     void *user;
 } link_callbacks_t;
 
@@ -86,6 +88,8 @@ void link_send_leds_rgb(const uint8_t rgb[42][3], uint32_t now_ms);
  * first から count キー分（count は 14 まで）。入らなければ 0、入れば長さを返す */
 size_t link_format_ledc(char *body, size_t size, int first, const uint8_t rgb[][3], int count);
 void link_send_uf2(void);
+/* Deck の行（"DK," の後ろ）を PC に送る。RP2040 はそのまま中継する。改行まで 64 バイトに収まらなければ送らない */
+void link_send_deck(const char *body);
 
 /* CRC-8（多項式 0x07、初期値 0x00、反転なし） */
 uint8_t link_crc8(const char *data, size_t len);

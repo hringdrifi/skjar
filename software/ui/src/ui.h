@@ -36,7 +36,7 @@ void ui_show_link_state(const link_state_t *state);
 /* RP2040 から届いた、タッチキーの割り当て（link の touch_label から呼ぶ） */
 void ui_set_touch_label(int layer, int index, const char *code);
 
-/* USER キー（link の user_key から）：U0〜U3 でタブを開く */
+/* USER キー（link の user_key から）：U0〜U4 と U6 でタブを開く */
 void ui_user_key(int id, bool pressed);
 
 /* 文字や機能のキーが押された（link の activity から）：設定によって Keys タブに戻る。画面を消していたら点ける */
@@ -63,7 +63,7 @@ void ui_screen_restore(void);
 
 /* 録画（recorder.c）から：台本どおりに見せる操作。ui_demo_start のあとは、指を読まない */
 void ui_demo_start(void);
-void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Media、3 Apps、4 System */
+void ui_demo_tab(int tab);                      /* 0 Keys、1 Pad、2 Deck、3 Media、4 Apps、5 System */
 void ui_demo_touch_key(int index, bool down);   /* タッチキーを押した・離した（見た目と TK） */
 void ui_demo_finger(int x, int y, bool down);   /* 指 1 本を置いた・動かした・離した（画面の px） */
 void ui_demo_look(int look);                    /* 0 Plain、1 Glass、2 Steam、3 Sport、4 Cyber、5 Term（保存しない） */

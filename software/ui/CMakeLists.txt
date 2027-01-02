@@ -30,6 +30,14 @@ add_executable(skjar-ui
     src/backlight.c
     src/widgets.c
     src/muse_strip.c
+    # Deck タブ（PC の側は ../deck/bridge/）
+    src/deck.c
+    src/deck_view.c
+    src/deck_model.c
+    src/deck_proto.c
+    src/deck_cache.c
+    src/wifi_fetch.c
+    src/sha256.c
     # Widget strip の Muse は、skjar-muse のつなぐ側をそのまま使う
     ${SKJAR_MUSE_DIR}/muse_link.c
     ${SKJAR_MUSE_DIR}/muse_proc.c
@@ -53,7 +61,7 @@ if(NOT WIN32)
 endif()
 if(SKJAR_UI_BACKEND STREQUAL "windows")
     # コンソールのアプリのまま（ログが見える）、Win32 の窓を開く
-    target_link_libraries(skjar-ui PRIVATE user32 gdi32 winmm)
+    target_link_libraries(skjar-ui PRIVATE user32 gdi32 winmm ws2_32)
 endif()
 
 install(TARGETS skjar-ui RUNTIME DESTINATION bin)
@@ -101,6 +109,16 @@ if(NOT WIN32)
     target_link_libraries(keysound-test PRIVATE m)
 endif()
 add_test(NAME keysound COMMAND keysound-test)
+
+# Deck タブの通信、画像の受け取り、置き場のテスト
+add_executable(deck-test tests/deck_test.c src/deck_model.c src/deck_proto.c src/deck_cache.c src/wifi_fetch.c src/sha256.c)
+if(NOT MSVC)
+    target_compile_options(deck-test PRIVATE -Wall -Wextra)
+endif()
+if(WIN32)
+    target_link_libraries(deck-test PRIVATE ws2_32)
+endif()
+add_test(NAME deck COMMAND deck-test)
 
 add_executable(applist-test tests/applist_test.c src/applist.c)
 if(NOT MSVC)

@@ -1,0 +1,22 @@
+{
+  "name": "skjar-deck-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PC-side bridge between the SKJAR deck screen and OpenDeck or Bitfocus Companion",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "skjar-deck-bridge": "src/main.js"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "pack-opendeck": "node tools/pack-opendeck.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "serialport": "^13.0.0"
+  }
+}

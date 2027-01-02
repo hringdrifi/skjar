@@ -6,7 +6,8 @@
 //! - キーマトリクスと RMK のキーボード処理（レイヤー、タップ・ホールドなど）
 //! - RMK が USB 用に出すレポートを受け取り、タッチキーと合わせて HID over I²C に流す（[`reports`]、[`hid_i2c`]）
 //! - CM0 との UART（タッチキー、状態のやり取り。[`cm0_link`]）
-//! - PC への USB（[`usb_hid`]）：キーボード、マウス・メディアキー、ログ用のシリアル（CDC-ACM）。
+//! - PC への USB（[`usb_hid`]）：キーボード、マウス・メディアキー、ログ用のシリアル（CDC-ACM）、
+//!   Deck の行を CM0 と中継するシリアル（[`deck`]）。
 //!   キーボードモードでは、キーとトラックパッドを PC に、サイバーデッキモードでは CM0 に出す（[`reports`]）
 //!
 //! 基板は cargo の feature で選ぶ：`pico`（Raspberry Pi Pico で試す。初期値）、`xiao`（Seeed Studio
@@ -17,6 +18,7 @@
 
 mod board;
 mod cm0_link;
+mod deck;
 mod hid_i2c;
 mod keymap;
 mod power;

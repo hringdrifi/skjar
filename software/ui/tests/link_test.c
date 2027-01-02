@@ -15,6 +15,8 @@ static void on_changed(const link_state_t *s, void *u) { (void)s; (void)u; chang
 static void on_shutdown(void *u) { (void)u; shutdown_count++; }
 static void on_activity(void *u) { (void)u; activity_count++; }
 static void on_enter(void *u) { (void)u; enter_count++; }
+static char deck_body[200];
+static void on_deck(const char *body, void *u) { (void)u; snprintf(deck_body, sizeof deck_body, "%s", body); }
 static void on_other_key(bool modifier, void *u) { (void)u; if (modifier) mod_count++; else aux_count++; }
 
 int main(void)
@@ -29,7 +31,7 @@ int main(void)
 
     const link_callbacks_t cb = { .changed = on_changed, .shutdown = on_shutdown,
                                  .activity = on_activity, .enter = on_enter,
-                                 .other_key = on_other_key };
+                                 .other_key = on_other_key, .deck = on_deck };
     link_open("-", &cb);
     CHECK(!link_state()->connected);
 
@@ -120,6 +122,16 @@ int main(void)
     CHECK(n > 0 && n <= 64);
     CHECK(link_format_ledc(body, sizeof body, 30, rgb, 14) == 0);    /* 42 キーを越える */
     CHECK(link_format_ledc(body, 16, 0, rgb, 14) == 0);              /* 入らない */
+
+    /* DK：長い行も、中身を分けずに deck に渡す。ほかのコマンドの長い行は捨てる */
+    char payload[200], big[220];
+    int m = snprintf(payload, sizeof payload, "SK,DK,D,1,2,3,C,4,0,%0160d", 7);
+    snprintf(big, sizeof big, "$%s*%02X", payload, link_crc8(payload, (size_t)m));
+    CHECK(link_handle_line(big, 4000));
+    CHECK(strcmp(deck_body, payload + 6) == 0);
+    m = snprintf(payload, sizeof payload, "SK,ACT,%0160d", 7);
+    snprintf(big, sizeof big, "$%s*%02X", payload, link_crc8(payload, (size_t)m));
+    CHECK(!link_handle_line(big, 4000));
 
     link_close();
     if (failures == 0)

@@ -167,8 +167,8 @@ const char *platform_temp_dir(void)
 }
 
 /* 標準入力は待たずに読めないので、別のスレッドで 1 行ずつ読んで、受け渡しの箱に入れる */
-#define STDIN_SLOTS 16
-#define STDIN_LEN   128
+#define STDIN_SLOTS 64
+#define STDIN_LEN   200      /* Deck の行（192 バイトまで）が入る */
 static char stdin_lines[STDIN_SLOTS][STDIN_LEN];
 static int stdin_head, stdin_count;
 static CRITICAL_SECTION stdin_lock;
@@ -286,7 +286,7 @@ void platform_localtime(time_t t, struct tm *out)
 
 bool platform_read_stdin_line(char *buf, size_t size)
 {
-    static char acc[128];
+    static char acc[200];       /* Deck の行（192 バイトまで）が入る */
     static size_t len;
     struct pollfd p = { .fd = 0, .events = POLLIN };
     while (poll(&p, 1, 0) > 0 && (p.revents & POLLIN)) {

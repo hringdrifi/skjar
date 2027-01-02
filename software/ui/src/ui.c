@@ -33,6 +33,8 @@
 #include "about.h"
 #include "background.h"
 #include "backlight.h"
+#include "deck.h"
+#include "deck_model.h"
 #include "icons.h"
 #include "keylabel.h"
 #include "keysound.h"
@@ -51,6 +53,7 @@
 
 #define SCREEN_W      1920
 #define TOP_H         80      /* ヘッダー */
+#define TOP_PAD       24      /* ヘッダーの左右の余白 */
 #define BODY_H        400     /* タブの中身 */
 #define KEY_PITCH     160     /* 18.32 mm */
 #define KEY_GAP       10
@@ -64,7 +67,7 @@
 #define COUNT(a)      (sizeof(a) / sizeof((a)[0]))
 
 /* ヘッダーのボタンの並び順 */
-enum { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, TAB_COUNT };
+enum { TAB_KEYS, TAB_DECK, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, TAB_COUNT };
 
 static ui_actions_t actions;
 
@@ -196,6 +199,8 @@ static void glass(lv_obj_t *obj, lv_style_selector_t sel, lv_opa_t opa)
 {
     if (glass_count < (int)COUNT(glass_list))
         glass_list[glass_count++] = (glass_t){ obj, sel, opa };
+    else
+        fprintf(stderr, "ui: glass_list is full\n");
 }
 
 /* ボタンの並び（buttonmatrix）：枠は透明、ボタンは半透明、選んでいる・押しているボタンは濃いめ */
@@ -222,6 +227,8 @@ static void press_look(lv_obj_t *obj, lv_style_selector_t sel)
     lv_obj_set_style_recolor_opa(obj, PRESS_DARKEN_PLAIN, sel);
     if (press_count < (int)COUNT(press_list))
         press_list[press_count++] = (press_t){ obj, sel };
+    else
+        fprintf(stderr, "ui: press_list is full\n");
 }
 
 /* ボタンの並び（buttonmatrix）の透け具合。pressed は押している間の印の状態（普通は PRESSED。
@@ -279,7 +286,8 @@ static void glass_matrix(lv_obj_t *m)
 static lv_obj_t *keys_matrix;
 static lv_obj_t *pad_area, *pad_strip, *pad_btn_left, *pad_btn_middle, *pad_btn_right;
 static bool pad_grab;       /* タッチキーの上から滑ってきた指が、まだ離れていない */
-static bool pad_by_swipe;   /* Pad タブを、タッチキーの上のスワイプで開いた（Swipe to pad） */
+static bool pad_by_swipe;   /* Pad タブを、タッチキーか Deck のボタンの上のスワイプで開いた（Swipe to pad） */
+static int swipe_tab;       /* そのスワイプを始めたタブ（Return で戻る先） */
 static uint32_t pad_touched_ms;     /* パッドに最後に指があった時刻 */
 /* Swipe to pad が Return のとき：スワイプで開いた Pad タブを、触らないままこれだけたったら Keys タブに戻す */
 #define SWIPE_RETURN_MS 1500
@@ -302,6 +310,9 @@ static void copy_key_look(lv_obj_t *obj, lv_style_selector_t sel)
     lv_obj_set_style_border_width(obj, lv_obj_get_style_border_width(keys_matrix, k), sel);
     lv_obj_set_style_text_color(obj, lv_obj_get_style_text_color(keys_matrix, k), sel);
 }
+
+static lv_obj_t *deck_buttons[2];   /* Deck タブの、前のページ・次のページ */
+static int deck_button_count;
 
 static void apply_look(look_t look)
 {
@@ -337,6 +348,8 @@ static void apply_look(look_t look)
     /* Apps のタイル：ボタンの色（青、銅、赤）が大きな面に並ぶと強すぎるので、タッチキーと同じ暗い色にする */
     for (int i = 0; i < app_tile_count; i++)
         copy_key_look(app_tiles[i], 0);
+    for (int i = 0; i < deck_button_count; i++)
+        copy_key_look(deck_buttons[i], 0);
     lv_obj_set_style_bg_color(pad_area, skin ? lv_color_hex(skin->ground) : lv_palette_darken(LV_PALETTE_GREY, 4), 0);
     lv_obj_set_style_bg_color(pad_strip,
                               skin ? lv_color_hex(skin->chip) : lv_palette_darken(LV_PALETTE_BLUE_GREY, 4), 0);
@@ -363,6 +376,7 @@ static void apply_look(look_t look)
     refresh_chips();
     widgets_set_look(look);
     about_set_look(look);
+    deck_set_look(look);
 }
 
 static chip_t chip(lv_obj_t *parent)
@@ -495,16 +509,16 @@ static void create_top(lv_obj_t *parent)
     lv_obj_set_size(top, SCREEN_W, TOP_H);
     lv_obj_set_style_radius(top, 0, 0);
     lv_obj_set_style_border_width(top, 0, 0);
-    lv_obj_set_style_pad_hor(top, 24, 0);
+    lv_obj_set_style_pad_hor(top, TOP_PAD, 0);
     lv_obj_set_style_pad_ver(top, 0, 0);
-    lv_obj_set_style_pad_column(top, 32, 0);
+    lv_obj_set_style_pad_column(top, 0, 0);
     lv_obj_set_scrollable(top, false);
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     /* 時計：時刻を大きく、日付をその下に小さく */
     lv_obj_t *clock = plain_box(top);
-    lv_obj_set_size(clock, 200, LV_SIZE_CONTENT);
+    lv_obj_set_size(clock, KEY_PITCH * 3 / 2 - TOP_PAD, LV_SIZE_CONTENT);   /* タブがキーの列から半分ずれる幅 */
     lv_obj_set_flex_flow(clock, LV_FLEX_FLOW_COLUMN);
     /* 隠し機能：時計を続けて 5 回叩くと動画が流れる */
     lv_obj_set_clickable(clock, true);
@@ -519,7 +533,7 @@ static void create_top(lv_obj_t *parent)
 
     /* タブのボタン */
     static const char *tab_map[] = {
-        LV_SYMBOL_KEYBOARD "  Keys", LV_SYMBOL_GPS "  Pad", LV_SYMBOL_AUDIO "  Media", LV_SYMBOL_PLAY "  Apps",
+        LV_SYMBOL_KEYBOARD "  Keys", LV_SYMBOL_LIST "  Deck", LV_SYMBOL_GPS "  Pad", LV_SYMBOL_AUDIO "  Media", LV_SYMBOL_PLAY "  Apps",
         LV_SYMBOL_SETTINGS "  System", "",
     };
     tab_bar = lv_buttonmatrix_create(top);
@@ -527,8 +541,11 @@ static void create_top(lv_obj_t *parent)
     lv_buttonmatrix_set_button_ctrl_all(tab_bar, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_NO_REPEAT);
     lv_buttonmatrix_set_one_checked(tab_bar, true);
     lv_buttonmatrix_set_button_ctrl(tab_bar, TAB_KEYS, LV_BUTTONMATRIX_CTRL_CHECKED);
-    lv_obj_set_size(tab_bar, 900, 72);
-    lv_obj_set_style_pad_all(tab_bar, 4, 0);
+    /* 下のキーと同じ幅と間隔で、横は半分（80 px）ずらして並べる（使う人の指定） */
+    lv_obj_set_size(tab_bar, TAB_COUNT * KEY_PITCH, 72);
+    lv_obj_set_style_pad_ver(tab_bar, 4, 0);
+    lv_obj_set_style_pad_hor(tab_bar, KEY_GAP / 2, 0);
+    lv_obj_set_style_pad_column(tab_bar, KEY_GAP, 0);
     /* 並びの枠は出さない（ボタンだけを見せる。スキンでは、もともと枠がない） */
     lv_obj_set_style_border_width(tab_bar, 0, 0);
     lv_obj_set_style_text_font(tab_bar, &ui_font_20, 0);
@@ -540,6 +557,7 @@ static void create_top(lv_obj_t *parent)
     lv_obj_t *chips = plain_box(top);
     lv_obj_set_height(chips, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(chips, 1);
+    lv_obj_set_style_pad_left(chips, TOP_PAD, 0);
     lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(chips, 12, 0);
@@ -729,9 +747,12 @@ static void tap_held(int i, bool held, void *user)
     show_key(i);
 }
 
+static const keytap_output_t keys_tap = { .key = tap_key, .held = tap_held };
+
 static void release_all_keys(void)
 {
     keytap_reset();     /* 載っていた指は打たない。打っている途中のキーは離す */
+    deck_release();
     for (int i = 0; i < TOUCH_KEYS; i++)
         set_key_down(i, false);
 }
@@ -841,8 +862,7 @@ static void create_keys_panel(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(keys_matrix, LV_OPA_20, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_border_opa(keys_matrix, LV_OPA_40, LV_PART_ITEMS | LV_STATE_DISABLED);
     lv_obj_set_style_shadow_width(keys_matrix, 0, LV_PART_ITEMS | LV_STATE_DISABLED);
-    static const keytap_output_t tap_out = { .key = tap_key, .held = tap_held };
-    keytap_init(&tap_out);
+    keytap_init(&keys_tap);
     refresh_labels();
 }
 
@@ -924,10 +944,10 @@ static void pad_input(const touch_contacts_t *c)
     lv_obj_set_state(pad_btn_right, LV_STATE_PRESSED, (side & TRACKPAD_BTN_RIGHT) != 0);
     trackpad_strip_update(strip, strip_y);
     trackpad_update(&f, lv_tick_get());
-    /* スワイプで開いて、しばらく触っていない：Keys タブに戻る（Swipe to pad の Return） */
+    /* スワイプで開いて、しばらく触っていない：スワイプを始めたタブ（Keys か Deck）に戻る（Swipe to pad の Return） */
     if (pad_by_swipe && settings()->swipe_pad == SWIPE_PAD_RETURN && c->count == 0 &&
         lv_tick_get() - pad_touched_ms >= SWIPE_RETURN_MS)
-        show_tab(TAB_KEYS, false);
+        show_tab(swipe_tab, false);
 }
 
 static lv_obj_t *pad_button(lv_obj_t *parent, const char *label)
@@ -1761,6 +1781,74 @@ static void create_apps_panel(lv_obj_t *parent, lv_obj_t **panel)
 
 /* ---- タブの切り替え ---- */
 
+/* ---- Deck のボタンの上の指 ---- */
+
+static void deck_tap_key(int i, bool down, void *user)
+{
+    (void)user;
+    deck_view_press(i, down);
+}
+
+static void deck_tap_held(int i, bool held, void *user)
+{
+    (void)user;
+    deck_view_touch(i, held);
+}
+
+static const keytap_output_t deck_tap = { .key = deck_tap_key, .held = deck_tap_held };
+
+/* タブを替えたら、触れている指がすべて離れるまで入力を読まない。替える前から触れていた指
+ * （タブを開くタッチキーを押した指など）が、新しいタブで叩いたことにならないように */
+static bool wait_release;
+
+/* 上の帯のボタンは LVGL のクリックで動く。並びの上の指だけをここで読む。Keys タブと同じく、Swipe to pad が
+ * Off なら触れた瞬間に押し、Stay か Return なら離したときに押す（なぞったら、押さずに Pad へ移る）。
+ * Keys タブと違い、指が隣のボタンや上の帯から滑ってきても押さない（誤って配信を切る、などを防ぐ） */
+static void deck_input(const touch_contacts_t *c)
+{
+    static int contacts_before, on_before;
+    static uint64_t before;
+    keytap_finger_t on[TOUCH_MAX_CONTACTS];
+    int n = 0;
+    uint64_t now = 0;
+    for (int k = 0; k < c->count; k++) {
+        int key = deck_view_key_at(c->points[k].x, c->points[k].y);
+        if (key < 0)
+            continue;
+        now |= 1ull << key;
+        on[n++] = (keytap_finger_t){ key, c->points[k].x, c->points[k].y };
+    }
+    bool more = c->count > contacts_before, slid_in = n > on_before && !more;
+    contacts_before = c->count;
+    on_before = n;
+    uint64_t was = before;
+    before = now;
+    if (slid_in) {      /* 帯から滑り込んだ：すべての指が離れるまで読まない */
+        release_all_keys();
+        contacts_before = on_before = 0;
+        before = 0;
+        wait_release = true;
+        return;
+    }
+    if (settings()->swipe_pad != SWIPE_PAD_OFF) {
+        if (keytap_update(on, n, c->count, lv_tick_get())) {
+            contacts_before = on_before = 0;
+            before = 0;
+            swipe_to_pad();
+        }
+        return;
+    }
+    for (int i = 0; i < DECK_KEYS_MAX; i++) {
+        uint64_t bit = 1ull << i;
+        if ((now & bit) && !(was & bit) && more) {
+            deck_view_touch(i, true);
+            deck_view_press(i, true);
+        } else if (!(now & bit) && (was & bit)) {
+            deck_view_press(i, false);
+        }
+    }
+}
+
 static lv_obj_t *panels[TAB_COUNT];
 static int active_tab = TAB_KEYS;
 /* 「PC につないで」のお知らせ：PC がない間（pc_missing）出す。そこから Apps を開いたときと、アプリから戻ったとき
@@ -1775,9 +1863,6 @@ static void pc_notice_update(void)
 }
 static int return_tab = TAB_KEYS;   /* 戻る先 */
 static bool opened_peek;    /* いまのタブを、一時的に開いた（USER キーか、Swipe to pad） */
-/* タブを替えたら、触れている指がすべて離れるまで入力を読まない。替える前から触れていた指
- * （タブを開くタッチキーを押した指など）が、新しいタブで叩いたことにならないように */
-static bool wait_release;
 
 static void show_tab(int tab, bool by_key)
 {
@@ -1804,6 +1889,11 @@ static void show_tab(int tab, bool by_key)
         lv_obj_set_state(pad_btn_right, LV_STATE_PRESSED, false);
     }
 
+    if (active_tab == TAB_DECK)
+        release_all_keys();
+    if (tab == TAB_KEYS || tab == TAB_DECK)
+        keytap_init(tab == TAB_KEYS ? &keys_tap : &deck_tap);
+
     return_tab = active_tab;
     opened_peek = by_key;
     active_tab = tab;
@@ -1816,10 +1906,11 @@ static void show_tab(int tab, bool by_key)
     pc_notice_update();
 }
 
-/* タッチキーの上で指を動かした（Swipe to pad）：Pad タブへ移り、その指をそのままトラックパッドの指にする。
+/* タッチキーか Deck のボタンの上で指を動かした（Swipe to pad）：Pad タブへ移り、その指をそのままトラックパッドの指にする。
  * 指が離れるのを待たない（show_tab の wait_release を取り消す）。滑ってきた指は、すぐ離してもクリックにしない */
 static void swipe_to_pad(void)
 {
+    swipe_tab = active_tab;
     show_tab(TAB_PAD, false);
     opened_peek = true;     /* スワイプで開いた Pad も、USER キーで開いたときと同じく一時的なもの（Peek） */
     wait_release = false;
@@ -1842,8 +1933,9 @@ void ui_user_key(int id, bool pressed)
 {
     if (pressed)
         screen_key_seen();
-    /* USER0〜4 は Keys / Pad / Media / Apps / System（USER5 は電源キーで、RP2040 が自分で扱う） */
-    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM };
+    /* USER0〜4 は Keys / Pad / Media / Apps / System、USER6 は Deck（USER5 は電源キーで、RP2040 が自分で扱う。
+     * タブの並びとは違うが、使っているキーマップの割り当てを変えないよう、Deck は後ろに足した） */
+    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, -1, TAB_DECK };
     if (pressed && id >= 0 && id < (int)COUNT(user_tabs))
         show_tab(user_tabs[id], true);
 }
@@ -1880,6 +1972,7 @@ const char *ui_tab(void)
 
 void ui_shutdown(void)
 {
+    deck_shutdown();
     widgets_shutdown();
     keysound_cleanup();
 }
@@ -2106,7 +2199,7 @@ static void input_timer_cb(lv_timer_t *t)
         was_picking = false;
         wait_release = true;
     }
-    if (active_tab != TAB_KEYS && active_tab != TAB_PAD)
+    if (active_tab != TAB_KEYS && active_tab != TAB_DECK && active_tab != TAB_PAD)
         return;
     touch_contacts_t c;
     if (demo_mode) {
@@ -2129,8 +2222,19 @@ static void input_timer_cb(lv_timer_t *t)
     }
     if (active_tab == TAB_KEYS)
         keys_input(&c);
+    else if (active_tab == TAB_DECK)
+        deck_input(&c);
     else
         pad_input(&c);
+}
+
+/* Deck タブのボタン（ページの切り替え）。色は apply_look が、Apps のタイルと同じ暗い色にする */
+static lv_obj_t *deck_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb)
+{
+    lv_obj_t *b = action_button(parent, label, cb);
+    if (deck_button_count < (int)COUNT(deck_buttons))
+        deck_buttons[deck_button_count++] = b;
+    return b;
 }
 
 void ui_create(const ui_actions_t *a)
@@ -2151,6 +2255,8 @@ void ui_create(const ui_actions_t *a)
     lv_obj_set_size(body, SCREEN_W, BODY_H);
     create_keys_panel(body);
     create_pad_panel(body);
+    static const deck_hooks_t deck_hooks = { .button = deck_button, .font = widgets_japanese_small_font };
+    panels[TAB_DECK] = deck_create(body, SCREEN_W, BODY_H, &deck_hooks);
     create_media_panel(body, &panels[TAB_MEDIA]);
     create_system_panel(body, &panels[TAB_SYSTEM]);
     create_apps_panel(body, &panels[TAB_APPS]);

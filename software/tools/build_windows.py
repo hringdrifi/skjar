@@ -37,10 +37,13 @@ ZIG = [sys.executable, "-m", "ziglang", "cc", "-target", "x86_64-windows-gnu"]
 DEFS = ["-DSKJAR_UI_WINDOWS=1", "-DLV_CONF_INCLUDE_SIMPLE", "-D_CRT_SECURE_NO_WARNINGS"]
 INCS = ["-I", COMMON, "-I", os.path.join(COMMON, "src"), "-I", LVGL, "-I", os.path.join(LVGL, "include"), "-I", os.path.join(LVGL, "include", "lvgl")]
 CFLAGS = ["-std=gnu11", "-O2"] + DEFS + INCS
-LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi"]
+LIBS = ["-luser32", "-lgdi32", "-lwinmm", "-limm32", "-lshcore", "-ldwmapi", "-lws2_32"]
 
 UI_SOURCES = ["main.c", "ui.c", "trackpad.c", "keytap.c", "touch_source.c", "keylabel.c", "keysound.c", "icons.c", "movie.c", "music.c", "music_player.c", "widgets.c", "recorder.c", "about.c",
-              "sysinfo.c", "backlight.c", "applist.c", "muse_strip.c"]
+              "sysinfo.c", "backlight.c", "applist.c", "muse_strip.c",
+              "deck.c", "deck_view.c", "deck_model.c", "deck_proto.c", "deck_cache.c", "wifi_fetch.c", "sha256.c"]
+# Deck タブのうち、画面を使わない部分（テストでも使う）
+UI_DECK = ["deck_model.c", "deck_proto.c", "deck_cache.c", "wifi_fetch.c", "sha256.c"]
 # Widget strip の Muse は、skjar-muse のつなぐ側をそのまま使う
 UI_MUSE = ["muse_link.c", "muse_proc.c", "voice.c", "pcm.c", "road.c"]
 # software/common/src/ の共有のコード。UI_COMMON は skjar-ui が使うもの
@@ -163,7 +166,7 @@ def main():
     common = [os.path.join(COMMON, "src", f) for f in COMMON_SOURCES]
     test = [os.path.join(UI, "tests", "link_test.c"), os.path.join(UI, "tests", "trackpad_test.c"),
             os.path.join(UI, "tests", "keylabel_test.c"), os.path.join(UI, "tests", "applist_test.c"), os.path.join(UI, "tests", "keytap_test.c"),
-            os.path.join(UI, "tests", "music_test.c"), os.path.join(UI, "tests", "keysound_test.c")]
+            os.path.join(UI, "tests", "music_test.c"), os.path.join(UI, "tests", "keysound_test.c"), os.path.join(UI, "tests", "deck_test.c")]
     apps = []
     for app in APP_LIST:
         d = os.path.join(app.get("root", APPS), app["name"])
@@ -198,8 +201,9 @@ def main():
     link([ui_objs["applist_test.c"], ui_objs["applist.c"]], os.path.join(OUT, "applist-test.exe"))
     link([ui_objs["music_test.c"], ui_objs["music.c"]], os.path.join(OUT, "music-test.exe"))
     link([ui_objs["keysound_test.c"], ui_objs["keysound.c"]], os.path.join(OUT, "keysound-test.exe"))
+    link([ui_objs["deck_test.c"]] + [ui_objs[f] for f in UI_DECK], os.path.join(OUT, "deck-test.exe"))
     print(f"built {os.path.join(OUT, 'skjar-ui.exe')}")
-    tests = ["link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "applist-test.exe", "keytap-test.exe", "music-test.exe", "keysound-test.exe"]
+    tests = ["link-test.exe", "trackpad-test.exe", "keylabel-test.exe", "applist-test.exe", "keytap-test.exe", "music-test.exe", "keysound-test.exe", "deck-test.exe"]
 
     # Apps タブの登録ファイル（apps/<名前>/<名前>.app）を、skjar-ui.exe の隣の apps\ に集める
     os.makedirs(os.path.join(OUT, "apps"), exist_ok=True)

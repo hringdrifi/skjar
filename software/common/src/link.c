@@ -8,6 +8,7 @@
 #include "serial_port.h"
 
 #define LINE_MAX_LEN     64     /* docs/protocol.md 1.2 */
+#define RX_LINE_MAX      192    /* DK の行だけは、ここまで届く（1.5） */
 #define ALIVE_PERIOD_MS  1000
 #define LINK_TIMEOUT_MS  3000
 #define MAX_FIELDS       8
@@ -17,7 +18,7 @@ static bool stdin_used;         /* 標準入力から行を打った（PC で試
 static link_callbacks_t cbs;
 static link_state_t state;
 
-static char rx_buf[LINE_MAX_LEN + 1];
+static char rx_buf[RX_LINE_MAX + 1];
 static size_t rx_len;
 static bool rx_overflow;        /* 長すぎる行は、次の改行まで捨てる */
 
@@ -192,16 +193,17 @@ bool link_handle_line(const char *line, uint32_t now_ms)
         return false;
 
     /* "SK," の後ろを , で分ける */
-    char body[LINE_MAX_LEN + 1];
+    char body[RX_LINE_MAX + 1];
     size_t body_len = payload_len - 3;
-    if (body_len == 0 || body_len > LINE_MAX_LEN)
+    bool deck = strncmp(start + 4, "DK,", 3) == 0;
+    if (body_len == 0 || body_len > (deck ? RX_LINE_MAX : LINE_MAX_LEN))
         return false;
     memcpy(body, start + 4, body_len);
     body[body_len] = '\0';
 
     char *fields[MAX_FIELDS];
     int n = 0;
-    for (char *p = body; n < MAX_FIELDS;) {
+    for (char *p = body; !deck && n < MAX_FIELDS;) {
         fields[n++] = p;
         char *comma = strchr(p, ',');
         if (!comma)
@@ -209,7 +211,7 @@ bool link_handle_line(const char *line, uint32_t now_ms)
         *comma = '\0';
         p = comma + 1;
     }
-    if (fields[0][0] == '\0')
+    if (!deck && fields[0][0] == '\0')
         return false;
 
     last_rx_ms = now_ms;
@@ -219,7 +221,10 @@ bool link_handle_line(const char *line, uint32_t now_ms)
         send_hello();
         notify_changed();
     }
-    handle_message(fields, n);
+    if (!deck)
+        handle_message(fields, n);
+    else if (cbs.deck)
+        cbs.deck(body + 3, cbs.user);
     return true;
 }
 
@@ -238,7 +243,7 @@ static void feed(const char *data, size_t len, uint32_t now_ms)
             rx_overflow = false;
             continue;
         }
-        if (rx_len >= LINE_MAX_LEN) {
+        if (rx_len >= RX_LINE_MAX) {
             rx_overflow = true;
             continue;
         }
@@ -276,7 +281,7 @@ void link_close(void)
  * `LAYER,1` のように中身だけを打てば、CRC は付け足す。`$SK,...*CC` の形もそのまま受ける */
 static void poll_stdin(uint32_t now_ms)
 {
-    char raw[96];
+    char raw[RX_LINE_MAX + 8];
     while (platform_read_stdin_line(raw, sizeof raw)) {
         /* 先頭の見えない文字（パイプで流し込んだときの BOM など）と空白を読み飛ばす */
         const char *in = raw;
@@ -295,7 +300,7 @@ bool link_is_dry_run(void)
 
 bool link_inject(const char *in, uint32_t now_ms)
 {
-    char line[LINE_MAX_LEN + 2];
+    char line[RX_LINE_MAX + 2];
     stdin_used = true;
     if (strncmp(in, "$SK,", 4) == 0) {
         snprintf(line, sizeof line, "%s", in);
@@ -450,4 +455,12 @@ void link_send_bye(void)
 void link_send_uf2(void)
 {
     send_body("UF2");
+}
+
+void link_send_deck(const char *body)
+{
+    char line[LINE_MAX_LEN];
+    int n = snprintf(line, sizeof line, "DK,%s", body);
+    if (n > 0 && (size_t)n < sizeof line)
+        send_body(line);
 }
