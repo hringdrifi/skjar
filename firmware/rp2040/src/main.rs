@@ -289,7 +289,7 @@ async fn main(spawner: Spawner) {
         Input::new(p.PIN_8, Pull::Down),  // ROW1  （出ていない）
         Input::new(p.PIN_6, Pull::Down),  // ROW2  D4：A S G（レイヤー 2 で Mute、音量 −）
         Input::new(p.PIN_9, Pull::Down),  // ROW3  （出ていない）
-        Input::new(p.PIN_7, Pull::Down),  // ROW4  D5：Z X B（レイヤー 2 で USER0、USER1）
+        Input::new(p.PIN_7, Pull::Down),  // ROW4  D5：Z X B（レイヤー 2 で USER1、USER2）
         Input::new(p.PIN_13, Pull::Down), // ROW5  （出ていない）
         Input::new(p.PIN_29, Pull::Down), // ROW6  D3：LGui LAlt Space（押し続けるとレイヤー 2）
     ];

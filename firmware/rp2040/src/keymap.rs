@@ -21,9 +21,9 @@
 //! 押したままのキーは、押したときのレイヤーで離される（RMK のレイヤーのキャッシュ）ので、打っている途中で
 //! 切り替わってもキーは残らない。
 //!
-//! タブを開くキー（Vial の USER0〜4）：USER0 = Keys、USER1 = Pad、USER2 = Media、USER3 = Apps、USER4 = System。
-//! USER6 = Deck（あとから足したので番号が離れている。初めのキーマップには入れていない）。
-//! USER5 は電源キー（power.rs）：CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けると
+//! タブを開くキー（Vial の USER1〜6。画面のタブの並び順）：USER1 = Keys、USER2 = Deck、USER3 = Pad、
+//! USER4 = Media、USER5 = Apps、USER6 = System。
+//! USER0 は電源キー（power.rs）：CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けると
 //! シャットダウンを頼む。初めは右のスペースの長押しか FN（レイヤー 2 / 5）の左上。
 
 use rmk::types::action::KeyAction;
@@ -102,14 +102,14 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [k!(Semicolon), k!(Quote), k!(Left), k!(Down), k!(Right), k!(Delete)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 2：F キー・メディア・タブ（右のスペースの長押しか FN）。左上は電源キー（USER5）
+        // 2：F キー・メディア・タブ（右のスペースの長押しか FN）。左上は電源キー（USER0）
         layer!([
-            [user!(5), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
+            [user!(0), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
-            [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), a!(Transparent)],
+            [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), user!(6)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],
-            // R4：Z X C V B でタブを開く（Keys Pad Media Apps System）
-            [a!(Transparent), user!(0), user!(1), user!(2), user!(3), user!(4)],
+            // R4：Z X C V B でタブを開く（Keys Deck Pad Media Apps）。System は B の上の G（R2）
+            [a!(Transparent), user!(1), user!(2), user!(3), user!(4), user!(5)],
             // R5：N M , で PrtSc ScrLk Pause（右から外側へ：RGui / . , M N）
             [a!(Transparent), a!(Transparent), a!(Transparent), k!(Pause), k!(ScrollLock), k!(PrintScreen)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
@@ -117,7 +117,7 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             // ほかは空き（透過にすると、レイヤー 0 の F キーや数字が混ざって見えるため）
             [k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPrevTrack), k!(MediaPlayPause), k!(MediaNextTrack)],
             [k!(BrightnessDown), k!(BrightnessUp), a!(No), a!(No), a!(No), a!(No)],
-            [user!(0), user!(1), user!(2), user!(3), user!(4), a!(No)],
+            [user!(1), user!(2), user!(3), user!(4), user!(5), user!(6)],
             [a!(No), a!(No), a!(No), a!(No), a!(No), a!(No)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
@@ -158,14 +158,14 @@ pub const fn get_default_keymap() -> [[[KeyAction; COL]; ROW]; NUM_LAYER] {
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],
             [df!(0), df!(3), a!(No), a!(No), a!(No), a!(No)]
         ]),
-        // 5：F キー・メディア（右のスペースの長押しか FN）。左上は電源キー（USER5）
+        // 5：F キー・メディア（右のスペースの長押しか FN）。左上は電源キー（USER0）
         layer!([
-            [user!(5), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
+            [user!(0), k!(F1), k!(F2), k!(F3), k!(F4), k!(F5)],
             [a!(Transparent), k!(F10), k!(F9), k!(F8), k!(F7), k!(F6)],
-            [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), a!(Transparent)],
+            [a!(Transparent), k!(AudioMute), k!(AudioVolDown), k!(AudioVolUp), k!(MediaPlayPause), user!(6)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), k!(F12), k!(F11)],
             // R4：レイヤー 2 と同じ（タブを開くキー。UI がいないので何も起きない。物理キーの並びを両モードでそろえる）
-            [a!(Transparent), user!(0), user!(1), user!(2), user!(3), user!(4)],
+            [a!(Transparent), user!(1), user!(2), user!(3), user!(4), user!(5)],
             // R5：N M , で PrtSc ScrLk Pause
             [a!(Transparent), a!(Transparent), a!(Transparent), k!(Pause), k!(ScrollLock), k!(PrintScreen)],
             [a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent), a!(Transparent)],

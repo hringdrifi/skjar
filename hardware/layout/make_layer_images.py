@@ -62,8 +62,8 @@ NAMES = {
     "AudioVolDown": "Vol−", "AudioVolUp": "Vol+", "MediaPlayPause": "Play", "MediaPrevTrack": "Prev",
     "MediaNextTrack": "Next", "BrightnessDown": "Bri−", "BrightnessUp": "Bri+",
 }
-USER = {0: ("Keys", "tab"), 1: ("Pad", "tab"), 2: ("Media", "tab"), 3: ("Apps", "tab"), 4: ("System", "tab"),
-        5: ("Power", "hold 3 s")}
+USER = {0: ("Power", "hold 3 s"), 1: ("Keys", "tab"), 2: ("Deck", "tab"), 3: ("Pad", "tab"), 4: ("Media", "tab"),
+        5: ("Apps", "tab"), 6: ("System", "tab")}
 SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&", "8": "*", "9": "(",
            "0": ")", "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|", ";": ":", "'": '"', ",": "<",
            ".": ">", "/": "?", "`": "~"}
