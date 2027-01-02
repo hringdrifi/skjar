@@ -41,8 +41,9 @@
 <text x="226.5" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Vol+</text>
 <rect x="256.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
 <text x="280.5" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Play</text>
-<rect x="310.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#ffffff" stroke="#c9ced4" stroke-width="1.2"/>
-<text x="334.5" y="358.0" font-size="15" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">G</text>
+<rect x="310.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
+<text x="334.5" y="363.0" font-size="12" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">System</text>
+<text x="334.5" y="345.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="364.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
 <text x="388.5" y="358.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">F11</text>
 <rect x="418.5" y="334.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
@@ -59,16 +60,16 @@
 <text x="145.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Keys</text>
 <text x="145.5" y="399.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="175.5" y="388.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
-<text x="199.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Pad</text>
+<text x="199.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Deck</text>
 <text x="199.5" y="399.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="229.5" y="388.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
-<text x="253.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Media</text>
+<text x="253.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Pad</text>
 <text x="253.5" y="399.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="283.5" y="388.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
-<text x="307.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Apps</text>
+<text x="307.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Media</text>
 <text x="307.5" y="399.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="337.5" y="388.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
-<text x="361.5" y="417.0" font-size="12" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">System</text>
+<text x="361.5" y="417.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">Apps</text>
 <text x="361.5" y="399.0" font-size="10" fill="#9aa1a9" font-weight="normal" text-anchor="middle" dominant-baseline="central">tab</text>
 <rect x="391.5" y="388.0" width="48.0" height="48.0" rx="6" fill="#e8f1ff" stroke="#5b8def" stroke-width="1.2"/>
 <text x="415.5" y="412.0" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="middle" dominant-baseline="central">PrtSc</text>

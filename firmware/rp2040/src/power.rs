@@ -25,7 +25,7 @@
 //!   `CM0_HALT`（GPIO10）が High になることがあり、信じると電源キーを押すまで止まったままになる
 //!   （2026-12-25、基板で電源を入れて 1.5 秒後に起きた。原因は未確認）。信じなかったときは、下の「固まった CM0」で入れ直す。
 //! - **切ってから入れるまで：** どの理由で切っても [`CYCLE_OFF`] はあける（CM0 の電源が落ち切るように）。
-//! - **電源キー（Vial の USER5）：** CM0 が止まっているときに押すと起動する。動いているときは
+//! - **電源キー（Vial の USER0）：** CM0 が止まっているときに押すと起動する。動いているときは
 //!   [`POWER_KEY_HOLD`] 押し続けるとシャットダウンを頼む（間違えて押しても止まらないように）。
 //! - **固まった CM0 の電源の入れ直し（2.5）：** cm0_link が「UI がいなくて、カーネルも I²C を読みに
 //!   来ない」と知らせてきたとき、または電源を入れて [`BOOT_TIMEOUT`] たっても UI もカーネルも
@@ -79,7 +79,7 @@ const HEALTHY_RESET: Duration = Duration::from_secs(600);
 /// 電源キーで CM0 を止めるときに押し続ける時間
 const POWER_KEY_HOLD: Duration = Duration::from_secs(3);
 /// 電源キーにする Vial の USER キーの番号（keymap.rs）
-pub const POWER_USER_KEY: u8 = 5;
+pub const POWER_USER_KEY: u8 = 0;
 
 /// バックライトの上限（`BLMAX`）。1.5 A のときの値は仮（実測後に決める。docs/design-decisions.md の 2.4）
 const BLMAX_1A5: u8 = 160;
@@ -162,7 +162,7 @@ fn send(e: Event) {
 
 // ---- 外から呼ぶもの ----
 
-/// 電源キー（Vial の USER5）を押した・離した（cm0_link）
+/// 電源キー（Vial の USER0）を押した・離した（cm0_link）
 pub fn power_key(pressed: bool) {
     send(Event::PowerKey(pressed));
 }

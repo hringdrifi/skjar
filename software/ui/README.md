@@ -9,7 +9,7 @@ CM0 で動く専用のタッチ UI。[LVGL](https://lvgl.io/) 9.6（C）で作�
 | 画面：480 × 1920 のパネルを 90° 回して、1920 × 480 の横長で使う | 実装した。向き（90° か 270° か）は実機で決める |
 | 割り付け：ヘッダー（80 px）に時計・タブのボタン・状態の札、下の面（400 px、物理キーに近い側）にタブの中身 | 実装した（[docs/design-decisions.md](../../docs/design-decisions.md) の 4 章） |
 | タッチキー（Keys）：2 段 × 12 キー、160 px（18.32 mm）ピッチ。割り当ては RMK のキーマップの 7〜10 行目（レイヤーで変わり、Vial で変えられる） | 実装した。押した・離したを番号で送り（`TK`）、表示は RP2040 から届く割り当て（`TKL`）。マルチタッチで同時押しできる |
-| タブ：上のボタンと、Vial の USER0〜4（Deck は USER6）キーで開く。キー入力で Keys タブに戻る（System タブの Back on typing で Never / Peek / Always。Peek は、USER キーか Swipe to pad で一時的に開いたタブだけ戻る。`ui.conf` の `return_mode=peek`。前の名前の `key` も読む） | 実装した |
+| タブ：上のボタンと、Vial の USER1〜6 キー（タブの並び順）で開く。キー入力で Keys タブに戻る（System タブの Back on typing で Never / Peek / Always。Peek は、USER キーか Swipe to pad で一時的に開いたタブだけ戻る。`ui.conf` の `return_mode=peek`。前の名前の `key` も読む） | 実装した |
 | Swipe to pad（System タブで Off / Stay / Return。初期値は Off、`ui.conf` の `swipe_pad=stay` か `return`）：Stay と Return の間、タッチキーは離したときに打つ。動かさずに 0.4 秒載せ続けると長押しとみなし、そこで押して、指を離すまで押したままにする（PC のキーリピートや、長押しで別の働きをするキーが使える。長押しになったあとは指を動かしても Pad へ移らない）。触れたまま指を動かす（40 px）と、打たずに Pad タブへ移り、その指でそのままカーソルを動かせる。Stay は Pad タブに残り、Return は、パッドを触らないまま 1.5 秒たつと Keys タブに戻る。物理キーで文字を打ったときに戻るかは Back on typing で決まる（スワイプで開いた Pad は Peek に数える） | 実装した（[src/keytap.c](src/keytap.c)）。判定はテスト（`keytap-test`）で、Pad へ移ってカーソルが動くところは Windows の録画（台本の `finger`）で確かめた（2026-12-07）。実機のタッチパネルでは未確認。長押し（2026-12-10）は、判定をテストで、送る行（`TK` の押す・離す 1 組）を Windows の録画で確かめ、Pi 4B と 8.8 インチのタッチパネルで、長押しで PC に連続入力できることを確かめた（2026-12-10） |
 | Widget strip（Keys タブのタッチキーの上、1920 × 80 px）：左右にスワイプして切り替える。None（初期値）と、System タブで有効にしたもの（ポモドーロ・タイマー、ニュースの電光掲示板、打鍵の速さ、天気） | 実装した（[src/widgets.c](src/widgets.c)。下の「Widget strip」）。Windows の窓で、スワイプ、タイマーの開始、ニュースが流れる、打鍵の速さ（標準入力の `ACT`）、天気の表示を確かめた |
 | Deck：PC の OpenDeck か Bitfocus Companion のボタン（12 列 × 2 段）を画面から押す | 実装した（2026-12-31、OpenDeck は 2027-01-01。Windows の窓で確かめた。実機では未確認）。使い方は [../deck/](../deck/) |
@@ -123,7 +123,7 @@ build-windows\skjar-ui.exe
 - RP2040 とはつながないので、送る行（`$SK,TK,...`、`$SK,PTR,...`）がコンソールに出る。タッチキーは、ファームの既定の割り当て（レイヤー 0〜2）で表示する。
 - **RP2040 の代わりに、コンソールに行を打てる**（`--link -` のとき）。中身だけを打てば CRC は付け足す：
   - `LAYER,1` / `LAYER,2` / `LAYER,0`：レイヤーを切り替えたことにする（タッチキーの表示が変わる）
-  - `USER,1,1`：USER1 キー（Pad を開く）を押したことにする。`USER,0,1` は Keys、`USER,2,1` は Media、`USER,3,1` は Apps、`USER,4,1` は System、`USER,6,1` は Deck
+  - `USER,1,1`：USER1 キー（Keys を開く）を押したことにする。`USER,2,1` は Deck、`USER,3,1` は Pad、`USER,4,1` は Media、`USER,5,1` は Apps、`USER,6,1` は System
   - `ACT`：文字のキーを押したことにする（設定によって Keys タブに戻る）。`ACT,MOD` は修飾キー、`ACT,AUX` はメディアキーなど
   - `USB,0`：PC が外れたことにする（「PC につないで」が出る）。`USB,1` で消える
   - `PWR,B,1.5A`、`BLMAX,100`、`OUT,PC` なども同じように打てる

@@ -67,9 +67,9 @@ python hardware/layout/make_layer_images.py
 
 | | 左手 | 右手 |
 |---|---|---|
-| 上段 | 電源（USER5）、F1〜F5 | F6〜F10、`-` |
-| 中段 | Tab、Mute Vol− Vol+ Play/Pause、G | F11 F12（H J）、K L Enter |
-| 下段 | LShift、タブを開く Keys Pad Media Apps System（Z X C V B。USER0〜4） | PrtSc ScrLk Pause（N M ,）、. / |
+| 上段 | 電源（USER0）、F1〜F5 | F6〜F10、`-` |
+| 中段 | Tab、Mute Vol− Vol+ Play/Pause、System タブ（G。USER6） | F11 F12（H J）、K L Enter |
+| 下段 | LShift、タブを開く Keys Deck Pad Media Apps（Z X C V B。USER1〜5） | PrtSc ScrLk Pause（N M ,）、. / |
 
 - タブを開くキーは、サイバーデッキモードでは UI がいないので何もしない（並びをそろえるために置いている）。
 - 電源キーは、CM0 が止まっているときに押すと起動し、動いているときに 3 秒押し続けるとシャットダウンを頼む（[docs/design-decisions.md](../../docs/design-decisions.md) の 2.5）。

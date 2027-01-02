@@ -36,7 +36,7 @@ void ui_show_link_state(const link_state_t *state);
 /* RP2040 から届いた、タッチキーの割り当て（link の touch_label から呼ぶ） */
 void ui_set_touch_label(int layer, int index, const char *code);
 
-/* USER キー（link の user_key から）：U0〜U4 と U6 でタブを開く */
+/* USER キー（link の user_key から）：U1〜U6 でタブを開く（タブの並び順） */
 void ui_user_key(int id, bool pressed);
 
 /* 文字や機能のキーが押された（link の activity から）：設定によって Keys タブに戻る。画面を消していたら点ける */

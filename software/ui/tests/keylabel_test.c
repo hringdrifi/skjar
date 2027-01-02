@@ -37,12 +37,13 @@ int main(void)
     expect("CE9", LV_SYMBOL_VOLUME_MAX);
     expect("L1", "L1");
     expect("G2", "TG2");
-    expect("U0", "Keys");
-    expect("U1", "Pad");
-    expect("U3", "Apps");
-    expect("U4", "System");
-    expect("U5", "Power");
-    expect("U6", "Deck");
+    expect("U0", "Power");
+    expect("U1", "Keys");
+    expect("U2", "Deck");
+    expect("U3", "Pad");
+    expect("U4", "Media");
+    expect("U5", "Apps");
+    expect("U6", "System");
     expect("U9", "USER9");
     expect("K2C/L1", "Space\nL1");      /* タップ / ホールド */
     expect("K1E/M02", "1\nShift");

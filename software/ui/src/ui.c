@@ -13,7 +13,7 @@
  *   Apps   コンソールから起動するアプリ（software/apps/）のタイル。叩くと、UI を手放してそのアプリを動かし、
  *          終わると UI に戻る（一覧は applist.c、起動は main.c）
  *
- * タブは、上のボタンのほかに、Vial の USER0〜4 キー（Keys / Pad / Media / Apps / System）でも開ける。
+ * タブは、上のボタンのほかに、Vial の USER1〜6 キー（タブの並び順）でも開ける。
  * 文字や機能のキーを押すと、設定によって Keys タブに戻る（settings.h）。
  *
  * キーの大きさ：表示領域は 219.88 mm（TOUCH-A の図面）で 1920 px、1 px = 0.1145 mm。12 キーを
@@ -628,7 +628,7 @@ static const char *const default_codes[DEFAULT_LAYERS][TOUCH_KEYS] = {
     },
     {   /* 2：メディアと明るさ / タブを開く */
         "KA8", "KAA", "KA9", "KAC", "KAE", "KAB", "KBE", "KBD", "-", "-", "-", "-",
-        "U0", "U1", "U2", "U3", "-", "-", "-", "-", "-", "-", "-", "-",
+        "U1", "U2", "U3", "U4", "U5", "U6", "-", "-", "-", "-", "-", "-",
     },
 };
 
@@ -1933,11 +1933,9 @@ void ui_user_key(int id, bool pressed)
 {
     if (pressed)
         screen_key_seen();
-    /* USER0〜4 は Keys / Pad / Media / Apps / System、USER6 は Deck（USER5 は電源キーで、RP2040 が自分で扱う。
-     * タブの並びとは違うが、使っているキーマップの割り当てを変えないよう、Deck は後ろに足した） */
-    static const int user_tabs[] = { TAB_KEYS, TAB_PAD, TAB_MEDIA, TAB_APPS, TAB_SYSTEM, -1, TAB_DECK };
-    if (pressed && id >= 0 && id < (int)COUNT(user_tabs))
-        show_tab(user_tabs[id], true);
+    /* USER1〜6 は、タブの並び順。USER0 は電源キーで、RP2040 が自分で扱う */
+    if (pressed && id >= 1 && id <= TAB_COUNT)
+        show_tab(TAB_KEYS + id - 1, true);
 }
 
 void ui_enter(void)
@@ -1990,7 +1988,7 @@ void ui_activity(void)
     /* 打ったら戻るかは、Back on typing だけで決める（Swipe to pad の Return は、触らずにたったときだけ） */
     if (mode == RETURN_ALWAYS || (mode == RETURN_PEEK && opened_peek)) {
         /* 戻る先は、いつも Keys（打ち始めたのだから。開く前に見ていたタブではない）。
-         * 戻ったあとは、USER0 をもう一度押しても、いま出てきたタブへは行かない */
+         * 戻ったあとは、USER1 をもう一度押しても、いま出てきたタブへは行かない */
         show_tab(TAB_KEYS, false);
         return_tab = TAB_KEYS;
     }

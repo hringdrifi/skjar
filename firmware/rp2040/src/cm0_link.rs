@@ -12,7 +12,7 @@
 //!   `TKL`（タッチキーの割り当て）、
 //!   `USER`（Vial の USER キー。UI がタブを開く）、`ACT`（文字や機能のキーが押された。Enter は `ACT,ENT`）
 //! - シャットダウンの依頼は、UART ではなく I²C の電源キー（power.rs が `hid_i2c::press_power_key` で出す。
-//!   UI がいなくても効く）。Vial の USER5 は電源キーで、UI には送らず power.rs に渡す
+//!   UI がいなくても効く）。Vial の USER0 は電源キーで、UI には送らず power.rs に渡す
 //!
 //! キーとトラックパッドの送り先（docs/protocol.md の 2.6）：
 //! - UI が出ている（`HELLO` か `ALIVE` が来ていて、`BYE` も途切れもない）：PC があれば USB、なければ I²C
@@ -932,7 +932,7 @@ async fn action_loop() {
             }
         }
         match ev.action {
-            // USER5 は電源キー（power.rs）。UI には、キーが押されたことだけを知らせる（画面を起こせるように）
+            // USER0 は電源キー（power.rs）。UI には、キーが押されたことだけを知らせる（画面を起こせるように）
             Action::User(power::POWER_USER_KEY) => {
                 power::power_key(pressed);
                 if pressed {
